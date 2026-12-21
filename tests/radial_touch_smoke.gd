@@ -87,11 +87,11 @@ func _initialize() -> void:
 	var fan_buttons: Array = palette_radial.get("_fan_buttons")
 	for i in range(fan_buttons.size()):
 		var button_a: Control = fan_buttons[i]
-		var center_a: Vector2 = button_a.position + button_a.size * 0.5
+		var rect_a: Rect2 = Rect2(button_a.position, button_a.size)
 		for j in range(i + 1, fan_buttons.size()):
 			var button_b: Control = fan_buttons[j]
-			var center_b: Vector2 = button_b.position + button_b.size * 0.5
-			if center_a.distance_to(center_b) < 39.0:
+			var rect_b: Rect2 = Rect2(button_b.position, button_b.size)
+			if rect_a.intersects(rect_b):
 				push_error("Radial touch smoke: palette fan tap targets overlap.")
 				quit(1)
 				return
