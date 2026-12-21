@@ -440,11 +440,10 @@ func _process(raw_dt: float) -> void:
 			if absf(bp.x - (en["pos"] as Vector2).x) < 14.0 and absf(bp.y - (en["pos"] as Vector2).y) < 14.0:
 				hit = true
 				en["fl"] = 0.08
-				_spawn_sparks(bp, ThemeFactory.ACCENT)
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
 				if int(en["hp"]) <= 0:
 					_score += 100
-					_spawn_sparks(en["pos"], ThemeFactory.WARN)
+					_spawn_sparks(en["pos"], Color("#fde047"))
 					_enemies.remove_at(ei)
 				break
 		if hit:
@@ -484,7 +483,6 @@ func _process(raw_dt: float) -> void:
 		if not _invincible and not _game_over and _ship_hp > 0 and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
 			_enemy_bullets.remove_at(i)
 			_ship_hp = maxi(0, _ship_hp - 1)
-			_spawn_sparks(_ship_pos, ThemeFactory.DANGER)
 			if _ship_hp == 0:
 				_game_over = true
 				_game_over_panel.visible = true
@@ -501,10 +499,9 @@ func _process(raw_dt: float) -> void:
 	_arena.queue_redraw()
 
 func _spawn_sparks(pos: Vector2, col: Color) -> void:
-	for i in range(6):
-		var ang: float = randf() * TAU
-		var spd: float = randf_range(60.0, 210.0)
-		_sparks.append({"pos": pos, "vel": Vector2(cos(ang), sin(ang)) * spd, "life": 0.25, "col": col})
+	for i in range(7):
+		var velocity: Vector2 = Vector2(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0))
+		_sparks.append({"pos": pos, "vel": velocity, "life": 0.32, "col": col})
 
 func _draw_arena(c: Control) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("#050811"))
@@ -563,5 +560,4 @@ func _draw_arena(c: Control) -> void:
 	for sp in _sparks:
 		var spd: Dictionary = sp
 		var sc: Color = spd["col"]
-		sc.a = clampf(float(spd["life"]) * 4.0, 0.0, 1.0)
-		c.draw_rect(Rect2((spd["pos"] as Vector2) - Vector2(2, 2), Vector2(4, 4)), sc)
+		c.draw_rect(Rect2(spd["pos"] as Vector2, Vector2(3, 3)), sc)
