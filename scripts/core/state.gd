@@ -152,6 +152,25 @@ func set_active_frame(index: int, persist: bool = true) -> void:
 	if persist:
 		save_to_disk()
 
+func get_frame_exposure_ticks(frame: Dictionary) -> int:
+	return clampi(int(frame.get("duration_ticks", 1)), 1, 24)
+
+func set_active_frame_exposure_ticks(value: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if active_frame_idx < 0 or active_frame_idx >= frames.size():
+		return false
+	var frame: Dictionary = frames[active_frame_idx]
+	var next_value: int = clampi(value, 1, 24)
+	if get_frame_exposure_ticks(frame) == next_value:
+		return false
+	push_undo()
+	frame["duration_ticks"] = next_value
+	save_to_disk()
+	state_changed.emit()
+	return true
+
 func activate_profile(profile_id: String) -> bool:
 	if not profiles.has(profile_id):
 		return false
@@ -311,6 +330,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			fd["id"] = next_id("frame")
 		if not fd.has("links") or typeof(fd["links"]) != TYPE_DICTIONARY:
 			fd["links"] = {}
+		fd["duration_ticks"] = clampi(int(fd.get("duration_ticks", 1)), 1, 24)
 		if not fd.has("layers") or typeof(fd["layers"]) != TYPE_DICTIONARY:
 			fd["layers"] = {}
 		var fl: Dictionary = fd["layers"]
