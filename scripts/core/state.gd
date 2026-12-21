@@ -891,7 +891,12 @@ func delete_layer(idx: int) -> bool:
 		var frame: Dictionary = f
 		(frame["layers"] as Dictionary).erase(lid)
 		(frame.get("links", {}) as Dictionary).erase(lid)
+	var previous_active_idx: int = active_layer_idx
 	layers.remove_at(idx)
+	if idx < previous_active_idx:
+		active_layer_idx = previous_active_idx - 1
+	elif idx == previous_active_idx:
+		active_layer_idx = mini(idx, layers.size() - 1)
 	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
 	save_to_disk()
 	state_changed.emit()
@@ -979,7 +984,12 @@ func delete_frame(idx: int) -> bool:
 				other_layers[str(layer_id_variant)] = materialized
 				other_frame["layers"] = other_layers
 			other_frame["links"] = links
+	var previous_active_idx: int = active_frame_idx
 	frames.remove_at(idx)
+	if idx < previous_active_idx:
+		active_frame_idx = previous_active_idx - 1
+	elif idx == previous_active_idx:
+		active_frame_idx = mini(idx, frames.size() - 1)
 	set_active_frame(active_frame_idx, false)
 	save_to_disk()
 	state_changed.emit()
