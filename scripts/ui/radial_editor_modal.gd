@@ -7,7 +7,21 @@ const Presets = preload("res://scripts/core/presets.gd")
 
 signal shortcuts_saved
 
-const TOOL_OPTIONS: Array = ["brush", "erase", "fill", "pick", "line", "rect", "rect_fill", "pan", "slot_move"]
+const TOOL_OPTIONS: Array = [
+	"brush", "erase", "fill", "pick", "line", "rect", "rect_fill", "pan", "slot_move",
+	"undo", "redo", "sym_x", "sym_y", "grid", "prev_frame", "next_frame", "play_pause",
+]
+const TOOL_OPTION_LABELS: Dictionary = {
+	"brush": "Brush", "erase": "Eraser", "fill": "Fill", "pick": "Eyedropper",
+	"line": "Line", "rect": "Rectangle", "rect_fill": "Filled Rectangle",
+	"pan": "Pan", "slot_move": "Move Slot", "undo": "Undo", "redo": "Redo",
+	"sym_x": "Toggle Mirror X", "sym_y": "Toggle Mirror Y", "grid": "Toggle Grid",
+	"prev_frame": "Previous Frame", "next_frame": "Next Frame", "play_pause": "Play / Pause",
+}
+const PALETTE_ACTION_OPTIONS: Array = [
+	"action:pick", "action:erase", "action:prev_color", "action:next_color",
+	"action:swap_color", "action:undo", "action:redo",
+]
 const DIRS: Array = ["up", "right", "down", "left"]
 
 var state: RefCounted = null
@@ -174,7 +188,12 @@ func _rebuild() -> void:
 		c.queue_free()
 
 	var cfg: Dictionary = state.radial_config.get(_tab, {})
-	var choices: Array = TOOL_OPTIONS if _tab == "tools" else state.palette
+	var choices: Array = []
+	if _tab == "tools":
+		choices = TOOL_OPTIONS
+	else:
+		choices = state.palette.duplicate()
+		choices.append_array(PALETTE_ACTION_OPTIONS)
 	for d in DIRS:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
@@ -188,7 +207,10 @@ func _rebuild() -> void:
 		var sel_idx: int = 0
 		for i in range(choices.size()):
 			var cv: String = str(choices[i])
-			opt.add_item(cv.to_upper() if _tab == "palette" else cv.capitalize(), i)
+			var option_label: String = str(TOOL_OPTION_LABELS.get(cv, cv.capitalize()))
+			if _tab == "palette":
+				option_label = "Action: " + cv.trim_prefix("action:").replace("_", " ").capitalize() if cv.begins_with("action:") else cv.to_upper()
+			opt.add_item(option_label, i)
 			if cv.to_lower() == cur_val.to_lower():
 				sel_idx = i
 		opt.select(sel_idx)
