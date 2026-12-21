@@ -284,7 +284,14 @@ func _gui_input(event: InputEvent) -> void:
 		_pointer_move(mm.position)
 
 func _begin_pinch() -> void:
+	# The first finger may already have started a brush stroke or slot drag.
+	# A two-finger gesture is navigation, so roll that partial edit back.
+	if (_undo_pushed_for_stroke or _dragging_slot) and state != null:
+		if state.undo():
+			refresh_textures()
+			pixels_modified.emit()
 	_drawing = false
+	_undo_pushed_for_stroke = false
 	_dragging_slot = false
 	_panning = false
 	_pinch_active = true
