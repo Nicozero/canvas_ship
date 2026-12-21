@@ -1027,6 +1027,10 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 		var item_id: String = _legacy_item_id(str(att.get("assetId", "")))
 		if st.is_empty() or item_id.is_empty():
 			continue
+		var raw_override: Variant = att.get("bulletOverrideId", att.get("bullet_override_id", ""))
+		var bullet_override_id: String = ""
+		if raw_override != null and not str(raw_override).is_empty():
+			bullet_override_id = _legacy_item_id(str(raw_override))
 		placed.append({
 			"id": str(att.get("id", next_id("pl"))),
 			"slot_type": st,
@@ -1035,7 +1039,7 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 			"y": int(att.get("y", 0)),
 			"mirror_x": bool(att.get("mirrorX", false)),
 			"z_order": "back" if str(att.get("zOrder", "front")) in ["behind", "back"] else "front",
-			"bullet_override_id": "",
+			"bullet_override_id": bullet_override_id,
 		})
 	migrated["placed_slots"] = placed
 	migrated.erase("attachments")
