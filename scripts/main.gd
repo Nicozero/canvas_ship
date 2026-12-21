@@ -411,7 +411,7 @@ func _build_side_panel(parent: Control) -> void:
 	var f_scroll: ScrollContainer = ScrollContainer.new()
 	f_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	f_scroll.custom_minimum_size = Vector2(0, 44)
+	f_scroll.custom_minimum_size = Vector2(0, 82)
 	f_row.add_child(f_scroll)
 
 	_frame_scroll_box = HBoxContainer.new()
@@ -615,7 +615,6 @@ func _rebuild_frame_strip() -> void:
 	var active_layer_id: String = str(active_layer.get("id", ""))
 	var active_layer_name: String = str(active_layer.get("name", "Layer"))
 	for i in range(frames.size()):
-		var fb: Button = Button.new()
 		var frame_data: Dictionary = frames[i]
 		var frame_links: Dictionary = frame_data.get("links", {})
 		var source_id: String = str(frame_links.get(active_layer_id, ""))
@@ -624,20 +623,41 @@ func _rebuild_frame_strip() -> void:
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
+
+		# Show the actual composite frame so artists can identify poses at a glance.
+		var frame_item: VBoxContainer = VBoxContainer.new()
+		frame_item.custom_minimum_size = Vector2(76, 0)
+		frame_item.add_theme_constant_override("separation", 2)
+		_frame_scroll_box.add_child(frame_item)
+
+		var thumbnail: TextureRect = TextureRect.new()
+		thumbnail.custom_minimum_size = Vector2(68, 48)
+		thumbnail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var frame_image: Image = state.render_asset_frame_image(asset, i)
+		if frame_image != null and not frame_image.is_empty():
+			thumbnail.texture = ImageTexture.create_from_image(frame_image)
+		frame_item.add_child(thumbnail)
+
+		var fb: Button = Button.new()
 		fb.text = "%sF%d%s%s" % ["▶ " if is_act else "", i + 1, exposure_mark, linked_mark]
 		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
 		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
 		if exposure_ticks > 1:
 			fb.tooltip_text += " · %d exposure ticks" % exposure_ticks
-		fb.custom_minimum_size = Vector2(82, 40)
-		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
+		fb.custom_minimum_size = Vector2(76, 28)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
 		fb.pressed.connect(func() -> void:
 			_anim_playing = false
 			state.set_active_frame(i)
 			_pixel_canvas.refresh_textures()
 			_rebuild_frame_strip()
 		)
-		_frame_scroll_box.add_child(fb)
+		frame_item.add_child(fb)
 
 func _rebuild_inspector() -> void:
 	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
