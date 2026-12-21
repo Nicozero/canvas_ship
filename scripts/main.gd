@@ -951,22 +951,22 @@ func _open_frame_menu() -> void:
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
+	var cb_link_previous: Callable = func() -> void:
+		if state.link_active_cel_to_frame(fi - 1):
+			_show_toast("Layer cel linked to previous frame.")
+		else:
+			_show_toast("Could not link this cel.")
+	var cb_unlink: Callable = func() -> void:
+		if state.unlink_active_cel():
+			_show_toast("Cel is now independent.")
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
-		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": func() -> void:
-			if state.link_active_cel_to_frame(fi - 1):
-				_show_toast("Layer cel linked to previous frame.")
-			else:
-				_show_toast("Could not link this cel.")
-		},
-		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": func() -> void:
-			if state.unlink_active_cel():
-				_show_toast("Cel is now independent.")
-		},
+		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
+		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
