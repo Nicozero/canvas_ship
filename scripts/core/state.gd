@@ -114,11 +114,23 @@ func get_active_asset() -> Dictionary:
 		if not found.is_empty():
 			return found
 		editing_slot = {}
-	if not profiles.has(active_profile_id):
-		if profile_order.size() > 0:
-			active_profile_id = str(profile_order[0])
-		else:
+	if not profiles.has(active_profile_id) or typeof(profiles.get(active_profile_id)) != TYPE_DICTIONARY:
+		var fallback_id: String = ""
+		for candidate in profile_order:
+			var candidate_id: String = str(candidate)
+			if profiles.has(candidate_id) and typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+				fallback_id = candidate_id
+				break
+		if fallback_id.is_empty():
+			for candidate in profiles.keys():
+				var candidate_id: String = str(candidate)
+				if typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+					fallback_id = candidate_id
+					break
+		if fallback_id.is_empty():
 			init_defaults()
+		else:
+			active_profile_id = fallback_id
 	var p: Dictionary = profiles[active_profile_id]
 	ensure_frame_layers(p)
 	return p
