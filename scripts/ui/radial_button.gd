@@ -69,6 +69,13 @@ func _rebuild_fan_buttons() -> void:
 	var start_ang: float = -PI * 0.5
 	var end_ang: float = 0.0 if corner == "left" else -PI
 	var center: Vector2 = size * 0.5
+	var palette_radius: float = 220.0
+	if mode == "palette":
+		var host: Control = get_parent() as Control
+		if host != null:
+			palette_radius = clampf(minf(host.size.x - 90.0, host.size.y - 90.0), 120.0, 220.0)
+	var palette_inner_radius: float = palette_radius * 0.68
+	var palette_button_size: float = clampf(palette_radius * 0.18, 26.0, 40.0)
 
 	for idx in range(total):
 		var is_gear: bool = (idx == total - 1)
@@ -89,19 +96,19 @@ func _rebuild_fan_buttons() -> void:
 				b_pos = center + Vector2(cos(a_in), sin(a_in)) * 104.0
 		else:
 			if is_gear:
-				b_pos = center + Vector2(0.0, -172.0)
+				b_pos = center + Vector2(0.0, -palette_radius * 0.78)
 			elif idx < 8:
 				var outer_t: float = float(idx) / 7.0
 				var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
-				b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * 126.0
+				b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * palette_radius
 			else:
 				var inner_t: float = float(idx - 8) / float(maxi(1, total - 10))
 				var inner_ang: float = lerpf(start_ang, end_ang, inner_t)
-				b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * 76.0
+				b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * palette_inner_radius
 
 		var btn: Button = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		var b_sz: float = 48.0 if mode == "tools" and not is_gear else (36.0 if is_gear else 34.0)
+		var b_sz: float = 48.0 if mode == "tools" and not is_gear else (palette_button_size if mode == "palette" else 36.0)
 		btn.custom_minimum_size = Vector2(b_sz, b_sz)
 		btn.size = Vector2(b_sz, b_sz)
 		btn.position = b_pos - btn.size * 0.5
