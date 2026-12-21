@@ -15,6 +15,7 @@ func _initialize() -> void:
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
+		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
 	]
 	for test_name in test_names:
@@ -154,6 +155,25 @@ func test_bundle_replacement_resets_transient_state() -> bool:
 	_expect(state.clipboard_frame.is_empty(), "bundle clears old frame clipboard")
 	_expect((libraries["gun"] as Array).is_empty(), "empty imported gun library replaces stale items")
 	_expect(state.profile_order.size() == 1 and str(state.profile_order[0]) == "test_ship", "bundle restores profile order")
+	return true
+
+func test_legacy_bundle_does_not_keep_old_custom_libraries() -> bool:
+	var original_libraries: Dictionary = state.libraries.duplicate(true)
+	state.libraries["gun"].append({"id": "stale_project_gun", "name": "Stale Gun"})
+	var ship: Dictionary = state.profiles["ship"].duplicate(true)
+	var migrated: Dictionary = state._migrate_v3_bundle({
+		"profiles": {"ship": ship},
+		"customSlots": {},
+	})
+	var imported_libraries: Dictionary = migrated.get("libraries", {})
+	var imported_guns: Array = imported_libraries.get("gun", [])
+	var has_stale_gun: bool = false
+	for raw_gun in imported_guns:
+		var gun: Dictionary = raw_gun
+		if str(gun.get("id", "")) == "stale_project_gun":
+			has_stale_gun = true
+	state.libraries = original_libraries
+	_expect(not has_stale_gun, "legacy import excludes custom guns from the previous project")
 	return true
 
 func test_invalid_legacy_bundle_is_rejected() -> bool:
