@@ -930,15 +930,20 @@ func load_template_into_active(tpl: Dictionary) -> void:
 	if is_editing_slot():
 		finish_edit_slot()
 	push_undo()
-	var old_name: String = str(profiles[active_profile_id].get("name", "Ship"))
+	var current_asset: Dictionary = profiles[active_profile_id]
+	var old_name: String = str(current_asset.get("name", "Ship"))
+	var old_id: String = str(current_asset.get("id", active_profile_id))
 	var loaded: Dictionary = tpl.duplicate(true)
+	loaded["id"] = old_id
 	loaded["name"] = old_name
-	loaded["type"] = profiles[active_profile_id].get("type", "ship")
+	loaded["type"] = current_asset.get("type", "ship")
+	loaded["frame_idx"] = 0
 	loaded.erase("premade")
 	ensure_frame_layers(loaded)
 	profiles[active_profile_id] = loaded
 	active_layer_idx = 0
-	active_frame_idx = int(loaded.get("frame_idx", 0))
+	active_frame_idx = 0
+	selected_placed_id = ""
 	save_to_disk()
 	state_changed.emit()
 
