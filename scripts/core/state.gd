@@ -1120,6 +1120,8 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 	for profile_id in source_profiles.keys():
 		if typeof(source_profiles[profile_id]) == TYPE_DICTIONARY:
 			migrated_profiles[str(profile_id)] = _migrate_v3_asset(source_profiles[profile_id])
+	if migrated_profiles.is_empty():
+		return {}
 	var migrated_libraries: Dictionary = libraries.duplicate(true)
 	var custom_slots: Dictionary = source.get("customSlots", {})
 	for slot_type in ["thruster", "gun", "accessory", "bullet"]:
@@ -1164,7 +1166,10 @@ func import_json_text(raw: String) -> String:
 	var d: Dictionary = parsed
 	var schema: String = str(d.get("schema", ""))
 	if schema in ["starforge.bundle.v3", "starforge.bundle.v2"] and d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty():
-		_apply_bundle(_migrate_v3_bundle(d))
+		var migrated_bundle: Dictionary = _migrate_v3_bundle(d)
+		if migrated_bundle.is_empty():
+			return "ERROR: Project bundle contains no valid profiles."
+		_apply_bundle(migrated_bundle)
 		save_to_disk()
 		state_changed.emit()
 		return "Imported legacy HTML project bundle."
@@ -1282,21 +1287,35 @@ func load_from_disk() -> void:
 	_apply_bundle(parsed)
 
 func _apply_bundle(d: Dictionary) -> void:
-	# A project replacement must leave the editor out of any previously edited
-	# library item and clear selection state from the project being replaced.
+	var replaces_profiles: bool = d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty()
+	# A project replacement must leave no references to the project being replaced.
 	editing_slot = {}
 	active_layer_idx = 0
 	selected_placed_id = ""
-	if d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty():
+	if replaces_profiles:
 		profiles = d["profiles"]
-	if d.has("profile_order") and typeof(d["profile_order"]) == TYPE_ARRAY and not (d["profile_order"] as Array).is_empty():
-		profile_order = d["profile_order"]
+		undo_stack.clear()
+		redo_stack.clear()
+		clipboard_frame.clear()
+	if d.has("profile_order") and typeof(d["profile_order"]) == TYPE_ARRAY:
+		profile_order = []
+		for raw_id in d["profile_order"]:
+			var profile_id: String = str(raw_id)
+			if profiles.has(profile_id) and not profile_order.has(profile_id):
+				profile_order.append(profile_id)
+	if replaces_profiles:
+		for profile_id in profiles.keys():
+			var normalized_id: String = str(profile_id)
+			if not profile_order.has(normalized_id):
+				profile_order.append(normalized_id)
 	if d.has("active_profile_id") and profiles.has(str(d["active_profile_id"])):
 		active_profile_id = str(d["active_profile_id"])
+	elif not profiles.has(active_profile_id) and not profile_order.is_empty():
+		active_profile_id = str(profile_order[0])
 	if d.has("libraries") and typeof(d["libraries"]) == TYPE_DICTIONARY:
 		var libs: Dictionary = d["libraries"]
 		for st in ["thruster", "gun", "accessory", "bullet"]:
-			if libs.has(st) and typeof(libs[st]) == TYPE_ARRAY and not (libs[st] as Array).is_empty():
+			if libs.has(st) and typeof(libs[st]) == TYPE_ARRAY:
 				libraries[st] = libs[st]
 	if d.has("custom_templates") and typeof(d["custom_templates"]) == TYPE_ARRAY:
 		custom_templates = d["custom_templates"]
