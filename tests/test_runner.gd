@@ -17,6 +17,8 @@ func _initialize() -> void:
 		"test_bundle_replacement_resets_transient_state",
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
+		"test_linked_cels_share_pixels_and_unlink_independently",
+		"test_deleting_link_source_preserves_linked_cel",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -198,4 +200,47 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 	})
 	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
 	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
+	return true
+
+func test_linked_cels_share_pixels_and_unlink_independently() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	var first_map: Dictionary = state.get_active_pixel_map(asset)
+	first_map["2,3"] = "#ff0000"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "second frame links its active cel to first frame")
+	_expect(state.is_cel_linked(asset, 1, layer_id), "linked cel is reported as linked")
+	var linked_map: Dictionary = state.get_active_pixel_map(asset)
+	_expect(str(linked_map.get("2,3", "")) == "#ff0000", "linked cel resolves source pixels")
+	linked_map["4,5"] = "#00ff00"
+	state.set_active_frame(0, false)
+	_expect(str(state.get_active_pixel_map(asset).get("4,5", "")) == "#00ff00", "edits to linked cel update source frame")
+	state.set_active_frame(1, false)
+	_expect(state.unlink_active_cel(), "linked cel can be unlinked")
+	var independent: Dictionary = state.get_active_pixel_map(asset)
+	independent["6,7"] = "#0000ff"
+	state.set_active_frame(0, false)
+	_expect(not state.get_active_pixel_map(asset).has("6,7"), "unlinked cel edits no longer affect source")
+	state.init_defaults()
+	return true
+
+func test_deleting_link_source_preserves_linked_cel() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["1,1"] = "#abcdef"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "cel links before source deletion")
+	_expect(state.delete_frame(0), "source frame can be deleted")
+	state.set_active_frame(0, false)
+	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
+	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
 	return true
