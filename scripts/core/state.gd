@@ -401,12 +401,14 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 	var asset: Dictionary = get_active_asset()
 	push_undo()
 	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"default_z": "front", "default_mirror": false})
+	var source_item: Dictionary = find_library_item(slot_type, item_id)
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var p: Dictionary = {
 		"id": next_id("pl"),
 		"slot_type": slot_type,
 		"item_id": item_id,
+		"name": str(source_item.get("name", "Part")),
 		"x": int(w / 2.0) - (4 if bool(meta.get("default_mirror", false)) else 0),
 		"y": int(h / 2.0),
 		"mirror_x": bool(meta.get("default_mirror", false)),
@@ -865,7 +867,9 @@ func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
 	if s_idx < 0 or s_idx >= placed.size():
 		return
 	push_undo()
+	var item: Dictionary = find_library_item(str((placed[s_idx] as Dictionary).get("slot_type", "")), new_item_id)
 	(placed[s_idx] as Dictionary)["item_id"] = new_item_id
+	(placed[s_idx] as Dictionary)["name"] = str(item.get("name", "Part"))
 	save_to_disk()
 	state_changed.emit()
 
@@ -1048,6 +1052,7 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 			"id": str(att.get("id", next_id("pl"))),
 			"slot_type": st,
 			"item_id": item_id,
+			"name": str(att.get("name", "Part")),
 			"x": int(att.get("x", 0)),
 			"y": int(att.get("y", 0)),
 			"mirror_x": bool(att.get("mirrorX", false)),
