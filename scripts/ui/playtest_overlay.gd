@@ -282,7 +282,6 @@ func _spawn_wave(vp: Vector2) -> void:
 			"base_x": ex,
 			"ph": float(i) * 1.1,
 			"hp": 8 if _mode == "dummies" else 3,
-			"r": 18.0,
 			"dummy": (_mode == "dummies"),
 			"fl": 0.0,
 			"cd": randf_range(1.4, 3.0),
@@ -515,7 +514,6 @@ func _draw_arena(c: Control) -> void:
 	for en in _enemies:
 		var ed: Dictionary = en
 		var ep: Vector2 = ed["pos"]
-		var r: float = float(ed["r"])
 		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
 		var col: Color = Color.WHITE if flashing else Color("#ef4444")
 		c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
