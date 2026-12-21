@@ -951,6 +951,8 @@ func export_asset_json(asset: Dictionary) -> String:
 		"height": int(asset.get("height", 32)),
 		"fps": int(asset.get("fps", 8)),
 		"frame_idx": int(asset.get("frame_idx", 0)),
+		"sym_x": get_asset_symmetry(asset, "x"),
+		"sym_y": get_asset_symmetry(asset, "y"),
 		"layers": asset.get("layers", []),
 		"frames": asset.get("frames", []),
 		"placed_slots": asset.get("placed_slots", []),
@@ -1164,9 +1166,16 @@ func import_json_text(raw: String) -> String:
 	if fmt == "starforge.asset.v2" or d.has("frames"):
 		push_undo()
 		var dest: Dictionary = get_active_asset()
+		dest["name"] = str(d.get("name", dest.get("name", "Asset")))
 		dest["width"] = clampi(int(d.get("width", 32)), 8, 64)
 		dest["height"] = clampi(int(d.get("height", 32)), 8, 64)
 		dest["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
+		if d.has("bullet_id") and d["bullet_id"] != null:
+			dest["bullet_id"] = str(d["bullet_id"])
+		if d.has("sym_x"):
+			dest["sym_x"] = bool(d["sym_x"])
+		if d.has("sym_y"):
+			dest["sym_y"] = bool(d["sym_y"])
 		dest["layers"] = d.get("layers", [{"id": "layer_1", "name": "Layer 1", "visible": true}])
 		dest["frames"] = d.get("frames", [{"layers": {}}])
 		dest["placed_slots"] = d.get("placed_slots", [])
