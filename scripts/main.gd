@@ -819,25 +819,27 @@ func _open_profile_menu() -> void:
 			"active": (not state.is_editing_slot() and state.active_profile_id == p_id_str),
 			"callback": cb_select_profile,
 		})
+	var cb_rename_profile: Callable = func() -> void:
+		var cur_pid: String = state.active_profile_id
+		var cur_nm: String = str((state.profiles.get(cur_pid, {}) as Dictionary).get("name", "Asset"))
+		var on_renamed: Callable = func(new_nm: String) -> void:
+			state.rename_profile(cur_pid, new_nm)
+			_show_toast("Renamed → %s" % new_nm)
+		studio_dialog.open_rename("Rename Profile", cur_nm, on_renamed)
+	var cb_new_profile: Callable = func() -> void:
+		var on_created: Callable = func(nm: String, sz: int, fps_val: int) -> void:
+			state.add_custom_profile(nm, sz, sz, fps_val)
+			_show_toast("Created profile (%dx%d, %d FPS)" % [sz, sz, fps_val])
+		studio_dialog.open_new_profile(on_created)
 	entries.append({"type": "divider"})
 	entries.append({
 		"label": "Rename Active Profile...",
 		"disabled": state.is_editing_slot(),
-		"callback": func() -> void:
-			var cur_pid: String = state.active_profile_id
-			var cur_nm: String = str((state.profiles.get(cur_pid, {}) as Dictionary).get("name", "Asset"))
-			studio_dialog.open_rename("Rename Profile", cur_nm, func(new_nm: String) -> void:
-				state.rename_profile(cur_pid, new_nm)
-				_show_toast("Renamed → %s" % new_nm)
-			)
+		"callback": cb_rename_profile,
 	})
 	entries.append({
 		"label": "+ New Custom Profile...",
-		"callback": func() -> void:
-			studio_dialog.open_new_profile(func(nm: String, sz: int, fps_val: int) -> void:
-				state.add_custom_profile(nm, sz, sz, fps_val)
-				_show_toast("Created profile (%dx%d, %d FPS)" % [sz, sz, fps_val])
-			)
+		"callback": cb_new_profile,
 	})
 	entries.append({
 		"label": "+ New Bullet Library Item",
@@ -865,6 +867,11 @@ func _open_top_menu() -> void:
 	var cb_resize: Callable = func(v: String) -> void:
 		var sz: int = int(v)
 		state.resize_active_asset(sz, sz, "center")
+	var cb_custom_resize: Callable = func() -> void:
+		var on_resized: Callable = func(nw: int, nh: int, anc: String) -> void:
+			state.resize_active_asset(nw, nh, anc)
+			_show_toast("Resized to %dx%d (%s)" % [nw, nh, anc])
+		studio_dialog.open_resize(int(asset.get("width", 32)), int(asset.get("height", 32)), on_resized)
 	var cb_layout: Callable = func(v: String) -> void:
 		state.layout_override = v
 		state.save_to_disk()
@@ -889,12 +896,7 @@ func _open_top_menu() -> void:
 			{"label": "48", "value": "48"},
 			{"label": "64", "value": "64"},
 		], "callback": cb_resize},
-		{"label": "Custom Resize (W×H / Anchor)...", "callback": func() -> void:
-			studio_dialog.open_resize(int(asset.get("width", 32)), int(asset.get("height", 32)), func(nw: int, nh: int, anc: String) -> void:
-				state.resize_active_asset(nw, nh, anc)
-				_show_toast("Resized to %dx%d (%s)" % [nw, nh, anc])
-			)
-		},
+		{"label": "Custom Resize (W×H / Anchor)...", "callback": cb_custom_resize},
 		{"type": "header", "label": "Android Layout"},
 		{"type": "segment", "value": state.layout_override, "options": [
 			{"label": "Auto", "value": "auto"},
@@ -944,15 +946,15 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var layers: Array = asset.get("layers", [])
 	state.active_layer_idx = idx
+	var cb_rename_layer: Callable = func() -> void:
+		var cur_nm: String = str((layers[idx] as Dictionary).get("name", "Layer"))
+		var on_layer_renamed: Callable = func(new_nm: String) -> void:
+			state.rename_layer(idx, new_nm)
+			_show_toast("Layer → %s" % new_nm)
+		studio_dialog.open_rename("Rename Layer", cur_nm, on_layer_renamed)
 	var entries: Array = [
 		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
-		{"label": "Rename Layer...", "callback": func() -> void:
-			var cur_nm: String = str((layers[idx] as Dictionary).get("name", "Layer"))
-			studio_dialog.open_rename("Rename Layer", cur_nm, func(new_nm: String) -> void:
-				state.rename_layer(idx, new_nm)
-				_show_toast("Layer → %s" % new_nm)
-			)
-		},
+		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
 		{"label": "Merge Down", "disabled": idx >= layers.size() - 1, "callback": func() -> void: state.merge_layer_down(idx)},
 		{"label": "Flip Horizontal", "callback": func() -> void: state.flip_active_layer(true)},
