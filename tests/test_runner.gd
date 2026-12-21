@@ -233,6 +233,16 @@ func test_malformed_animation_collections_are_normalized() -> bool:
 	state.ensure_frame_layers(asset)
 	_expect(asset["placed_slots"] == slot_collection and slot_collection.size() == 1, "malformed placed slots are removed without replacing the collection")
 	_expect(slot_collection[0] == valid_slot and bool(valid_slot.get("visible", false)), "valid placed slots survive normalization and receive visibility defaults")
+	var duplicate_slot: Dictionary = {"id": "valid_slot"}
+	var missing_id_slot: Dictionary = {}
+	slot_collection.append(duplicate_slot)
+	slot_collection.append(missing_id_slot)
+	state.ensure_frame_layers(asset)
+	var repaired_slot_id: String = str(duplicate_slot.get("id", ""))
+	var repaired_missing_id: String = str(missing_id_slot.get("id", ""))
+	_expect(repaired_slot_id != "valid_slot" and not repaired_slot_id.is_empty(), "duplicate placed-slot ID receives a fresh ID")
+	_expect(not repaired_missing_id.is_empty() and repaired_missing_id != repaired_slot_id, "missing placed-slot ID receives a unique ID")
+	_expect(str(valid_slot.get("id", "")) == "valid_slot", "first placed-slot ID remains stable")
 
 	asset["layers"] = [{"id": "kept_layer"}, "invalid layer"]
 	asset["frames"] = [{"id": "kept_frame", "layers": {}}, 17]
