@@ -1086,10 +1086,10 @@ func _migrate_v3_radial_config(source: Variant) -> Dictionary:
 	var legacy: Dictionary = source
 	migrated["swipe_distance"] = clampf(float(legacy.get("sensitivity", migrated.get("swipe_distance", 38.0))), 24.0, 72.0)
 	migrated["show_labels"] = bool(legacy.get("showLabels", migrated.get("show_labels", true)))
-	var direction_order: Array = ["up", "right", "down", "left"]
-	# The prototype used angled arcs; the Godot control uses four cardinal swipes.
-	# Keep the original clockwise entry order when mapping to the new directions.
+	# The prototype's tool fan runs clockwise from Up to Right, while its
+	# palette fan runs counter-clockwise from Up to Left.
 	for side in ["tools", "palette"]:
+		var direction_order: Array = ["up", "right", "down", "left"] if side == "tools" else ["up", "left", "down", "right"]
 		var raw_entries: Variant = legacy.get(side, [])
 		if typeof(raw_entries) != TYPE_ARRAY:
 			continue
