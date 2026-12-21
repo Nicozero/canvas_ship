@@ -14,6 +14,7 @@ var _body: VBoxContainer
 var _status_lbl: Label
 var _tab: String = "export"
 var _png_scale: int = 4
+var _png_scale_buttons: Dictionary = {}
 
 func _ready() -> void:
 	layer = 93
@@ -74,6 +75,14 @@ func _ready() -> void:
 	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(_status_lbl)
 
+func _ensure_export_dir() -> bool:
+	var export_path: String = ProjectSettings.globalize_path(EXPORT_DIR)
+	var err: Error = DirAccess.make_dir_recursive_absolute(export_path)
+	if err != OK:
+		_status_lbl.text = "Cannot create export folder (%s)." % error_string(err)
+		return false
+	return true
+
 func setup(studio_state: RefCounted) -> void:
 	state = studio_state
 
@@ -95,6 +104,7 @@ func _set_tab(t: String) -> void:
 	_rebuild()
 
 func _rebuild() -> void:
+	_png_scale_buttons.clear()
 	for k in _tab_btns.keys():
 		ThemeFactory.style_button(_tab_btns[k], k == _tab, ThemeFactory.ACCENT, 13, 6, 4)
 	for c in _body.get_children():
@@ -148,7 +158,8 @@ func _rebuild() -> void:
 		save_f.custom_minimum_size = Vector2(88, 42)
 		ThemeFactory.style_button(save_f, false, ThemeFactory.SUCCESS, 13)
 		save_f.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(EXPORT_DIR))
+			if not _ensure_export_dir():
+				return
 			var fname: String = "%s/%s.json" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case()]
 			var f: FileAccess = FileAccess.open(fname, FileAccess.WRITE)
 			if f != null:
@@ -215,9 +226,12 @@ func _rebuild() -> void:
 			sb.text = "%dx" % s
 			sb.custom_minimum_size = Vector2(54, 40)
 			ThemeFactory.style_button(sb, _png_scale == s, ThemeFactory.ACCENT, 14)
+			_png_scale_buttons[s] = sb
 			sb.pressed.connect(func() -> void:
 				_png_scale = s
-				_rebuild()
+				for scale_value in _png_scale_buttons.keys():
+					ThemeFactory.style_button(_png_scale_buttons[scale_value], int(scale_value) == _png_scale, ThemeFactory.ACCENT, 14)
+				_status_lbl.text = "Export scale: %dx" % _png_scale
 			)
 			sc_row.add_child(sb)
 		_body.add_child(sc_row)
@@ -257,7 +271,8 @@ func _rebuild() -> void:
 		s_png.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(s_png, true, ThemeFactory.SUCCESS, 13)
 		s_png.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(EXPORT_DIR))
+			if not _ensure_export_dir():
+				return
 			var sheet: Image = state.render_spritesheet_image(asset, _png_scale)
 			var path2: String = "%s/%s_sheet_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), _png_scale]
 			var save_err: Error = sheet.save_png(path2)
@@ -274,7 +289,8 @@ func _rebuild() -> void:
 		ThemeFactory.style_button(meta_btn, false, ThemeFactory.WARN, 12)
 		meta_btn.tooltip_text = "Export frame durations and linked-cel source references beside the spritesheet"
 		meta_btn.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(EXPORT_DIR))
+			if not _ensure_export_dir():
+				return
 			var fps: float = maxf(1.0, float(asset.get("fps", 8)))
 			var frame_metadata: Array[Dictionary] = []
 			var frames: Array = asset.get("frames", [])
