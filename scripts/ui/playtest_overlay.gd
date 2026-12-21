@@ -255,14 +255,14 @@ func _bake_assets() -> void:
 		c.queue_free()
 	for s in (ship_asset.get("placed_slots", []) as Array):
 		var sd: Dictionary = s
-		if str(sd.get("slot_type", "")) != "gun":
+		if str(sd.get("slot_type", "")) != "gun" or not bool(sd.get("visible", true)):
 			continue
 		var gun_item: Dictionary = state.find_library_item("gun", str(sd.get("item_id", "")))
 		var bid: String = state.get_effective_bullet_id(sd)
 		var b_item: Dictionary = state.find_library_item("bullet", bid)
 		var chip: PanelContainer = PanelContainer.new()
 		ThemeFactory.style_panel(chip, Color(0.05, 0.08, 0.14, 0.8), ThemeFactory.BORDER, 8, 8, 3)
-		chip.add_child(ThemeFactory.make_label("%s → %s" % [str(gun_item.get("name", "Gun")), str(b_item.get("name", "Orb"))], 11, ThemeFactory.WARN))
+		chip.add_child(ThemeFactory.make_label("%s → %s" % [str(sd.get("name", gun_item.get("name", "Gun"))), str(b_item.get("name", "Orb"))], 11, ThemeFactory.WARN))
 		_guns_hud.add_child(chip)
 
 func _spawn_wave(vp: Vector2) -> void:
