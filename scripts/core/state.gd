@@ -1051,7 +1051,7 @@ func _migrate_v3_radial_config(source: Variant) -> Dictionary:
 	if typeof(source) != TYPE_DICTIONARY:
 		return migrated
 	var legacy: Dictionary = source
-	migrated["swipe_distance"] = clampf(float(legacy.get("sensitivity", migrated.get("swipe_distance", 38.0))), 20.0, 72.0)
+	migrated["swipe_distance"] = clampf(float(legacy.get("sensitivity", migrated.get("swipe_distance", 38.0))), 24.0, 72.0)
 	migrated["show_labels"] = bool(legacy.get("showLabels", migrated.get("show_labels", true)))
 	var direction_order: Array = ["up", "right", "down", "left"]
 	# The prototype used angled arcs; the Godot control uses four cardinal swipes.
