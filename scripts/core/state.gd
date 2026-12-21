@@ -24,6 +24,7 @@ var custom_templates: Array = []
 
 var palette: Array = []
 var active_color: String = "#00e5ff"
+var last_active_color: String = ""
 var active_tool: String = "brush"
 var sym_x: bool = true
 var sym_y: bool = false
@@ -133,6 +134,11 @@ func get_active_frame_dict(asset: Dictionary) -> Dictionary:
 	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
 	asset["frame_idx"] = active_frame_idx
 	return frames[active_frame_idx]
+
+func set_active_color(hex_color: String) -> void:
+	if hex_color != active_color:
+		last_active_color = active_color
+	active_color = hex_color
 
 func set_active_frame(index: int, persist: bool = true) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1026,6 +1032,52 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 	migrated.erase("frameIdx")
 	return migrated
 
+func _migrate_v3_radial_action_id(action: String) -> String:
+	var aliases: Dictionary = {
+		"rectFill": "rect_fill",
+		"symX": "sym_x",
+		"symY": "sym_y",
+		"prevF": "prev_frame",
+		"nextF": "next_frame",
+		"playA": "play_pause",
+		"prevC": "prev_color",
+		"nextC": "next_color",
+		"swapC": "swap_color",
+	}
+	return str(aliases.get(action, action))
+
+func _migrate_v3_radial_config(source: Variant) -> Dictionary:
+	var migrated: Dictionary = radial_config.duplicate(true)
+	if typeof(source) != TYPE_DICTIONARY:
+		return migrated
+	var legacy: Dictionary = source
+	migrated["swipe_distance"] = clampf(float(legacy.get("sensitivity", migrated.get("swipe_distance", 38.0))), 20.0, 72.0)
+	migrated["show_labels"] = bool(legacy.get("showLabels", migrated.get("show_labels", true)))
+	var direction_order: Array = ["up", "right", "down", "left"]
+	# The prototype used angled arcs; the Godot control uses four cardinal swipes.
+	# Keep the original clockwise entry order when mapping to the new directions.
+	for side in ["tools", "palette"]:
+		var raw_entries: Variant = legacy.get(side, [])
+		if typeof(raw_entries) != TYPE_ARRAY:
+			continue
+		var entries: Array = raw_entries
+		var target: Dictionary = migrated.get(side, {})
+		for i in range(mini(entries.size(), direction_order.size())):
+			if typeof(entries[i]) != TYPE_DICTIONARY:
+				continue
+			var entry: Dictionary = entries[i]
+			var value: String = ""
+			if side == "tools":
+				value = _migrate_v3_radial_action_id(str(entry.get("action", "")))
+			elif str(entry.get("kind", "color")) == "action":
+				value = "action:" + _migrate_v3_radial_action_id(str(entry.get("value", "")))
+			else:
+				value = str(entry.get("value", "")).to_lower()
+			if not value.is_empty():
+				target[str(direction_order[i])] = value
+		migrated[side] = target
+	return migrated
+
 func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 	var migrated_profiles: Dictionary = {}
 	var source_profiles: Dictionary = source.get("profiles", {})
@@ -1064,7 +1116,7 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 		"libraries": migrated_libraries,
 		"custom_templates": migrated_templates,
 		"palette": palette.duplicate(true),
-		"radial_config": radial_config.duplicate(true),
+		"radial_config": _migrate_v3_radial_config(source.get("radialShortcuts", null)),
 		"sym_x": bool(active_asset.get("sym_x", sym_x)),
 		"sym_y": bool(active_asset.get("sym_y", sym_y)),
 	}
