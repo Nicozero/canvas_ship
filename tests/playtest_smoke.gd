@@ -25,6 +25,48 @@ func _initialize() -> void:
 			failed += 1
 			push_error("Playtest smoke: overlay did not enter the running state.")
 		else:
+			# A second finger must not take over the ship's active drag.
+			var start_pos: Vector2 = overlay.get("_ship_pos")
+			var first_down := InputEventScreenTouch.new()
+			first_down.index = 0
+			first_down.pressed = true
+			first_down.position = Vector2(100, 100)
+			overlay.call("_handle_arena_input", first_down)
+
+			var second_down := InputEventScreenTouch.new()
+			second_down.index = 1
+			second_down.pressed = true
+			second_down.position = Vector2(300, 300)
+			overlay.call("_handle_arena_input", second_down)
+
+			var second_drag := InputEventScreenDrag.new()
+			second_drag.index = 1
+			second_drag.position = Vector2(320, 320)
+			overlay.call("_handle_arena_input", second_drag)
+			if (overlay.get("_ship_pos") as Vector2).distance_to(start_pos) > 0.01:
+				failed += 1
+				push_error("Playtest smoke: secondary finger took over ship drag.")
+
+			var first_drag := InputEventScreenDrag.new()
+			first_drag.index = 0
+			first_drag.position = Vector2(110, 105)
+			overlay.call("_handle_arena_input", first_drag)
+			var expected_pos: Vector2 = start_pos + Vector2(10, 5)
+			if (overlay.get("_ship_pos") as Vector2).distance_to(expected_pos) > 0.01:
+				failed += 1
+				push_error("Playtest smoke: active finger did not move the ship.")
+
+			var first_up := InputEventScreenTouch.new()
+			first_up.index = 0
+			first_up.pressed = false
+			first_up.position = Vector2(110, 105)
+			overlay.call("_handle_arena_input", first_up)
+			second_drag.position = Vector2(340, 340)
+			overlay.call("_handle_arena_input", second_drag)
+			if (overlay.get("_ship_pos") as Vector2).distance_to(expected_pos) > 0.01:
+				failed += 1
+				push_error("Playtest smoke: released drag remained controlled by secondary finger.")
+
 			# Exercise the mode cycle and HUD update path before closing.
 			overlay.call("_cycle_mode")
 			overlay.call("_on_toggle_auto")
