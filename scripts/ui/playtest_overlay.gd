@@ -544,6 +544,8 @@ func _draw_arena(c: Control) -> void:
 			var tex: ImageTexture = b_texs[bfi]
 			var sz: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 2.0
 			c.draw_texture_rect(tex, Rect2(bp - sz * 0.5, sz), false)
+		else:
+			c.draw_rect(Rect2(bp.x - 2.0, bp.y - 6.0, 4.0, 12.0), Color("#22d3ee"))
 		if _show_hitboxes:
 			c.draw_circle(bp, 6.0, Color(0, 1, 0, 0.5))
 
