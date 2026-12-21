@@ -44,6 +44,27 @@ func _initialize() -> void:
 		push_error("Touch smoke: cancelled partial stroke remained in undo history.")
 		failed = true
 
+	# Releasing one pinch finger must not commit the original one-finger stroke.
+	var first_up := InputEventScreenTouch.new()
+	first_up.index = 0
+	first_up.pressed = false
+	first_up.position = touch_pos
+	canvas.call("_gui_input", first_up)
+	if not bool(canvas.get("_suppress_until_all_released")):
+		push_error("Touch smoke: first pinch release cleared suppression too early.")
+		failed = true
+	var second_up := InputEventScreenTouch.new()
+	second_up.index = 1
+	second_up.pressed = false
+	second_up.position = touch_pos + Vector2(48, 0)
+	canvas.call("_gui_input", second_up)
+	if bool(canvas.get("_suppress_until_all_released")):
+		push_error("Touch smoke: suppression remained after all fingers were released.")
+		failed = true
+	if bool(canvas.get("_drawing")):
+		push_error("Touch smoke: pinch release left a drawing gesture active.")
+		failed = true
+
 	canvas.queue_free()
 	await process_frame
 	print("Touch smoke: %s" % ("1 failed" if failed else "0 failed"))
