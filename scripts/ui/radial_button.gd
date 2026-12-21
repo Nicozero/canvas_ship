@@ -149,10 +149,12 @@ func _draw() -> void:
 			var pill_col: Color = ThemeFactory.ACCENT if is_sel else Color(0.07, 0.1, 0.16, 0.9)
 			draw_circle(pos, 18.0 if is_sel else 13.0, pill_col)
 			var sid: String = str(shortcuts.get(d, ""))
-			if mode == "palette" and not sid.is_empty():
+			if mode == "palette" and sid.begins_with("#"):
 				draw_circle(pos, 11.0 if is_sel else 8.0, Color(sid))
 			elif show_labels:
 				var short_lbl: String = _label_for_id(sid)
+				if mode == "palette" and sid.begins_with("action:"):
+					short_lbl = sid.trim_prefix("action:").replace("_", " ").to_upper()
 				var font: Font = ThemeDB.fallback_font
 				draw_string(font, pos + Vector2(-14.0, 4.0), short_lbl.substr(0, 4), HORIZONTAL_ALIGNMENT_CENTER, 28.0, 10, Color.BLACK if is_sel else Color.WHITE)
 		if show_labels and not _swipe_dir.is_empty():
