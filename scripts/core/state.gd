@@ -1198,6 +1198,8 @@ func import_json_text(raw: String) -> String:
 		return "Imported legacy HTML asset."
 	var fmt: String = str(d.get("format", ""))
 	if fmt == "starforge.bundle.v2":
+		if not d.has("profiles") or typeof(d["profiles"]) != TYPE_DICTIONARY or (d["profiles"] as Dictionary).is_empty():
+			return "ERROR: Project bundle has no profiles."
 		_apply_bundle(d)
 		save_to_disk()
 		state_changed.emit()
