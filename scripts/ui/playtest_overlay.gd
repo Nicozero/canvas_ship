@@ -239,7 +239,7 @@ func _bake_assets() -> void:
 
 	_muzzles = state.get_gun_muzzles(ship_asset)
 	if _muzzles.is_empty():
-		_muzzles.append({"pos": Vector2(_ship_base_size.x * 0.5, 2.0), "bullet_id": "pulse_orb"})
+		_muzzles.append({"pos": Vector2(_ship_base_size.x * 0.5, 0.0), "bullet_id": "pulse_orb"})
 
 	for b in state.libraries.get("bullet", []):
 		var bd: Dictionary = b
@@ -324,7 +324,7 @@ func _refresh_buttons() -> void:
 	ThemeFactory.style_button(_mode_btn, true, ThemeFactory.WARN, 12, 6, 4)
 	_auto_btn.text = "Auto: %s" % ("ON" if _auto_fire else "OFF")
 	ThemeFactory.style_button(_auto_btn, _auto_fire, ThemeFactory.ACCENT, 11, 4, 4)
-	_hp_btn.text = "HP: ∞" if _invincible else "HP: 5"
+	_hp_btn.text = "HP: ∞" if _invincible else "HP: %d" % _ship_hp
 	ThemeFactory.style_button(_hp_btn, _invincible, ThemeFactory.SUCCESS, 11, 4, 4)
 	_scale_btn.text = "%dx" % _sprite_scale
 	ThemeFactory.style_button(_scale_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
@@ -455,14 +455,14 @@ func _process(raw_dt: float) -> void:
 		var ph: float = float(en["ph"]) + dt * 2.0
 		en["ph"] = ph
 		var ep: Vector2 = en["pos"]
-		ep.x = clampf(float(en["base_x"]) + sin(ph) * 28.0, 28.0, vp.x - 28.0)
+		ep.x = clampf(float(en["base_x"]) + sin(ph) * 24.0, 28.0, vp.x - 28.0)
 		en["pos"] = ep
 		if float(en["fl"]) > 0.0:
 			en["fl"] = maxf(0.0, float(en["fl"]) - dt)
 		if _mode == "waves" and not bool(en["dummy"]) and not _game_over:
 			en["cd"] = float(en["cd"]) - dt
 			if float(en["cd"]) <= 0.0:
-				en["cd"] = randf_range(1.6, 2.8)
+				en["cd"] = randf_range(1.6, 2.6)
 				_enemy_bullets.append({
 					"pos": ep + Vector2(0.0, 10.0),
 					"vel": Vector2(0.0, 120.0 + float(_wave) * 10.0),
