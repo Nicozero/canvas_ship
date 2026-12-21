@@ -216,6 +216,9 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 func test_malformed_animation_collections_are_normalized() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
+	asset.erase("placed_slots")
+	state.ensure_frame_layers(asset)
+	_expect(typeof(asset.get("placed_slots")) == TYPE_ARRAY, "missing placed-slot collection receives an empty array")
 	asset["layers"] = "not an array"
 	asset["frames"] = {"not": "an array"}
 	asset["placed_slots"] = 42
