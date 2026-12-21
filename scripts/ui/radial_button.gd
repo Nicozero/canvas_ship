@@ -73,9 +73,9 @@ func _rebuild_fan_buttons() -> void:
 	if mode == "palette":
 		var host: Control = get_parent() as Control
 		if host != null:
-			palette_radius = clampf(minf(host.size.x - 90.0, host.size.y - 90.0), 120.0, 220.0)
-	var palette_inner_radius: float = palette_radius * 0.68
-	var palette_button_size: float = clampf(palette_radius * 0.18, 26.0, 40.0)
+			palette_radius = clampf(minf(host.size.x - 90.0, host.size.y - 90.0), 120.0, 260.0)
+	var palette_inner_radius: float = palette_radius * 0.58
+	var palette_button_size: float = clampf(palette_radius * 0.15, 18.0, 40.0)
 
 	for idx in range(total):
 		var is_gear: bool = (idx == total - 1)
@@ -103,7 +103,9 @@ func _rebuild_fan_buttons() -> void:
 				var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
 				b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * palette_radius
 			else:
-				var inner_t: float = float(idx - 8) / float(maxi(1, total - 10))
+				# Offset the inner ring between outer swatches to keep tap rectangles separate.
+				var inner_count: int = maxi(1, total - 9)
+				var inner_t: float = (float(idx - 8) + 0.5) / float(inner_count)
 				var inner_ang: float = lerpf(start_ang, end_ang, inner_t)
 				b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * palette_inner_radius
 
