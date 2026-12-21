@@ -528,7 +528,7 @@ func _process(delta: float) -> void:
 		_anim_accum += delta
 		if _anim_accum >= step_s:
 			_anim_accum = 0.0
-			state.active_frame_idx = (state.active_frame_idx + 1) % frames.size()
+			state.set_active_frame((state.active_frame_idx + 1) % frames.size(), false)
 			_pixel_canvas.refresh_textures()
 			_rebuild_frame_strip()
 
@@ -585,7 +585,7 @@ func _rebuild_frame_strip() -> void:
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		fb.pressed.connect(func() -> void:
 			_anim_playing = false
-			state.active_frame_idx = i
+			state.set_active_frame(i)
 			_pixel_canvas.refresh_textures()
 			_rebuild_frame_strip()
 		)
@@ -807,13 +807,9 @@ func _open_profile_menu() -> void:
 		var p: Dictionary = state.profiles.get(str(pid), {})
 		var p_id_str: String = str(pid)
 		var cb_select_profile: Callable = func() -> void:
-			state.editing_slot = {}
-			state.active_profile_id = p_id_str
-			state.active_layer_idx = 0
-			state.active_frame_idx = 0
-			state.selected_placed_id = ""
-			state.save_to_disk()
-			_sync_all()
+			if state.activate_profile(p_id_str):
+				_anim_playing = false
+				_sync_all()
 		entries.append({
 			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
 			"active": (not state.is_editing_slot() and state.active_profile_id == p_id_str),
@@ -1101,6 +1097,8 @@ func _on_template_loaded() -> void:
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
+	if not _anim_playing:
+		state.save_to_disk()
 	_rebuild_frame_strip()
 
 func _sync_obj_bar() -> void:
