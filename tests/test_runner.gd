@@ -20,6 +20,7 @@ func _initialize() -> void:
 		"test_linked_cels_share_pixels_and_unlink_independently",
 		"test_deleting_link_source_preserves_linked_cel",
 		"test_frame_exposure_defaults_clamps_and_undoes",
+		"test_frame_reordering_preserves_selection_and_links",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -243,6 +244,31 @@ func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
+	return true
+
+func test_frame_reordering_preserves_selection_and_links() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var frames: Array = asset.get("frames", [])
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["0,0"] = "#123456"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "reorder test creates a linked cel")
+	var linked_frame_id: String = str((frames[1] as Dictionary).get("id", ""))
+	_expect(state.move_frame(0, 1), "first frame can move one position later")
+	_expect(str((asset["frames"][1] as Dictionary).get("id", "")) != linked_frame_id, "frame order changes")
+	_expect(state.active_frame_idx == 0, "selected frame identity stays selected when another frame moves")
+	_expect(state.is_cel_linked(asset, 0, layer_id), "linked cel remains linked after source reorder")
+	_expect(str(state.get_active_pixel_map(asset).get("0,0", "")) == "#123456", "linked pixels resolve after source reorder")
+	_expect(state.undo(), "frame reorder can be undone")
+	_expect(state.active_frame_idx == 1, "undo restores selected frame index")
+	_expect(state.redo(), "frame reorder can be redone")
+	_expect(state.active_frame_idx == 0, "redo restores selected frame index")
+	_expect(not state.move_frame(-1, 1), "invalid frame index is rejected")
 	state.init_defaults()
 	return true
 
