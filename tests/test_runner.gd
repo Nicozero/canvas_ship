@@ -177,6 +177,15 @@ func test_legacy_bundle_does_not_keep_old_custom_libraries() -> bool:
 	return true
 
 func test_invalid_legacy_bundle_is_rejected() -> bool:
-	var migrated: Dictionary = state._migrate_v3_bundle({"profiles": {"invalid": 42}})
-	_expect(migrated.is_empty(), "legacy bundle with no valid profiles is rejected")
+	var invalid_bundle: Dictionary = state._migrate_v3_bundle({"profiles": {"invalid": 42}})
+	_expect(invalid_bundle.is_empty(), "legacy bundle with no valid profiles is rejected")
+
+	var active_asset: Dictionary = state.get_active_asset().duplicate(true)
+	var malformed_optional_fields: Dictionary = state._migrate_v3_bundle({
+		"profiles": {"valid_profile": active_asset},
+		"customSlots": "not a dictionary",
+		"customTemplates": 42,
+	})
+	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
+	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
 	return true
