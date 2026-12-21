@@ -349,7 +349,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 	asset["frames"] = frames
 
 	var raw_slots: Variant = asset.get("placed_slots", [])
-	if typeof(raw_slots) != TYPE_ARRAY:
+	if typeof(raw_slots) != TYPE_ARRAY or not asset.has("placed_slots"):
 		asset["placed_slots"] = []
 	for slot_variant in asset["placed_slots"]:
 		if typeof(slot_variant) != TYPE_DICTIONARY:
