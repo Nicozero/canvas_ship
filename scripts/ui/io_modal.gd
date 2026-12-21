@@ -81,6 +81,9 @@ func open_modal(initial_tab: String = "export") -> void:
 	_tab = initial_tab
 	_status_lbl.text = ""
 	_overlay.visible = true
+	if state == null:
+		_status_lbl.text = "Asset editor is not ready."
+		return
 	_rebuild()
 
 func close_modal() -> void:
@@ -97,7 +100,13 @@ func _rebuild() -> void:
 	for c in _body.get_children():
 		c.queue_free()
 
+	if state == null:
+		_body.add_child(ThemeFactory.make_label("Asset editor is not ready.", 13, ThemeFactory.DANGER))
+		return
 	var asset: Dictionary = state.get_active_asset()
+	if asset.is_empty():
+		_body.add_child(ThemeFactory.make_label("No active asset is available.", 13, ThemeFactory.DANGER))
+		return
 	if _tab == "export":
 		var te: TextEdit = TextEdit.new()
 		te.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -114,6 +123,9 @@ func _rebuild() -> void:
 		copy_a.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(copy_a, true, ThemeFactory.ACCENT, 13)
 		copy_a.pressed.connect(func() -> void:
+			if not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				_status_lbl.text = "Clipboard is not available on this platform."
+				return
 			DisplayServer.clipboard_set(te.text)
 			_status_lbl.text = "Copied active asset JSON to clipboard."
 		)
@@ -123,6 +135,9 @@ func _rebuild() -> void:
 		copy_b.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(copy_b, false, ThemeFactory.WARN, 13)
 		copy_b.pressed.connect(func() -> void:
+			if not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				_status_lbl.text = "Clipboard is not available on this platform."
+				return
 			var bj: String = state.export_bundle_json()
 			te.text = bj
 			DisplayServer.clipboard_set(bj)
@@ -167,6 +182,9 @@ func _rebuild() -> void:
 		paste_b.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(paste_b, false, ThemeFactory.ACCENT, 13)
 		paste_b.pressed.connect(func() -> void:
+			if not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+				_status_lbl.text = "Clipboard is not available on this platform."
+				return
 			te_in.text = DisplayServer.clipboard_get()
 		)
 		var apply_b: Button = Button.new()
@@ -175,10 +193,14 @@ func _rebuild() -> void:
 		apply_b.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(apply_b, true, ThemeFactory.SUCCESS, 13)
 		apply_b.pressed.connect(func() -> void:
+			if te_in.text.strip_edges().is_empty():
+				_status_lbl.text = "Paste or enter JSON before importing."
+				return
 			var res: String = state.import_json_text(te_in.text)
 			_status_lbl.text = res
 			if not res.begins_with("ERROR"):
 				data_imported.emit(res)
+				_rebuild()
 		)
 		row2.add_child(paste_b)
 		row2.add_child(apply_b)
