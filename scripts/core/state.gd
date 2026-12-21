@@ -966,19 +966,27 @@ func delete_frame(idx: int) -> bool:
 	state_changed.emit()
 	return true
 
-func move_frame(idx: int, delta: int) -> void:
+func move_frame(idx: int, delta: int) -> bool:
 	var asset: Dictionary = get_active_asset()
-	var frames: Array = asset["frames"]
+	var frames: Array = asset.get("frames", [])
 	var target: int = idx + delta
-	if target < 0 or target >= frames.size():
-		return
+	if delta == 0 or idx < 0 or idx >= frames.size() or target < 0 or target >= frames.size():
+		return false
 	push_undo()
-	var tmp: Dictionary = frames[idx]
-	frames[idx] = frames[target]
-	frames[target] = tmp
-	set_active_frame(target, false)
+	var moved_frame: Dictionary = frames[idx]
+	frames.remove_at(idx)
+	frames.insert(target, moved_frame)
+	# Keep the same frame selected, even when another frame is moved across it.
+	if active_frame_idx == idx:
+		active_frame_idx = target
+	elif idx < active_frame_idx and target >= active_frame_idx:
+		active_frame_idx -= 1
+	elif idx > active_frame_idx and target <= active_frame_idx:
+		active_frame_idx += 1
+	asset["frame_idx"] = active_frame_idx
 	save_to_disk()
 	state_changed.emit()
+	return true
 
 func rename_layer(idx: int, new_name: String) -> void:
 	var asset: Dictionary = get_active_asset()
