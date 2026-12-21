@@ -72,6 +72,8 @@ var _obj_bar_lbl: Label
 # Frame strip
 var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
+var _frame_buttons: Array[Button] = []
+var _frame_button_labels: Array[String] = []
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -564,7 +566,7 @@ func _process(delta: float) -> void:
 			animation_guard += 1
 		if animation_advanced:
 			_pixel_canvas.refresh_textures()
-			_rebuild_frame_strip()
+			_update_frame_strip_selection()
 
 func _sync_all() -> void:
 	var asset: Dictionary = state.get_active_asset()
@@ -607,6 +609,8 @@ func _sync_radials() -> void:
 func _rebuild_frame_strip() -> void:
 	for c in _frame_scroll_box.get_children():
 		c.queue_free()
+	_frame_buttons.clear()
+	_frame_button_labels.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
@@ -643,7 +647,10 @@ func _rebuild_frame_strip() -> void:
 		frame_item.add_child(thumbnail)
 
 		var fb: Button = Button.new()
-		fb.text = "%sF%d%s%s" % ["▶ " if is_act else "", i + 1, exposure_mark, linked_mark]
+		var frame_label: String = "F%d%s%s" % [i + 1, exposure_mark, linked_mark]
+		fb.text = "%s%s" % ["▶ " if is_act else "", frame_label]
+		_frame_buttons.append(fb)
+		_frame_button_labels.append(frame_label)
 		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
 		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
 		if exposure_ticks > 1:
@@ -658,6 +665,13 @@ func _rebuild_frame_strip() -> void:
 			_rebuild_frame_strip()
 		)
 		frame_item.add_child(fb)
+
+func _update_frame_strip_selection() -> void:
+	for i in range(_frame_buttons.size()):
+		var fb: Button = _frame_buttons[i]
+		var is_active: bool = (i == state.active_frame_idx)
+		fb.text = "%s%s" % ["▶ " if is_active else "", _frame_button_labels[i]]
+		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 
 func _rebuild_inspector() -> void:
 	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
