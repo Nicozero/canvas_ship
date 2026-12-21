@@ -43,7 +43,8 @@ func _initialize() -> void:
 			second_drag.index = 1
 			second_drag.position = Vector2(320, 320)
 			overlay.call("_handle_arena_input", second_drag)
-			if (overlay.get("_ship_pos") as Vector2).distance_to(start_pos) > 0.01:
+			var actual_pos: Vector2 = overlay.get("_ship_pos")
+			if actual_pos.distance_to(start_pos) > 0.01:
 				failed += 1
 				push_error("Playtest smoke: secondary finger took over ship drag.")
 
@@ -52,7 +53,8 @@ func _initialize() -> void:
 			first_drag.position = Vector2(110, 105)
 			overlay.call("_handle_arena_input", first_drag)
 			var expected_pos: Vector2 = start_pos + Vector2(10, 5)
-			if (overlay.get("_ship_pos") as Vector2).distance_to(expected_pos) > 0.01:
+			actual_pos = overlay.get("_ship_pos")
+			if actual_pos.distance_to(expected_pos) > 0.01:
 				failed += 1
 				push_error("Playtest smoke: active finger did not move the ship.")
 
@@ -63,7 +65,8 @@ func _initialize() -> void:
 			overlay.call("_handle_arena_input", first_up)
 			second_drag.position = Vector2(340, 340)
 			overlay.call("_handle_arena_input", second_drag)
-			if (overlay.get("_ship_pos") as Vector2).distance_to(expected_pos) > 0.01:
+			actual_pos = overlay.get("_ship_pos")
+			if actual_pos.distance_to(expected_pos) > 0.01:
 				failed += 1
 				push_error("Playtest smoke: released drag remained controlled by secondary finger.")
 
