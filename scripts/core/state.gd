@@ -443,6 +443,26 @@ func bake_placed_slot(placed_id: String) -> bool:
 	status_message.emit("Baked part into %s." % str(target_layer.get("name", "active layer")))
 	return true
 
+func get_asset_symmetry(asset: Dictionary, axis: String) -> bool:
+	if axis == "x":
+		return bool(asset.get("sym_x", sym_x))
+	if axis == "y":
+		return bool(asset.get("sym_y", sym_y))
+	return false
+
+func toggle_active_symmetry(axis: String) -> void:
+	var asset: Dictionary = get_active_asset()
+	if axis == "x":
+		asset["sym_x"] = not get_asset_symmetry(asset, "x")
+		sym_x = bool(asset["sym_x"])
+	elif axis == "y":
+		asset["sym_y"] = not get_asset_symmetry(asset, "y")
+		sym_y = bool(asset["sym_y"])
+	else:
+		return
+	save_to_disk()
+	state_changed.emit()
+
 func get_effective_bullet_id(placed_gun: Dictionary) -> String:
 	var ov: String = str(placed_gun.get("bullet_override_id", ""))
 	if not ov.is_empty() and not find_library_item("bullet", ov).is_empty():
@@ -992,8 +1012,8 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 		"custom_templates": migrated_templates,
 		"palette": palette.duplicate(true),
 		"radial_config": radial_config.duplicate(true),
-		"sym_x": bool(active_asset.get("sym_x", false)),
-		"sym_y": bool(active_asset.get("sym_y", false)),
+		"sym_x": bool(active_asset.get("sym_x", sym_x)),
+		"sym_y": bool(active_asset.get("sym_y", sym_y)),
 	}
 
 func import_json_text(raw: String) -> String:
