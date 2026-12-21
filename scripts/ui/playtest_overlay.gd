@@ -186,6 +186,8 @@ func setup(studio_state: RefCounted) -> void:
 
 func open_playtest() -> void:
 	_bake_assets()
+	_anim_t = 0.0
+	_dragging = false
 	_running = true
 	_root.visible = true
 	_reset_run()
@@ -216,6 +218,7 @@ func _reset_run() -> void:
 
 func close_playtest() -> void:
 	_running = false
+	_dragging = false
 	_root.visible = false
 
 func _bake_assets() -> void:
