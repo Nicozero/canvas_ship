@@ -459,7 +459,7 @@ func _sample_color(pt: Vector2i) -> void:
 	var col: Color = img.get_pixel(pt.x, pt.y)
 	if col.a > 0.05:
 		var hex: String = "#" + col.to_html(false)
-		state.active_color = hex
+		state.set_active_color(hex)
 		color_picked.emit(hex)
 		status_notice.emit("Picked %s" % hex.to_upper())
 
