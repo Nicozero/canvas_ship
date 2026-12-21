@@ -23,8 +23,11 @@ var _scale_btn: Button
 var _hit_btn: Button
 var _speed_btn: Button
 var _hud_lbl: Label
+var _guns_hud: HBoxContainer
+var _game_over_panel: PanelContainer
 
 var _running: bool = false
+var _game_over: bool = false
 var _mode: String = "waves" # "waves", "dummies", "free"
 var _auto_fire: bool = true
 var _invincible: bool = true
@@ -35,9 +38,12 @@ var _bg_speed: float = 120.0
 var _ship_pos: Vector2 = Vector2(360, 800)
 var _ship_hp: int = 5
 var _score: int = 0
+var _wave: int = 1
 var _fire_cd: float = 0.0
-var _spawn_cd: float = 0.6
 var _anim_t: float = 0.0
+var _fps_frames: int = 0
+var _fps_timer: float = 0.0
+var _fps_val: int = 60
 var _dragging: bool = false
 var _last_drag_pos: Vector2 = Vector2.ZERO
 
@@ -49,7 +55,8 @@ var _ship_base_size: Vector2 = Vector2(32, 32)
 
 var _stars: Array = []
 var _bullets: Array = [] # { "pos": Vector2, "vel": Vector2, "bid": String }
-var _enemies: Array = [] # { "pos": Vector2, "vel": Vector2, "hp": int, "r": float, "dummy": bool }
+var _enemy_bullets: Array = [] # { "pos": Vector2, "vel": Vector2 }
+var _enemies: Array = [] # { "pos": Vector2, "base_x": float, "ph": float, "hp": int, "r": float, "dummy": bool, "fl": float, "cd": float }
 var _sparks: Array = [] # { "pos": Vector2, "vel": Vector2, "life": float, "col": Color }
 
 func _ready() -> void:
@@ -87,7 +94,7 @@ func _ready() -> void:
 	exit_b.pressed.connect(close_playtest)
 	top_hb.add_child(exit_b)
 
-	_hud_lbl = ThemeFactory.make_label("SCORE 0   HP ∞", 14, ThemeFactory.ACCENT)
+	_hud_lbl = ThemeFactory.make_label("SCORE 0  W1  HP ∞  60 FPS", 13, ThemeFactory.ACCENT)
 	_hud_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hud_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top_hb.add_child(_hud_lbl)
@@ -96,6 +103,17 @@ func _ready() -> void:
 	_mode_btn.custom_minimum_size = Vector2(86, 36)
 	_mode_btn.pressed.connect(_cycle_mode)
 	top_hb.add_child(_mode_btn)
+
+	# Gun -> Bullet HUD chips
+	_guns_hud = HBoxContainer.new()
+	_guns_hud.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_guns_hud.offset_left = 14
+	_guns_hud.offset_right = -14
+	_guns_hud.offset_top = 64
+	_guns_hud.offset_bottom = 90
+	_guns_hud.add_theme_constant_override("separation", 6)
+	_guns_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_guns_hud)
 
 	# Bottom toggle bar
 	var bot_bar: PanelContainer = PanelContainer.new()
@@ -117,6 +135,44 @@ func _ready() -> void:
 	_speed_btn = _make_tog(bot_hb, _on_cycle_speed)
 	_hit_btn = _make_tog(bot_hb, _on_toggle_hitboxes)
 
+	# Game Over overlay
+	_game_over_panel = PanelContainer.new()
+	_game_over_panel.visible = false
+	_game_over_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_game_over_panel.offset_left = -130
+	_game_over_panel.offset_right = 130
+	_game_over_panel.offset_top = -80
+	_game_over_panel.offset_bottom = 80
+	ThemeFactory.style_panel(_game_over_panel, Color(0.04, 0.07, 0.13, 0.94), ThemeFactory.DANGER, 14, 16, 16)
+	_root.add_child(_game_over_panel)
+
+	var go_vb: VBoxContainer = VBoxContainer.new()
+	go_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	go_vb.add_theme_constant_override("separation", 12)
+	_game_over_panel.add_child(go_vb)
+
+	var go_title: Label = ThemeFactory.make_label("GAME OVER", 22, ThemeFactory.DANGER)
+	go_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	go_vb.add_child(go_title)
+
+	var go_row: HBoxContainer = HBoxContainer.new()
+	go_row.add_theme_constant_override("separation", 8)
+	var retry_b: Button = Button.new()
+	retry_b.text = "Retry"
+	retry_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retry_b.custom_minimum_size = Vector2(0, 42)
+	ThemeFactory.style_button(retry_b, true, ThemeFactory.SUCCESS, 14)
+	retry_b.pressed.connect(_reset_run)
+	var go_exit_b: Button = Button.new()
+	go_exit_b.text = "Exit"
+	go_exit_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go_exit_b.custom_minimum_size = Vector2(0, 42)
+	ThemeFactory.style_button(go_exit_b, false, ThemeFactory.DANGER, 14)
+	go_exit_b.pressed.connect(close_playtest)
+	go_row.add_child(retry_b)
+	go_row.add_child(go_exit_b)
+	go_vb.add_child(go_row)
+
 func _make_tog(parent: HBoxContainer, cb: Callable) -> Button:
 	var b: Button = Button.new()
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -132,11 +188,20 @@ func open_playtest() -> void:
 	_bake_assets()
 	_running = true
 	_root.visible = true
+	_reset_run()
+
+func _reset_run() -> void:
+	_game_over = false
+	_game_over_panel.visible = false
 	_bullets.clear()
+	_enemy_bullets.clear()
 	_enemies.clear()
 	_sparks.clear()
 	_score = 0
+	_wave = 1
 	_ship_hp = 5
+	_fps_frames = 0
+	_fps_timer = 0.0
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	_ship_pos = Vector2(vp.x * 0.5, vp.y * 0.72)
 	_stars.clear()
@@ -146,8 +211,7 @@ func open_playtest() -> void:
 			"spd": randf_range(0.35, 1.4),
 			"sz": randf_range(1.2, 2.8),
 		})
-	if _mode == "dummies":
-		_spawn_dummies(vp)
+	_spawn_wave(vp)
 	_refresh_buttons()
 
 func close_playtest() -> void:
@@ -184,22 +248,49 @@ func _bake_assets() -> void:
 			b_texs.append(ImageTexture.create_from_image(bi))
 		_bullet_cache[bid] = {"frames": b_texs, "fps": float(bd.get("fps", 10))}
 
-func _spawn_dummies(vp: Vector2) -> void:
+	for c in _guns_hud.get_children():
+		c.queue_free()
+	for s in (ship_asset.get("placed_slots", []) as Array):
+		var sd: Dictionary = s
+		if str(sd.get("slot_type", "")) != "gun":
+			continue
+		var gun_item: Dictionary = state.find_library_item("gun", str(sd.get("item_id", "")))
+		var bid: String = state.get_effective_bullet_id(sd)
+		var b_item: Dictionary = state.find_library_item("bullet", bid)
+		var chip: PanelContainer = PanelContainer.new()
+		ThemeFactory.style_panel(chip, Color(0.05, 0.08, 0.14, 0.8), ThemeFactory.BORDER, 8, 8, 3)
+		chip.add_child(ThemeFactory.make_label("%s → %s" % [str(gun_item.get("name", "Gun")), str(b_item.get("name", "Orb"))], 11, ThemeFactory.WARN))
+		_guns_hud.add_child(chip)
+
+func _spawn_wave(vp: Vector2) -> void:
 	_enemies.clear()
-	for i in range(4):
-		var ex: float = vp.x * (0.2 + float(i) * 0.2)
-		_enemies.append({"pos": Vector2(ex, vp.y * 0.24), "vel": Vector2.ZERO, "hp": 999, "r": 22.0, "dummy": true})
+	if _mode == "free":
+		return
+	var count: int = 4 if _mode == "dummies" else mini(8, 3 + _wave)
+	var cols: int = mini(count, 4)
+	for i in range(count):
+		var ex: float = (vp.x / float(cols + 1)) * float((i % 4) + 1)
+		var ey: float = 112.0 + float(int(i / 4.0)) * 52.0
+		_enemies.append({
+			"pos": Vector2(ex, ey),
+			"base_x": ex,
+			"ph": float(i) * 1.1,
+			"hp": 8 if _mode == "dummies" else 3,
+			"r": 18.0,
+			"dummy": (_mode == "dummies"),
+			"fl": 0.0,
+			"cd": randf_range(1.4, 3.0),
+		})
 
 func _cycle_mode() -> void:
 	if _mode == "waves":
 		_mode = "dummies"
-		_spawn_dummies(get_viewport().get_visible_rect().size)
 	elif _mode == "dummies":
 		_mode = "free"
-		_enemies.clear()
 	else:
 		_mode = "waves"
-		_enemies.clear()
+	_enemy_bullets.clear()
+	_spawn_wave(get_viewport().get_visible_rect().size)
 	_refresh_buttons()
 
 func _on_toggle_auto() -> void:
@@ -262,16 +353,41 @@ func _handle_arena_input(event: InputEvent) -> void:
 			_ship_pos += (mm.position - _last_drag_pos)
 			_last_drag_pos = mm.position
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not _running:
+		return
+	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
+		close_playtest()
+
 func _process(raw_dt: float) -> void:
 	if not _running:
 		return
 	var dt: float = minf(raw_dt, 0.05)
 	_anim_t += dt
+	_fps_frames += 1
+	_fps_timer += dt
+	if _fps_timer >= 0.5:
+		_fps_val = maxi(1, int(round(float(_fps_frames) / _fps_timer)))
+		_fps_frames = 0
+		_fps_timer = 0.0
+
 	var vp: Vector2 = _arena.size
 	if vp.x < 10.0 or vp.y < 10.0:
 		vp = get_viewport().get_visible_rect().size
+
+	if not _game_over:
+		var k_spd: float = 260.0
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			_ship_pos.x -= k_spd * dt
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			_ship_pos.x += k_spd * dt
+		if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+			_ship_pos.y -= k_spd * dt
+		if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+			_ship_pos.y += k_spd * dt
+
 	_ship_pos.x = clampf(_ship_pos.x, 24.0, vp.x - 24.0)
-	_ship_pos.y = clampf(_ship_pos.y, 76.0, vp.y - 84.0)
+	_ship_pos.y = clampf(_ship_pos.y, 96.0, vp.y - 84.0)
 
 	# Stars
 	for st in _stars:
@@ -285,7 +401,8 @@ func _process(raw_dt: float) -> void:
 
 	# Firing from each gun muzzle using its own linked bullet!
 	_fire_cd -= dt
-	if (_auto_fire or _dragging) and _fire_cd <= 0.0:
+	var space_fire: bool = Input.is_key_pressed(KEY_SPACE)
+	if not _game_over and (_auto_fire or _dragging or space_fire) and _fire_cd <= 0.0:
 		_fire_cd = 0.16
 		var half_ship: Vector2 = _ship_base_size * 0.5
 		for mz in _muzzles:
@@ -294,14 +411,14 @@ func _process(raw_dt: float) -> void:
 			var offset: Vector2 = (m_pos - half_ship) * float(_sprite_scale)
 			_bullets.append({
 				"pos": _ship_pos + offset,
-				"vel": Vector2(0, -680.0),
+				"vel": Vector2(0, -560.0),
 				"bid": str(md.get("bullet_id", "pulse_orb")),
 			})
 
-	# Update bullets
+	# Update player bullets
 	for i in range(_bullets.size() - 1, -1, -1):
 		var b: Dictionary = _bullets[i]
-		var bp: Vector2 = b["pos"] + (b["vel"] as Vector2) * dt
+		var bp: Vector2 = (b["pos"] as Vector2) + (b["vel"] as Vector2) * dt
 		b["pos"] = bp
 		if bp.y < -30.0:
 			_bullets.remove_at(i)
@@ -309,8 +426,9 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if bp.distance_to(en["pos"]) <= float(en["r"]) + 10.0:
+			if bp.distance_to(en["pos"]) <= float(en["r"]) + 8.0:
 				hit = true
+				en["fl"] = 0.08
 				_spawn_sparks(bp, ThemeFactory.ACCENT)
 				if not bool(en["dummy"]):
 					en["hp"] = int(en["hp"]) - 1
@@ -322,33 +440,44 @@ func _process(raw_dt: float) -> void:
 		if hit:
 			_bullets.remove_at(i)
 
-	# Waves spawning
-	if _mode == "waves":
-		_spawn_cd -= dt
-		if _spawn_cd <= 0.0:
-			_spawn_cd = 0.85
-			_enemies.append({
-				"pos": Vector2(randf_range(40.0, vp.x - 40.0), -24.0),
-				"vel": Vector2(randf_range(-40.0, 40.0), randf_range(110.0, 190.0)),
-				"hp": 2,
-				"r": 20.0,
-				"dummy": false,
-			})
-
+	# Update enemies (formation sway + firing in Waves mode)
 	for i in range(_enemies.size() - 1, -1, -1):
 		var en: Dictionary = _enemies[i]
-		if not bool(en["dummy"]):
-			var ep: Vector2 = en["pos"] + (en["vel"] as Vector2) * dt
-			en["pos"] = ep
-			if ep.y > vp.y + 40.0:
-				_enemies.remove_at(i)
-			elif not _invincible and ep.distance_to(_ship_pos) < 30.0:
-				_ship_hp = maxi(0, _ship_hp - 1)
-				_spawn_sparks(_ship_pos, ThemeFactory.DANGER)
-				_enemies.remove_at(i)
-				if _ship_hp == 0:
-					_ship_hp = 5
-					_score = 0
+		var ph: float = float(en["ph"]) + dt * 2.0
+		en["ph"] = ph
+		var ep: Vector2 = en["pos"]
+		ep.x = clampf(float(en["base_x"]) + sin(ph) * 28.0, 28.0, vp.x - 28.0)
+		en["pos"] = ep
+		if float(en["fl"]) > 0.0:
+			en["fl"] = maxf(0.0, float(en["fl"]) - dt)
+		if _mode == "waves" and not bool(en["dummy"]) and not _game_over:
+			en["cd"] = float(en["cd"]) - dt
+			if float(en["cd"]) <= 0.0:
+				en["cd"] = randf_range(1.6, 2.8)
+				_enemy_bullets.append({
+					"pos": ep + Vector2(0.0, 14.0),
+					"vel": Vector2(0.0, 160.0 + float(_wave) * 14.0),
+				})
+
+	if _mode != "free" and _enemies.is_empty():
+		_wave += 1
+		_spawn_wave(vp)
+
+	# Update enemy bullets
+	for i in range(_enemy_bullets.size() - 1, -1, -1):
+		var eb: Dictionary = _enemy_bullets[i]
+		var ebp: Vector2 = (eb["pos"] as Vector2) + (eb["vel"] as Vector2) * dt
+		eb["pos"] = ebp
+		if ebp.y > vp.y + 24.0:
+			_enemy_bullets.remove_at(i)
+			continue
+		if not _invincible and not _game_over and ebp.distance_to(_ship_pos) < 16.0:
+			_enemy_bullets.remove_at(i)
+			_ship_hp = maxi(0, _ship_hp - 1)
+			_spawn_sparks(_ship_pos, ThemeFactory.DANGER)
+			if _ship_hp == 0:
+				_game_over = true
+				_game_over_panel.visible = true
 
 	for i in range(_sparks.size() - 1, -1, -1):
 		var sp: Dictionary = _sparks[i]
@@ -357,7 +486,8 @@ func _process(raw_dt: float) -> void:
 		if float(sp["life"]) <= 0.0:
 			_sparks.remove_at(i)
 
-	_hud_lbl.text = "SCORE %d   HP %s" % [_score, "∞" if _invincible else str(_ship_hp)]
+	var hp_txt: String = "∞" if _invincible else str(_ship_hp)
+	_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
 	_arena.queue_redraw()
 
 func _spawn_sparks(pos: Vector2, col: Color) -> void:
@@ -374,18 +504,26 @@ func _draw_arena(c: Control) -> void:
 		var sz: float = float(sd["sz"])
 		c.draw_rect(Rect2(p.x, p.y, sz, sz * 1.8), Color(0.75, 0.88, 1.0, 0.45))
 
-	# Enemies
+	# Enemies (pixel silhouette + hit flash)
 	for en in _enemies:
 		var ed: Dictionary = en
 		var ep: Vector2 = ed["pos"]
 		var r: float = float(ed["r"])
-		var col: Color = ThemeFactory.WARN if bool(ed["dummy"]) else ThemeFactory.DANGER
-		c.draw_circle(ep, r, Color(col.r, col.g, col.b, 0.28))
-		c.draw_arc(ep, r, 0.0, TAU, 16, col, 2.0)
+		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
+		var col: Color = Color.WHITE if flashing else (ThemeFactory.WARN if bool(ed["dummy"]) else ThemeFactory.DANGER)
+		c.draw_rect(Rect2(ep.x - 12.0, ep.y - 10.0, 24.0, 20.0), col)
+		c.draw_rect(Rect2(ep.x - 5.0, ep.y - 4.0, 10.0, 8.0), Color("#0b1019"))
 		if _show_hitboxes:
 			c.draw_arc(ep, r + 4.0, 0.0, TAU, 12, Color.GREEN, 1.0)
 
-	# Bullets (each gun fires its linked bullet frames!)
+	# Enemy bullets
+	for eb in _enemy_bullets:
+		var ebp: Vector2 = (eb as Dictionary)["pos"]
+		c.draw_rect(Rect2(ebp.x - 3.0, ebp.y - 4.0, 6.0, 8.0), Color("#f59e0b"))
+		if _show_hitboxes:
+			c.draw_arc(ebp, 5.0, 0.0, TAU, 8, Color.YELLOW, 1.0)
+
+	# Player Bullets (each gun fires its linked bullet frames!)
 	for b in _bullets:
 		var bd: Dictionary = b
 		var bp: Vector2 = bd["pos"]
@@ -401,7 +539,7 @@ func _draw_arena(c: Control) -> void:
 			c.draw_circle(bp, 6.0, Color(0, 1, 0, 0.5))
 
 	# Player Ship
-	if not _ship_frames.is_empty():
+	if not _game_over and not _ship_frames.is_empty():
 		var sfi: int = int(_anim_t * _ship_fps) % _ship_frames.size()
 		var s_tex: ImageTexture = _ship_frames[sfi]
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)

@@ -663,11 +663,48 @@ func move_frame(idx: int, delta: int) -> void:
 	save_to_disk()
 	state_changed.emit()
 
-func resize_active_asset(new_w: int, new_h: int) -> void:
+func rename_layer(idx: int, new_name: String) -> void:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset["layers"]
+	if idx < 0 or idx >= layers.size():
+		return
+	var trimmed: String = new_name.strip_edges()
+	if trimmed.is_empty():
+		return
+	push_undo()
+	(layers[idx] as Dictionary)["name"] = trimmed
+	save_to_disk()
+	state_changed.emit()
+
+func rename_profile(pid: String, new_name: String) -> void:
+	if not profiles.has(pid):
+		return
+	var trimmed: String = new_name.strip_edges()
+	if trimmed.is_empty():
+		return
+	(profiles[pid] as Dictionary)["name"] = trimmed
+	save_to_disk()
+	state_changed.emit()
+
+func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
+	var asset: Dictionary = get_active_asset()
+	var placed: Array = asset.get("placed_slots", [])
+	if s_idx < 0 or s_idx >= placed.size():
+		return
+	push_undo()
+	(placed[s_idx] as Dictionary)["item_id"] = new_item_id
+	save_to_disk()
+	state_changed.emit()
+
+func resize_active_asset(new_w: int, new_h: int, anchor: String = "center") -> void:
 	var asset: Dictionary = get_active_asset()
 	push_undo()
+	var old_w: int = int(asset.get("width", 32))
+	var old_h: int = int(asset.get("height", 32))
 	var cw: int = clampi(new_w, 8, 64)
 	var ch: int = clampi(new_h, 8, 64)
+	var dx: int = int(floor(float(cw - old_w) * 0.5)) if anchor == "center" else 0
+	var dy: int = int(floor(float(ch - old_h) * 0.5)) if anchor == "center" else 0
 	asset["width"] = cw
 	asset["height"] = ch
 	for f in (asset["frames"] as Array):
@@ -677,15 +714,22 @@ func resize_active_asset(new_w: int, new_h: int) -> void:
 			var new_m: Dictionary = {}
 			for k in old_m.keys():
 				var parts: PackedStringArray = str(k).split(",")
-				if parts.size() == 2 and int(parts[0]) < cw and int(parts[1]) < ch:
-					new_m[k] = old_m[k]
+				if parts.size() == 2:
+					var nx: int = int(parts[0]) + dx
+					var ny: int = int(parts[1]) + dy
+					if nx >= 0 and nx < cw and ny >= 0 and ny < ch:
+						new_m["%d,%d" % [nx, ny]] = old_m[k]
 			fl[lid] = new_m
+	for sd in (asset.get("placed_slots", []) as Array):
+		var slot: Dictionary = sd
+		slot["x"] = clampi(int(slot.get("x", 0)) + dx, 0, cw - 1)
+		slot["y"] = clampi(int(slot.get("y", 0)) + dy, 0, ch - 1)
 	save_to_disk()
 	state_changed.emit()
 
-func add_custom_profile(prof_name: String, w: int, h: int) -> String:
+func add_custom_profile(prof_name: String, w: int, h: int, fps: int = 8) -> String:
 	var pid: String = next_id("prof")
-	var data: Dictionary = Presets.make_asset_frames(clampi(w, 8, 64), clampi(h, 8, 64), ["Layer 1"], [{}, {}], 8)
+	var data: Dictionary = Presets.make_asset_frames(clampi(w, 8, 64), clampi(h, 8, 64), ["Layer 1"], [{}, {}], clampi(fps, 1, 24))
 	data["name"] = prof_name if not prof_name.is_empty() else "Custom %d" % (profile_order.size() + 1)
 	data["type"] = "custom"
 	data["placed_slots"] = []
@@ -708,6 +752,15 @@ func save_current_as_template(tpl_name: String) -> void:
 	custom_templates.append(src)
 	save_to_disk()
 	state_changed.emit()
+
+func delete_custom_template(tpl_id: String) -> bool:
+	for i in range(custom_templates.size()):
+		if str((custom_templates[i] as Dictionary).get("id", "")) == tpl_id:
+			custom_templates.remove_at(i)
+			save_to_disk()
+			state_changed.emit()
+			return true
+	return false
 
 func load_template_into_active(tpl: Dictionary) -> void:
 	if is_editing_slot():

@@ -223,4 +223,20 @@ func _rebuild() -> void:
 		)
 		act.add_child(load_b)
 		act.add_child(newp_b)
+		if _tab == "custom":
+			var del_b: Button = Button.new()
+			var del_confirm: bool = (_confirm_load_id == "del:" + tid)
+			del_b.text = "Sure?" if del_confirm else "Del"
+			del_b.custom_minimum_size = Vector2(62 if del_confirm else 48, 38)
+			ThemeFactory.style_danger_button(del_b, del_confirm, 12)
+			del_b.pressed.connect(func() -> void:
+				if _confirm_load_id == "del:" + tid:
+					state.delete_custom_template(tid)
+					_confirm_load_id = ""
+					_rebuild()
+				else:
+					_confirm_load_id = "del:" + tid
+					_rebuild()
+			)
+			act.add_child(del_b)
 		ivb.add_child(act)

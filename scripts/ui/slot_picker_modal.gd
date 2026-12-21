@@ -21,6 +21,8 @@ var _slot_type: String = "thruster"
 var _tab: String = "premade"
 var _link_bullet_mode: bool = false
 var _link_callback: Callable = Callable()
+var _swap_mode: bool = false
+var _swap_callback: Callable = Callable()
 var _confirm_del_id: String = ""
 var _anim_timer: float = 0.0
 var _anim_frame: int = 0
@@ -102,9 +104,23 @@ func open_browser(slot_type: String) -> void:
 	_slot_type = slot_type
 	_link_bullet_mode = false
 	_link_callback = Callable()
+	_swap_mode = false
+	_swap_callback = Callable()
 	_confirm_del_id = ""
 	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"label": slot_type.capitalize()})
 	_title_lbl.text = "%s Library" % str(meta.get("label", "Slot"))
+	_overlay.visible = true
+	_rebuild()
+
+func open_swap_browser(slot_type: String, on_selected: Callable) -> void:
+	_slot_type = slot_type
+	_link_bullet_mode = false
+	_link_callback = Callable()
+	_swap_mode = true
+	_swap_callback = on_selected
+	_confirm_del_id = ""
+	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"label": slot_type.capitalize()})
+	_title_lbl.text = "Swap %s" % str(meta.get("label", "Slot"))
 	_overlay.visible = true
 	_rebuild()
 
@@ -112,6 +128,8 @@ func open_bullet_linker(title_text: String, on_selected: Callable) -> void:
 	_slot_type = "bullet"
 	_link_bullet_mode = true
 	_link_callback = on_selected
+	_swap_mode = false
+	_swap_callback = Callable()
 	_confirm_del_id = ""
 	_title_lbl.text = title_text
 	_overlay.visible = true
@@ -258,6 +276,19 @@ func _add_item_card(item: Dictionary) -> void:
 				cb.call(iid)
 		)
 		act_row.add_child(link_b)
+	elif _swap_mode:
+		var swap_b: Button = Button.new()
+		swap_b.text = "Swap Here"
+		swap_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		swap_b.custom_minimum_size = Vector2(0, 38)
+		ThemeFactory.style_button(swap_b, true, ThemeFactory.WARN, 13)
+		swap_b.pressed.connect(func() -> void:
+			var cb: Callable = _swap_callback
+			close_modal()
+			if cb.is_valid():
+				cb.call(iid)
+		)
+		act_row.add_child(swap_b)
 	elif _slot_type != "bullet":
 		var place_b: Button = Button.new()
 		place_b.text = "Place"
