@@ -1086,13 +1086,17 @@ func _open_frame_menu() -> void:
 			var layer: Dictionary = layer_variant
 			var layer_id: String = str(layer.get("id", ""))
 			copied_layers[layer_id] = state._resolve_cel_map(asset, fi, layer_id).duplicate(true)
-		state.clipboard_frame = {"layers": copied_layers}
+		state.clipboard_frame = {
+			"layers": copied_layers,
+			"duration_ticks": state.get_frame_exposure_ticks(frames[fi])
+		}
 		_show_toast("Frame copied.")
 	var cb_paste: Callable = func() -> void:
 		state.push_undo()
 		var target_frame: Dictionary = asset["frames"][fi]
 		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
 		target_frame["links"] = {}
+		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
