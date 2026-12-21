@@ -970,6 +970,12 @@ func export_bundle_json() -> String:
 		"libraries": libraries,
 		"custom_templates": custom_templates,
 		"palette": palette,
+		"active_color": active_color,
+		"sym_x": sym_x,
+		"sym_y": sym_y,
+		"show_grid": show_grid,
+		"onion_skin": onion_skin,
+		"layout_override": layout_override,
 		"radial_config": radial_config,
 	}
 	return JSON.stringify(payload, "  ")
