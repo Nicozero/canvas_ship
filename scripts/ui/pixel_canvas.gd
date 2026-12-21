@@ -261,12 +261,9 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		_touches[sd.index] = sd.position
-		if _suppress_until_all_released:
-			accept_event()
-			return
 		if _touches.size() >= 2:
 			_update_pinch()
-		elif not _pinch_active:
+		elif not _suppress_until_all_released and not _pinch_active:
 			_pointer_move(sd.position)
 		accept_event()
 		return
@@ -342,9 +339,15 @@ func _update_pinch() -> void:
 	var dist: float = maxf(10.0, p0.distance_to(p1))
 	var center: Vector2 = (p0 + p1) * 0.5
 	var ratio: float = dist / _pinch_start_dist
+	# Preserve the canvas coordinate beneath the moving finger midpoint.
+	var anchor_px: Vector2 = (center - _grid_rect.position) / _cell_size
 	pan_offset += (center - _pinch_last_center)
 	_pinch_last_center = center
 	set_zoom_factor(_pinch_start_zoom * ratio)
+	var anchor_screen: Vector2 = _grid_rect.position + anchor_px * _cell_size
+	pan_offset += center - anchor_screen
+	_update_grid_rect()
+	queue_redraw()
 
 func _pointer_down(pos: Vector2) -> void:
 	var tool: String = str(state.active_tool)
