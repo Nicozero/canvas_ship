@@ -357,6 +357,92 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 	state_changed.emit()
 	return p
 
+func bake_placed_slot(placed_id: String) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var placed: Array = asset.get("placed_slots", [])
+	var slot_index: int = -1
+	var slot: Dictionary = {}
+	for i in range(placed.size()):
+		var candidate: Dictionary = placed[i]
+		if str(candidate.get("id", "")) == placed_id:
+			slot_index = i
+			slot = candidate
+			break
+	if slot_index < 0:
+		return false
+
+	var target_layer: Dictionary = get_active_layer_dict(asset)
+	if target_layer.is_empty() or not bool(target_layer.get("visible", true)):
+		status_message.emit("Show the active layer before baking.")
+		return false
+
+	var slot_asset: Dictionary = find_library_item(
+		str(slot.get("slot_type", "")),
+		str(slot.get("item_id", ""))
+	)
+	if slot_asset.is_empty():
+		status_message.emit("The placed part's source asset is missing.")
+		return false
+
+	var source_frames: Array = slot_asset.get("frames", [])
+	if source_frames.is_empty():
+		status_message.emit("The placed part has no pixel frames to bake.")
+		return false
+
+	push_undo()
+	var target_id: String = str(target_layer.get("id", "layer_1"))
+	var canvas_w: int = int(asset.get("width", 32))
+	var canvas_h: int = int(asset.get("height", 32))
+	var source_w: int = int(slot_asset.get("width", 16))
+	var source_h: int = int(slot_asset.get("height", 16))
+	var half_w: int = int(source_w / 2.0)
+	var half_h: int = int(source_h / 2.0)
+	var anchor_x: int = int(slot.get("x", 0))
+	var anchor_y: int = int(slot.get("y", 0))
+	var mirror_pair: bool = bool(slot.get("mirror_x", false))
+
+	for frame_idx in range((asset.get("frames", []) as Array).size()):
+		var target_frame: Dictionary = asset["frames"][frame_idx]
+		var target_layers: Dictionary = target_frame.get("layers", {})
+		if not target_layers.has(target_id) or typeof(target_layers[target_id]) != TYPE_DICTIONARY:
+			target_layers[target_id] = {}
+		var target_pixels: Dictionary = target_layers[target_id]
+		var source_frame: Dictionary = source_frames[posmod(frame_idx, source_frames.size())]
+		var source_frame_layers: Dictionary = source_frame.get("layers", {})
+		for source_layer_variant in slot_asset.get("layers", []):
+			var source_layer: Dictionary = source_layer_variant
+			if not bool(source_layer.get("visible", true)):
+				continue
+			var source_layer_id: String = str(source_layer.get("id", ""))
+			var source_pixels: Dictionary = source_frame_layers.get(source_layer_id, {})
+			for pixel_key in source_pixels.keys():
+				var parts: PackedStringArray = str(pixel_key).split(",")
+				if parts.size() != 2:
+					continue
+				var local_x: int = int(parts[0])
+				var local_y: int = int(parts[1])
+				var dest_x: int = anchor_x + local_x - half_w
+				var dest_y: int = anchor_y + local_y - half_h
+				var color_value: String = str(source_pixels[pixel_key])
+				if dest_x >= 0 and dest_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
+					target_pixels["%d,%d" % [dest_x, dest_y]] = color_value
+				if mirror_pair:
+					var mirrored_x: int = canvas_w - 1 - dest_x
+					if mirrored_x >= 0 and mirrored_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
+						target_pixels["%d,%d" % [mirrored_x, dest_y]] = color_value
+		target_layers[target_id] = target_pixels
+		target_frame["layers"] = target_layers
+
+	placed.remove_at(slot_index)
+	asset["placed_slots"] = placed
+	if selected_placed_id == placed_id:
+		selected_placed_id = ""
+	save_to_disk()
+	state_changed.emit()
+	status_message.emit("Baked part into %s." % str(target_layer.get("name", "active layer")))
+	return true
+
 func get_effective_bullet_id(placed_gun: Dictionary) -> String:
 	var ov: String = str(placed_gun.get("bullet_override_id", ""))
 	if not ov.is_empty() and not find_library_item("bullet", ov).is_empty():
