@@ -186,10 +186,10 @@ func _draw() -> void:
 			draw_line(Vector2(_grid_rect.position.x, ly), Vector2(_grid_rect.end.x, ly), grid_col, 1.0)
 
 	# Symmetry guide lines
-	if state.sym_x:
+	if state.get_asset_symmetry(asset, "x"):
 		var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
 		draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
-	if state.sym_y:
+	if state.get_asset_symmetry(asset, "y"):
 		var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
 		draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
 
@@ -435,11 +435,11 @@ func _stamp_pixel(pt: Vector2i, hex_color: String) -> void:
 	var h: int = int(asset.get("height", 32))
 	var px_map: Dictionary = state.get_active_pixel_map(asset)
 	var coords: Array = [pt]
-	if state.sym_x:
+	if state.get_asset_symmetry(asset, "x"):
 		coords.append(Vector2i(w - 1 - pt.x, pt.y))
-	if state.sym_y:
+	if state.get_asset_symmetry(asset, "y"):
 		coords.append(Vector2i(pt.x, h - 1 - pt.y))
-	if state.sym_x and state.sym_y:
+	if state.get_asset_symmetry(asset, "x") and state.get_asset_symmetry(asset, "y"):
 		coords.append(Vector2i(w - 1 - pt.x, h - 1 - pt.y))
 	for c in coords:
 		var v: Vector2i = c
