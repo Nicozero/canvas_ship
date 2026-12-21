@@ -299,7 +299,9 @@ func _on_toggle_auto() -> void:
 
 func _on_toggle_hp() -> void:
 	_invincible = not _invincible
-	_ship_hp = 3
+	if _invincible:
+		_game_over = false
+		_game_over_panel.visible = false
 	_refresh_buttons()
 
 func _on_cycle_scale() -> void:
@@ -402,7 +404,7 @@ func _process(raw_dt: float) -> void:
 	# Firing from each gun muzzle using its own linked bullet!
 	_fire_cd -= dt
 	var space_fire: bool = Input.is_key_pressed(KEY_SPACE)
-	if not _game_over and (_auto_fire or space_fire) and _fire_cd <= 0.0:
+	if not _game_over and (_invincible or _ship_hp > 0) and (_auto_fire or space_fire) and _fire_cd <= 0.0:
 		_fire_cd = 0.16
 		var half_ship: Vector2 = _ship_base_size * 0.5
 		for mz in _muzzles:
@@ -475,7 +477,7 @@ func _process(raw_dt: float) -> void:
 		if ebp.y > vp.y + 24.0:
 			_enemy_bullets.remove_at(i)
 			continue
-		if not _invincible and not _game_over and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
+		if not _invincible and not _game_over and _ship_hp > 0 and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
 			_enemy_bullets.remove_at(i)
 			_ship_hp = maxi(0, _ship_hp - 1)
 			_spawn_sparks(_ship_pos, ThemeFactory.DANGER)
@@ -543,7 +545,7 @@ func _draw_arena(c: Control) -> void:
 			c.draw_circle(bp, 6.0, Color(0, 1, 0, 0.5))
 
 	# Player Ship
-	if not _game_over and not _ship_frames.is_empty():
+	if (_invincible or _ship_hp > 0) and not _ship_frames.is_empty():
 		var sfi: int = int(_anim_t * _ship_fps) % _ship_frames.size()
 		var s_tex: ImageTexture = _ship_frames[sfi]
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)
