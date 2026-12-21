@@ -227,6 +227,12 @@ func test_malformed_animation_collections_are_normalized() -> bool:
 	_expect(typeof(asset.get("layers")) == TYPE_ARRAY and not (asset["layers"] as Array).is_empty(), "malformed layer collection falls back to a valid layer")
 	_expect(typeof(asset.get("frames")) == TYPE_ARRAY and not (asset["frames"] as Array).is_empty(), "malformed frame collection falls back to a valid frame")
 	_expect(typeof(asset.get("placed_slots")) == TYPE_ARRAY, "malformed placed-slot collection becomes an empty array")
+	var valid_slot: Dictionary = {"id": "valid_slot"}
+	var slot_collection: Array = [valid_slot, "invalid slot", 23, null]
+	asset["placed_slots"] = slot_collection
+	state.ensure_frame_layers(asset)
+	_expect(asset["placed_slots"] == slot_collection and slot_collection.size() == 1, "malformed placed slots are removed without replacing the collection")
+	_expect(slot_collection[0] == valid_slot and bool(valid_slot.get("visible", false)), "valid placed slots survive normalization and receive visibility defaults")
 
 	asset["layers"] = [{"id": "kept_layer"}, "invalid layer"]
 	asset["frames"] = [{"id": "kept_frame", "layers": {}}, 17]
