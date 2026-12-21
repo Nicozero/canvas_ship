@@ -131,7 +131,41 @@ func get_active_frame_dict(asset: Dictionary) -> Dictionary:
 	ensure_frame_layers(asset)
 	var frames: Array = asset["frames"]
 	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
+	asset["frame_idx"] = active_frame_idx
 	return frames[active_frame_idx]
+
+func set_active_frame(index: int, persist: bool = true) -> void:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset["frames"]
+	active_frame_idx = clampi(index, 0, frames.size() - 1)
+	asset["frame_idx"] = active_frame_idx
+	if persist:
+		save_to_disk()
+
+func activate_profile(profile_id: String) -> bool:
+	if not profiles.has(profile_id):
+		return false
+	var current_asset: Dictionary = get_active_asset()
+	if not current_asset.is_empty():
+		ensure_frame_layers(current_asset)
+		current_asset["frame_idx"] = clampi(active_frame_idx, 0, (current_asset["frames"] as Array).size() - 1)
+	editing_slot = {}
+	active_profile_id = profile_id
+	active_layer_idx = 0
+	selected_placed_id = ""
+	var next_asset: Dictionary = profiles[profile_id]
+	ensure_frame_layers(next_asset)
+	active_frame_idx = int(next_asset.get("frame_idx", 0))
+	save_to_disk()
+	return true
+
+func _restore_active_frame_index() -> void:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset["frames"]
+	active_frame_idx = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
+	asset["frame_idx"] = active_frame_idx
 
 func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 	var ld: Dictionary = get_active_layer_dict(asset)
@@ -149,6 +183,8 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		asset["height"] = 32
 	if not asset.has("fps"):
 		asset["fps"] = 8
+	if not asset.has("frame_idx"):
+		asset["frame_idx"] = 0
 	if not asset.has("layers") or (asset["layers"] as Array).is_empty():
 		asset["layers"] = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
 	if not asset.has("frames") or (asset["frames"] as Array).is_empty():
@@ -157,6 +193,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		asset["placed_slots"] = []
 	var layers: Array = asset["layers"]
 	var frames: Array = asset["frames"]
+	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
 	for f in frames:
 		var fd: Dictionary = f
 		if not fd.has("layers") or typeof(fd["layers"]) != TYPE_DICTIONARY:
@@ -170,6 +207,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 # ---------- UNDO / REDO ----------
 func push_undo() -> void:
 	var asset: Dictionary = get_active_asset()
+	asset["frame_idx"] = active_frame_idx
 	var snap: Dictionary = {
 		"is_slot": is_editing_slot(),
 		"slot_ref": editing_slot.duplicate(true),
@@ -212,13 +250,15 @@ func redo() -> bool:
 	return true
 
 func _make_snapshot() -> Dictionary:
+	var asset: Dictionary = get_active_asset()
+	asset["frame_idx"] = active_frame_idx
 	return {
 		"is_slot": is_editing_slot(),
 		"slot_ref": editing_slot.duplicate(true),
 		"profile_id": active_profile_id,
 		"layer_idx": active_layer_idx,
 		"frame_idx": active_frame_idx,
-		"data": get_active_asset().duplicate(true),
+		"data": asset.duplicate(true),
 	}
 
 func _apply_snapshot(snap: Dictionary) -> void:
@@ -235,7 +275,10 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		active_profile_id = pid
 		editing_slot = {}
 	active_layer_idx = int(snap.get("layer_idx", 0))
-	active_frame_idx = int(snap.get("frame_idx", 0))
+	var restored_asset: Dictionary = get_active_asset()
+	ensure_frame_layers(restored_asset)
+	active_frame_idx = clampi(int(snap.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, (restored_asset["frames"] as Array).size() - 1)
+	restored_asset["frame_idx"] = active_frame_idx
 
 # ---------- LIBRARY & BULLET LINKING ----------
 func find_library_item(slot_type: String, item_id: String) -> Dictionary:
@@ -310,6 +353,9 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 	if bool(item.get("premade", false)):
 		item = clone_item_to_custom(slot_type, item_id)
 		status_message.emit("Duplicated premade → %s" % str(item.get("name", "")))
+	var current_asset: Dictionary = get_active_asset()
+	ensure_frame_layers(current_asset)
+	current_asset["frame_idx"] = active_frame_idx
 	var ret_prof: String = active_profile_id
 	if is_editing_slot():
 		ret_prof = str(editing_slot.get("return_profile", active_profile_id))
@@ -318,18 +364,22 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 		"item_id": str(item.get("id", "")),
 		"return_profile": ret_prof,
 	}
+	ensure_frame_layers(item)
 	active_layer_idx = 0
-	active_frame_idx = 0
+	active_frame_idx = int(item.get("frame_idx", 0))
 	state_changed.emit()
 	return item
 
 func finish_edit_slot() -> void:
 	if not is_editing_slot():
 		return
+	var edited_asset: Dictionary = get_active_asset()
+	ensure_frame_layers(edited_asset)
+	edited_asset["frame_idx"] = active_frame_idx
 	active_profile_id = str(editing_slot.get("return_profile", "ship"))
 	editing_slot = {}
 	active_layer_idx = 0
-	active_frame_idx = 0
+	_restore_active_frame_index()
 	save_to_disk()
 	state_changed.emit()
 
@@ -740,7 +790,7 @@ func add_frame(duplicate_current: bool = false) -> void:
 		new_f = (frames[active_frame_idx] as Dictionary).duplicate(true)
 	frames.insert(active_frame_idx + 1, new_f)
 	ensure_frame_layers(asset)
-	active_frame_idx += 1
+	set_active_frame(active_frame_idx + 1, false)
 	save_to_disk()
 	state_changed.emit()
 
@@ -751,7 +801,7 @@ func delete_frame(idx: int) -> bool:
 		return false
 	push_undo()
 	frames.remove_at(idx)
-	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
+	set_active_frame(active_frame_idx, false)
 	save_to_disk()
 	state_changed.emit()
 	return true
@@ -766,7 +816,7 @@ func move_frame(idx: int, delta: int) -> void:
 	var tmp: Dictionary = frames[idx]
 	frames[idx] = frames[target]
 	frames[target] = tmp
-	active_frame_idx = target
+	set_active_frame(target, false)
 	save_to_disk()
 	state_changed.emit()
 
@@ -840,6 +890,7 @@ func add_custom_profile(prof_name: String, w: int, h: int, fps: int = 8) -> Stri
 	data["name"] = prof_name if not prof_name.is_empty() else "Custom %d" % (profile_order.size() + 1)
 	data["type"] = "custom"
 	data["placed_slots"] = []
+	data["frame_idx"] = 0
 	profiles[pid] = data
 	profile_order.append(pid)
 	active_profile_id = pid
@@ -878,9 +929,10 @@ func load_template_into_active(tpl: Dictionary) -> void:
 	loaded["name"] = old_name
 	loaded["type"] = profiles[active_profile_id].get("type", "ship")
 	loaded.erase("premade")
+	ensure_frame_layers(loaded)
 	profiles[active_profile_id] = loaded
 	active_layer_idx = 0
-	active_frame_idx = 0
+	active_frame_idx = int(loaded.get("frame_idx", 0))
 	save_to_disk()
 	state_changed.emit()
 
@@ -892,6 +944,7 @@ func export_asset_json(asset: Dictionary) -> String:
 		"width": int(asset.get("width", 32)),
 		"height": int(asset.get("height", 32)),
 		"fps": int(asset.get("fps", 8)),
+		"frame_idx": int(asset.get("frame_idx", 0)),
 		"layers": asset.get("layers", []),
 		"frames": asset.get("frames", []),
 		"placed_slots": asset.get("placed_slots", []),
@@ -942,6 +995,7 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 	migrated.erase("bulletId")
 	migrated["sym_x"] = bool(source.get("symX", false))
 	migrated["sym_y"] = bool(source.get("symY", false))
+	migrated["frame_idx"] = int(source.get("frameIdx", source.get("frame_idx", 0)))
 	migrated.erase("symX")
 	migrated.erase("symY")
 	var placed: Array = []
@@ -1036,13 +1090,15 @@ func import_json_text(raw: String) -> String:
 		migrated_dest["layers"] = d.get("layers", [])
 		migrated_dest["frames"] = d.get("frames", [])
 		migrated_dest["placed_slots"] = d.get("placed_slots", [])
+		migrated_dest["frame_idx"] = int(d.get("frame_idx", 0))
 		if d.has("bullet_id"):
 			migrated_dest["bullet_id"] = str(d["bullet_id"])
 		sym_x = bool(d.get("sym_x", false))
 		sym_y = bool(d.get("sym_y", false))
 		ensure_frame_layers(migrated_dest)
 		active_layer_idx = 0
-		active_frame_idx = 0
+		active_frame_idx = int(migrated_dest.get("frame_idx", 0))
+		migrated_dest["frame_idx"] = active_frame_idx
 		save_to_disk()
 		state_changed.emit()
 		return "Imported legacy HTML asset."
@@ -1061,9 +1117,11 @@ func import_json_text(raw: String) -> String:
 		dest["layers"] = d.get("layers", [{"id": "layer_1", "name": "Layer 1", "visible": true}])
 		dest["frames"] = d.get("frames", [{"layers": {}}])
 		dest["placed_slots"] = d.get("placed_slots", [])
+		dest["frame_idx"] = int(d.get("frame_idx", 0))
 		ensure_frame_layers(dest)
 		active_layer_idx = 0
-		active_frame_idx = 0
+		active_frame_idx = int(dest.get("frame_idx", 0))
+		dest["frame_idx"] = active_frame_idx
 		save_to_disk()
 		state_changed.emit()
 		return "Imported asset (v2)."
