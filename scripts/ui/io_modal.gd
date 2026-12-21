@@ -339,11 +339,15 @@ func _rebuild() -> void:
 			var path3: String = "%s/%s_animation.json" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case()]
 			var file: FileAccess = FileAccess.open(path3, FileAccess.WRITE)
 			if file == null:
-				_status_lbl.text = "Could not write animation metadata."
+				_status_lbl.text = "Could not write animation metadata (%s)." % error_string(FileAccess.get_open_error())
 				return
 			file.store_string(JSON.stringify(metadata, "\t"))
+			var metadata_error: Error = file.get_error()
 			file.close()
-			_status_lbl.text = "Saved animation timing and linked-cel metadata: %s" % path3
+			if metadata_error == OK:
+				_status_lbl.text = "Saved animation timing and linked-cel metadata: %s" % path3
+			else:
+				_status_lbl.text = "Animation metadata export failed (%s)." % error_string(metadata_error)
 		)
 		btn_row.add_child(f_png)
 		btn_row.add_child(s_png)
