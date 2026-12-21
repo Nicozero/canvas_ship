@@ -42,6 +42,7 @@ func _initialize() -> void:
 			var second_drag := InputEventScreenDrag.new()
 			second_drag.index = 1
 			second_drag.position = Vector2(320, 320)
+			second_drag.relative = Vector2(20, 20)
 			overlay.call("_handle_arena_input", second_drag)
 			var actual_pos: Vector2 = overlay.get("_ship_pos")
 			if actual_pos.distance_to(start_pos) > 0.01:
@@ -51,6 +52,7 @@ func _initialize() -> void:
 			var first_drag := InputEventScreenDrag.new()
 			first_drag.index = 0
 			first_drag.position = Vector2(110, 105)
+			first_drag.relative = Vector2(10, 5)
 			overlay.call("_handle_arena_input", first_drag)
 			var expected_pos: Vector2 = start_pos + Vector2(10, 5)
 			actual_pos = overlay.get("_ship_pos")
