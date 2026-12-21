@@ -11,6 +11,7 @@ Modular, Android-first pixel art editor for shoot-'em-up assets built directly i
 From the repository root, run the headless migration and project-state checks:
 
 ```sh
+godot --headless --path . --import
 godot --headless --path . --script res://tests/test_runner.gd
 ```
 
