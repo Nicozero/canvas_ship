@@ -337,6 +337,23 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
 	asset["layers"] = layers
 
+	# Layer IDs key every frame's pixel maps and link dictionaries. Repair
+	# missing/duplicate IDs while retaining the first occurrence unchanged.
+	var seen_layer_ids: Dictionary = {}
+	var layer_id_remaps: Array[Dictionary] = []
+	for layer_variant in layers:
+		var layer_data: Dictionary = layer_variant
+		var layer_id: String = str(layer_data.get("id", ""))
+		if layer_id.is_empty() or seen_layer_ids.has(layer_id):
+			var original_id: String = layer_id
+			layer_id = next_id("layer")
+			while seen_layer_ids.has(layer_id):
+				layer_id = next_id("layer")
+			layer_data["id"] = layer_id
+			if not original_id.is_empty():
+				layer_id_remaps.append({"source_id": original_id, "target_id": layer_id})
+		seen_layer_ids[layer_id] = true
+
 	var raw_frames: Variant = asset.get("frames", [])
 	var frames: Array = []
 	if typeof(raw_frames) == TYPE_ARRAY:
@@ -378,6 +395,15 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		if not fd.has("layers") or typeof(fd["layers"]) != TYPE_DICTIONARY:
 			fd["layers"] = {}
 		var fl: Dictionary = fd["layers"]
+		var frame_links: Dictionary = fd["links"]
+		for remap in layer_id_remaps:
+			var source_id: String = str(remap["source_id"])
+			var target_id: String = str(remap["target_id"])
+			if fl.has(source_id) and not fl.has(target_id) and typeof(fl[source_id]) == TYPE_DICTIONARY:
+				fl[target_id] = (fl[source_id] as Dictionary).duplicate(true)
+			if frame_links.has(source_id) and not frame_links.has(target_id):
+				frame_links[target_id] = frame_links[source_id]
+		fd["links"] = frame_links
 		for l in layers:
 			var lid: String = str((l as Dictionary).get("id", ""))
 			if not lid.is_empty() and (not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY):
