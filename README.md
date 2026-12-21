@@ -7,6 +7,15 @@ Modular, Android-first pixel art editor for shoot-'em-up assets built directly i
 2. Open **Godot 4.8** -> choose **Import** -> select this project's `project.godot`.
 3. Let Godot import the project and generate its local `.godot/` cache, then press **Play (▶)** to launch.
 
+## Run Regression Tests (Godot 4.8)
+From the repository root, run the headless migration and project-state checks:
+
+```sh
+godot --headless --path . --script res://tests/test_runner.gd
+```
+
+The runner reports passed/failed checks and exits with a non-zero status when a check fails.
+
 ## Project Structure (Modular — Edit 1 File at a Time)
 ```text
 canvas_ship/
