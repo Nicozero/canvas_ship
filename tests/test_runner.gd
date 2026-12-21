@@ -18,6 +18,7 @@ func _initialize() -> void:
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_unlink_independently",
+		"test_linked_cels_can_reference_any_frame_without_cycles",
 		"test_malformed_link_cycles_recover_local_pixels",
 		"test_layer_ids_are_repaired_without_losing_cel_data",
 		"test_duplicate_frame_ids_are_repaired_without_retargeting_links",
@@ -367,6 +368,32 @@ func test_linked_cels_share_pixels_and_unlink_independently() -> bool:
 	independent["6,7"] = "#0000ff"
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(asset).has("6,7"), "unlinked cel edits no longer affect source")
+	state.init_defaults()
+	return true
+
+func test_linked_cels_can_reference_any_frame_without_cycles() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var original_frames: Array = asset.get("frames", [])
+	var original_frame: Dictionary = (original_frames[0] as Dictionary).duplicate(true)
+	asset["frames"] = [original_frame]
+	asset["frame_idx"] = 0
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["5,6"] = "#abcdef"
+	state.add_frame(false)
+	state.add_frame(false)
+	state.set_active_frame(1, false)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	_expect(state.link_active_cel_to_frame(2), "middle frame can link directly to a later source frame")
+	_expect(state.is_cel_linked(asset, 1, layer_id), "later-frame link is stored")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("5,6", "")) == "#abcdef", "later-frame link resolves the source pixels")
+	state.set_active_frame(2, false)
+	_expect(not state.link_active_cel_to_frame(1), "reverse link is rejected because it would create a cycle")
+	_expect(state.undo(), "arbitrary source-frame link can be undone")
+	state.set_active_frame(1, false)
+	_expect(not state.is_cel_linked(asset, 1, layer_id), "undo removes the arbitrary source-frame link")
 	state.init_defaults()
 	return true
 
