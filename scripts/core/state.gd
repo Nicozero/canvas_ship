@@ -1279,6 +1279,11 @@ func load_from_disk() -> void:
 	_apply_bundle(parsed)
 
 func _apply_bundle(d: Dictionary) -> void:
+	# A project replacement must leave the editor out of any previously edited
+	# library item and clear selection state from the project being replaced.
+	editing_slot = {}
+	active_layer_idx = 0
+	selected_placed_id = ""
 	if d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty():
 		profiles = d["profiles"]
 	if d.has("profile_order") and typeof(d["profile_order"]) == TYPE_ARRAY and not (d["profile_order"] as Array).is_empty():
