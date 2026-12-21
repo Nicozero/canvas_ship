@@ -1067,7 +1067,10 @@ func _open_top_menu() -> void:
 func _open_frame_menu() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	var fi: int = state.active_frame_idx
+	if frames.is_empty():
+		return
+	var fi: int = clampi(state.active_frame_idx, 0, frames.size() - 1)
+	state.active_frame_idx = fi
 	var cb_fps: Callable = func(d: int) -> void:
 		asset["fps"] = clampi(int(asset.get("fps", 8)) + d, 1, 24)
 		state.save_to_disk()
@@ -1092,8 +1095,12 @@ func _open_frame_menu() -> void:
 		}
 		_show_toast("Frame copied.")
 	var cb_paste: Callable = func() -> void:
+		var current_frames: Array = asset.get("frames", [])
+		if current_frames.is_empty():
+			return
+		var target_index: int = clampi(fi, 0, current_frames.size() - 1)
 		state.push_undo()
-		var target_frame: Dictionary = asset["frames"][fi]
+		var target_frame: Dictionary = current_frames[target_index]
 		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
 		target_frame["links"] = {}
 		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
