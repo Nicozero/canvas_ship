@@ -74,22 +74,7 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' radial-touch.log; then
             exit 1
           fi
-          grep -Eq '^Radial touch smoke: 0 failed        run: |
-          set -euo pipefail
-          godot --headless --path . --script res://tests/playtest_smoke.gd 2>&1 | tee playtest.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' playtest.log; then
-            exit 1
-          fi
-          grep -Eq '^Playtest smoke: 0 failed$' playtest.log
-
-      - name: Smoke test main scene
-        run: |
-          set -euo pipefail
-          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
-            exit 1
-          fi
- radial-touch.log
+          grep -Eq '^Radial touch smoke: 0 failed$' radial-touch.log
 
       - name: Smoke test Playtest overlay
         run: |
