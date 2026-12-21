@@ -261,7 +261,9 @@ func test_deletion_preserves_selected_frame_and_layer() -> bool:
 	_expect(str((asset["frames"][0] as Dictionary).get("id", "")) == selected_frame_id, "same frame remains selected after earlier-frame deletion")
 	_expect(state.undo(), "frame deletion can be undone")
 	_expect(state.active_frame_idx == 1, "undo restores selected frame index")
+	asset = state.get_active_asset()
 	state.add_layer()
+	asset = state.get_active_asset()
 	var layers: Array = asset.get("layers", [])
 	var selected_layer_id: String = str((layers[1] as Dictionary).get("id", ""))
 	state.active_layer_idx = 1
