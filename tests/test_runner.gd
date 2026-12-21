@@ -31,6 +31,7 @@ func _initialize() -> void:
 		"test_animation_metadata_survives_asset_json_roundtrip",
 		"test_duplicating_linked_frame_creates_independent_cels",
 		"test_duplicating_linked_frame_materializes_every_layer",
+		"test_link_chain_deletion_undo_redo_and_roundtrip",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -555,6 +556,51 @@ func test_duplicating_linked_frame_creates_independent_cels() -> bool:
 	state.get_active_pixel_map(duplicated_asset)["5,5"] = "#123456"
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(duplicated_asset).has("5,5"), "editing duplicate does not modify original source")
+	state.init_defaults()
+	return true
+
+func test_link_chain_deletion_undo_redo_and_roundtrip() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["7,9"] = "#abcdef"
+	state.add_frame(false)
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "middle frame links to the original source")
+	state.add_frame(false)
+	state.set_active_frame(2, false)
+	_expect(state.link_active_cel_to_frame(1), "last frame links through the middle frame")
+	var frames: Array = asset.get("frames", [])
+	var original_ids: Array[String] = []
+	for frame_variant in frames:
+		original_ids.append(str((frame_variant as Dictionary).get("id", "")))
+	state.set_active_frame(2, false)
+	_expect(state.delete_frame(0), "source frame in a multi-hop chain can be deleted")
+	frames = asset.get("frames", [])
+	_expect(state.active_frame_idx == 1, "deletion keeps the previously selected last frame active")
+	_expect(not state.is_cel_linked(asset, 0, layer_id), "direct dependent is materialized when its source is deleted")
+	_expect(state.is_cel_linked(asset, 1, layer_id), "downstream dependent remains linked to the materialized frame")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("7,9", "")) == "#abcdef", "multi-hop pixels survive source deletion")
+	_expect(state.undo(), "multi-hop source deletion can be undone")
+	asset = state.get_active_asset()
+	frames = asset.get("frames", [])
+	_expect(frames.size() == 3, "undo restores all frames in the chain")
+	_expect(str((frames[0] as Dictionary).get("id", "")) == original_ids[0], "undo restores original source identity")
+	_expect(state.is_cel_linked(asset, 1, layer_id) and state.is_cel_linked(asset, 2, layer_id), "undo restores both links")
+	_expect(state.redo(), "multi-hop source deletion can be redone")
+	asset = state.get_active_asset()
+	frames = asset.get("frames", [])
+	_expect(frames.size() == 2, "redo reapplies frame deletion")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("7,9", "")) == "#abcdef", "redo retains downstream linked pixels")
+	var exported: String = state.export_asset_json(asset)
+	state.init_defaults()
+	_expect(state.import_json_text(exported) == "Imported asset (v2).", "post-redo linked animation exports and imports")
+	asset = state.get_active_asset()
+	frames = asset.get("frames", [])
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("7,9", "")) == "#abcdef", "roundtrip retains downstream pixels after deletion")
 	state.init_defaults()
 	return true
 
