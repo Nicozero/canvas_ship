@@ -243,7 +243,10 @@ func _rebuild() -> void:
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var sheet_prev: Image = state.render_spritesheet_image(asset, 1)
-		preview.texture = ImageTexture.create_from_image(sheet_prev)
+		if sheet_prev != null and not sheet_prev.is_empty():
+			preview.texture = ImageTexture.create_from_image(sheet_prev)
+		else:
+			_status_lbl.text = "Could not render a spritesheet preview."
 		_body.add_child(preview)
 
 		var btn_row: HBoxContainer = HBoxContainer.new()
@@ -254,8 +257,12 @@ func _rebuild() -> void:
 		f_png.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(f_png, false, ThemeFactory.ACCENT, 13)
 		f_png.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(EXPORT_DIR)
+			if not _ensure_export_dir():
+				return
 			var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), true)
+			if img == null or img.is_empty():
+				_status_lbl.text = "Could not render the active frame."
+				return
 			if _png_scale > 1:
 				img.resize(img.get_width() * _png_scale, img.get_height() * _png_scale, Image.INTERPOLATE_NEAREST)
 			var path: String = "%s/%s_f%d_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), int(state.active_frame_idx) + 1, _png_scale]
@@ -274,6 +281,9 @@ func _rebuild() -> void:
 			if not _ensure_export_dir():
 				return
 			var sheet: Image = state.render_spritesheet_image(asset, _png_scale)
+			if sheet == null or sheet.is_empty():
+				_status_lbl.text = "Could not render the spritesheet."
+				return
 			var path2: String = "%s/%s_sheet_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), _png_scale]
 			var save_err: Error = sheet.save_png(path2)
 			if save_err == OK:
