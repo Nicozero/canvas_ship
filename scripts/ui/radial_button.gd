@@ -20,6 +20,7 @@ var show_labels: bool = true
 
 var _fan_open: bool = false
 var _pressing: bool = false
+var _active_touch_index: int = -1
 var _swiping: bool = false
 var _press_start: Vector2 = Vector2.ZERO
 var _press_curr: Vector2 = Vector2.ZERO
@@ -186,14 +187,20 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
 		if st.pressed:
-			_begin_press(st.position)
-		else:
+			# A radial gesture belongs to the first finger that touched it.
+			# Secondary fingers must not replace its origin or complete the gesture.
+			if _active_touch_index == -1:
+				_active_touch_index = st.index
+				_begin_press(st.position)
+		elif st.index == _active_touch_index:
 			_end_press(st.position)
+			_active_touch_index = -1
 		accept_event()
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
-		_move_press(sd.position)
-		accept_event()
+		if sd.index == _active_touch_index:
+			_move_press(sd.position)
+			accept_event()
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.device == -1:
