@@ -919,11 +919,13 @@ func _open_frame_menu() -> void:
 		state.save_to_disk()
 		_sync_all()
 	var cb_copy: Callable = func() -> void:
-		state.clipboard_frame = state.get_active_frame_dict(asset).duplicate(true)
+		var source_frame: Dictionary = state.get_active_frame_dict(asset)
+		state.clipboard_frame = {"layers": (source_frame.get("layers", {}) as Dictionary).duplicate(true)}
 		_show_toast("Frame copied.")
 	var cb_paste: Callable = func() -> void:
 		state.push_undo()
-		asset["frames"][fi] = state.clipboard_frame.duplicate(true)
+		var target_frame: Dictionary = asset["frames"][fi]
+		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
