@@ -305,9 +305,15 @@ func _build_canvas_host(parent: Control) -> void:
 	p_vb.add_theme_constant_override("separation", 3)
 	_preview_card.add_child(p_vb)
 
+	var preview_controls: HBoxContainer = HBoxContainer.new()
+	preview_controls.add_theme_constant_override("separation", 3)
+	p_vb.add_child(preview_controls)
+
 	_preview_toggle_btn = Button.new()
 	_preview_toggle_btn.text = "LIVE ▾"
-	_preview_toggle_btn.custom_minimum_size = Vector2(78, 22)
+	_preview_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_toggle_btn.custom_minimum_size = Vector2(58, 22)
+	_preview_toggle_btn.tooltip_text = "Collapse or expand the animated preview"
 	ThemeFactory.style_button(_preview_toggle_btn, false, ThemeFactory.ACCENT, 10, 4, 2)
 	_preview_toggle_btn.pressed.connect(func() -> void:
 		_preview_collapsed = not _preview_collapsed
@@ -315,7 +321,19 @@ func _build_canvas_host(parent: Control) -> void:
 		_preview_card.offset_bottom = 44 if _preview_collapsed else 112
 		_refresh_preview_texture()
 	)
-	p_vb.add_child(_preview_toggle_btn)
+	preview_controls.add_child(_preview_toggle_btn)
+
+	var preview_sync_btn: Button = Button.new()
+	preview_sync_btn.text = "↺"
+	preview_sync_btn.custom_minimum_size = Vector2(28, 22)
+	preview_sync_btn.tooltip_text = "Restart preview from the selected frame"
+	ThemeFactory.style_button(preview_sync_btn, false, ThemeFactory.ACCENT, 12, 2, 2)
+	preview_sync_btn.pressed.connect(func() -> void:
+		_preview_frame = state.active_frame_idx
+		_preview_accum = 0.0
+		_refresh_preview_texture()
+	)
+	preview_controls.add_child(preview_sync_btn)
 
 	_preview_tex = TextureRect.new()
 	_preview_tex.custom_minimum_size = Vector2(68, 68)
@@ -660,8 +678,12 @@ func _rebuild_frame_strip() -> void:
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
 		fb.pressed.connect(func() -> void:
 			_anim_playing = false
+			_anim_accum = 0.0
+			_preview_frame = i
+			_preview_accum = 0.0
 			state.set_active_frame(i)
 			_pixel_canvas.refresh_textures()
+			_refresh_preview_texture()
 			_rebuild_frame_strip()
 		)
 		frame_item.add_child(fb)
@@ -1327,6 +1349,9 @@ func _on_template_loaded() -> void:
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
+	# Start each playback session on a clean frame boundary; a leftover
+	# accumulator can otherwise skip the first frame after resuming.
+	_anim_accum = 0.0
 	if not _anim_playing:
 		state.save_to_disk()
 	_rebuild_frame_strip()
