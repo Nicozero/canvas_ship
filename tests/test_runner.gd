@@ -26,6 +26,7 @@ func _initialize() -> void:
 		"test_snapshot_restore_clamps_selection_indices",
 		"test_animation_metadata_survives_asset_json_roundtrip",
 		"test_duplicating_linked_frame_creates_independent_cels",
+		"test_duplicating_linked_frame_materializes_every_layer",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -422,5 +423,32 @@ func test_duplicating_linked_frame_creates_independent_cels() -> bool:
 	state.get_active_pixel_map(duplicated_asset)["5,5"] = "#123456"
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(duplicated_asset).has("5,5"), "editing duplicate does not modify original source")
+	state.init_defaults()
+	return true
+
+func test_duplicating_linked_frame_materializes_every_layer() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var original_layer: Dictionary = state.get_active_layer_dict(asset)
+	var original_layer_id: String = str(original_layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["1,1"] = "#111111"
+	state.add_layer()
+	var added_layer: Dictionary = state.get_active_layer_dict(asset)
+	var added_layer_id: String = str(added_layer.get("id", ""))
+	state.get_active_pixel_map(asset)["2,2"] = "#222222"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "new layer links to its source cel")
+	state.active_layer_idx = 1
+	_expect(state.link_active_cel_to_frame(0), "original layer links to its source cel")
+	state.add_frame(true)
+	var duplicated_asset: Dictionary = state.get_active_asset()
+	_expect(not state.is_cel_linked(duplicated_asset, 2, original_layer_id), "duplicate materializes original layer cel")
+	_expect(not state.is_cel_linked(duplicated_asset, 2, added_layer_id), "duplicate materializes added layer cel")
+	state.active_layer_idx = 0
+	_expect(str(state.get_active_pixel_map(duplicated_asset).get("2,2", "")) == "#222222", "duplicate retains added layer pixels")
+	state.active_layer_idx = 1
+	_expect(str(state.get_active_pixel_map(duplicated_asset).get("1,1", "")) == "#111111", "duplicate retains original layer pixels")
 	state.init_defaults()
 	return true
