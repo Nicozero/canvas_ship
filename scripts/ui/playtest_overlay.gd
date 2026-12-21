@@ -3,6 +3,9 @@ extends CanvasLayer
 ## ship + placed slots and firing each gun's own linked bullet sprite.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
+const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
+const DEFAULT_BULLET_DATA := {"frames": [], "fps": 10.0, "speed": 400.0, "damage": 1}
 
 class ArenaView extends Control:
 	var owner_overlay: CanvasLayer = null
@@ -37,6 +40,7 @@ var _bg_speed: float = 2.0
 
 var _ship_pos: Vector2 = Vector2(360, 800)
 var _ship_hp: int = 3
+var _ship_death_timer: float = 0.0
 var _score: int = 0
 var _wave: int = 1
 var _fire_cd: float = 0.0
@@ -226,44 +230,69 @@ func close_playtest() -> void:
 func _bake_assets() -> void:
 	_ship_frames.clear()
 	_bullet_cache.clear()
-	var ship_asset: Dictionary
+	_muzzles.clear()
+	if _guns_hud == null or state == null:
+		return
+	var profiles: Dictionary = state.profiles if state.profiles is Dictionary else {}
+	var ship_asset: Dictionary = {}
 	if state.is_editing_slot():
-		ship_asset = state.profiles.get(str(state.editing_slot.get("return_profile", state.active_profile_id)), state.profiles.get(state.active_profile_id, {}))
+		var slot_value: Variant = state.editing_slot
+		if slot_value is Dictionary:
+			var return_id: String = str(slot_value.get("return_profile", state.active_profile_id))
+			var candidate: Variant = profiles.get(return_id, profiles.get(state.active_profile_id, {}))
+			if candidate is Dictionary:
+				ship_asset = candidate
 	else:
-		ship_asset = state.profiles.get(state.active_profile_id, state.get_active_asset())
+		var candidate: Variant = profiles.get(state.active_profile_id, state.get_active_asset())
+		if candidate is Dictionary:
+			ship_asset = candidate
 	if ship_asset.is_empty():
-		ship_asset = state.profiles.get("ship", state.get_active_asset())
+		var fallback_asset: Variant = profiles.get("ship", state.get_active_asset())
+		if fallback_asset is Dictionary:
+			ship_asset = fallback_asset
+	if ship_asset.is_empty():
+		return
 	state.ensure_frame_layers(ship_asset)
 	_ship_base_size = Vector2(int(ship_asset.get("width", 32)), int(ship_asset.get("height", 32)))
 	_ship_fps = float(ship_asset.get("fps", 8))
 	var frames: Array = ship_asset.get("frames", [])
 	for fi in range(maxi(1, frames.size())):
 		var img: Image = state.render_asset_frame_image(ship_asset, fi, true)
-		_ship_frames.append(ImageTexture.create_from_image(img))
+		if img != null and not img.is_empty():
+			_ship_frames.append(ImageTexture.create_from_image(img))
 
 	_muzzles = state.get_gun_muzzles(ship_asset)
 	if _muzzles.is_empty():
 		_muzzles.append({"pos": Vector2(_ship_base_size.x * 0.5, 0.0), "bullet_id": "pulse_orb"})
 
-	for b in state.libraries.get("bullet", []):
-		var bd: Dictionary = b
+	var bullet_library: Variant = state.libraries.get("bullet", [])
+	if not (bullet_library is Array):
+		bullet_library = []
+	for raw_bullet in bullet_library:
+		if not (raw_bullet is Dictionary):
+			continue
+		var bd: Dictionary = raw_bullet
 		var bid: String = str(bd.get("id", ""))
 		var b_texs: Array = []
 		var b_frames: Array = bd.get("frames", [])
 		for bfi in range(maxi(1, b_frames.size())):
 			var bi: Image = state.render_asset_frame_image(bd, bfi, false)
-			b_texs.append(ImageTexture.create_from_image(bi))
+			if bi != null and not bi.is_empty():
+				b_texs.append(ImageTexture.create_from_image(bi))
 		_bullet_cache[bid] = {"frames": b_texs, "fps": float(bd.get("fps", 10)), "speed": maxf(1.0, float(bd.get("speed", 400.0))), "damage": maxi(1, int(bd.get("damage", 1)))}
 
 	for c in _guns_hud.get_children():
+		_guns_hud.remove_child(c)
 		c.queue_free()
 	for s in (ship_asset.get("placed_slots", []) as Array):
 		var sd: Dictionary = s
 		if str(sd.get("slot_type", "")) != "gun" or not bool(sd.get("visible", true)):
 			continue
-		var gun_item: Dictionary = state.find_library_item("gun", str(sd.get("item_id", "")))
+		var gun_value: Variant = state.find_library_item("gun", str(sd.get("item_id", "")))
+		var gun_item: Dictionary = gun_value if gun_value is Dictionary else {}
 		var bid: String = state.get_effective_bullet_id(sd)
-		var b_item: Dictionary = state.find_library_item("bullet", bid)
+		var bullet_value: Variant = state.find_library_item("bullet", bid)
+		var b_item: Dictionary = bullet_value if bullet_value is Dictionary else {}
 		var chip: PanelContainer = PanelContainer.new()
 		ThemeFactory.style_panel(chip, Color(0.05, 0.08, 0.14, 0.8), ThemeFactory.BORDER, 8, 8, 3)
 		chip.add_child(ThemeFactory.make_label("%s → %s" % [str(sd.get("name", gun_item.get("name", "Gun"))), str(b_item.get("name", "Orb"))], 11, ThemeFactory.WARN))
@@ -276,8 +305,12 @@ func _spawn_wave(vp: Vector2) -> void:
 	var count: int = 4 if _mode == "dummies" else mini(8, 3 + _wave)
 	var cols: int = mini(count, 4)
 	for i in range(count):
-		var ex: float = (vp.x / float(cols + 1)) * float((i % 4) + 1)
-		var ey: float = 112.0 + float(int(i / 4.0)) * 52.0
+		var row: int = int(i / cols)
+		var row_start: int = row * cols
+		var row_count: int = mini(cols, count - row_start)
+		var col: int = i - row_start
+		var ex: float = (vp.x / float(row_count + 1)) * float(col + 1)
+		var ey: float = 112.0 + float(row) * 52.0
 		_enemies.append({
 			"pos": Vector2(ex, ey),
 			"base_x": ex,
@@ -350,11 +383,11 @@ func _handle_arena_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		if _dragging and sd.index == _active_touch_index:
-			_ship_pos += (sd.position - _last_drag_pos)
+			_ship_pos += sd.relative
 			_last_drag_pos = sd.position
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		if mb.device == -1:
+		if _active_touch_index != -1:
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = mb.pressed
@@ -362,10 +395,10 @@ func _handle_arena_input(event: InputEvent) -> void:
 			_last_drag_pos = mb.position
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
-		if mm.device == -1:
+		if _active_touch_index != -1:
 			return
-		if _dragging and _active_touch_index == -1:
-			_ship_pos += (mm.position - _last_drag_pos)
+		if _dragging:
+			_ship_pos += mm.relative
 			_last_drag_pos = mm.position
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -422,7 +455,7 @@ func _process(raw_dt: float) -> void:
 			var m_pos: Vector2 = md["pos"]
 			var offset: Vector2 = (m_pos - half_ship) * float(_sprite_scale)
 			var bid: String = str(md.get("bullet_id", "pulse_orb"))
-			var bullet_data: Dictionary = _bullet_cache.get(bid, _bullet_cache.get("pulse_orb", {"speed": 400.0, "damage": 1}))
+			var bullet_data: Dictionary = _bullet_cache.get(bid, _bullet_cache.get("pulse_orb", DEFAULT_BULLET_DATA))
 			var bullet_speed: float = maxf(1.0, float(bullet_data.get("speed", 400.0)))
 			var bullet_damage: int = maxi(1, int(bullet_data.get("damage", 1)))
 			_bullets.append({
@@ -443,7 +476,7 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if absf(bp.x - (en["pos"] as Vector2).x) < 14.0 and absf(bp.y - (en["pos"] as Vector2).y) < 14.0:
+			if absf(bp.x - (en["pos"] as Vector2).x) < ENEMY_HALF_HITBOX.x and absf(bp.y - (en["pos"] as Vector2).y) < ENEMY_HALF_HITBOX.y:
 				hit = true
 				en["fl"] = 0.08
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
@@ -486,11 +519,13 @@ func _process(raw_dt: float) -> void:
 		if ebp.y > vp.y + 24.0:
 			_enemy_bullets.remove_at(i)
 			continue
-		if not _invincible and not _game_over and _ship_hp > 0 and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
+		if not _invincible and not _game_over and _ship_hp > 0 and absf(ebp.x - _ship_pos.x) < PLAYER_HALF_HITBOX.x and absf(ebp.y - _ship_pos.y) < PLAYER_HALF_HITBOX.y:
 			_enemy_bullets.remove_at(i)
 			_ship_hp = maxi(0, _ship_hp - 1)
 			if _ship_hp == 0:
 				_game_over = true
+				_ship_death_timer = 0.35
+				_spawn_sparks(_ship_pos, Color("#22d3ee"))
 				_game_over_panel.visible = true
 
 	for i in range(_sparks.size() - 1, -1, -1):
@@ -499,6 +534,7 @@ func _process(raw_dt: float) -> void:
 		sp["pos"] = (sp["pos"] as Vector2) + (sp["vel"] as Vector2) * dt
 		if float(sp["life"]) <= 0.0:
 			_sparks.remove_at(i)
+	_ship_death_timer = maxf(0.0, _ship_death_timer - dt)
 
 	var hp_txt: String = "∞" if _invincible else str(_ship_hp)
 	_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
@@ -537,7 +573,7 @@ func _draw_arena(c: Control) -> void:
 		var bd: Dictionary = b
 		var bp: Vector2 = bd["pos"]
 		var bid: String = str(bd.get("bid", "pulse_orb"))
-		var entry: Dictionary = _bullet_cache.get(bid, _bullet_cache.get("pulse_orb", {}))
+		var entry: Dictionary = _bullet_cache.get(bid, _bullet_cache.get("pulse_orb", DEFAULT_BULLET_DATA))
 		var b_texs: Array = entry.get("frames", [])
 		if not b_texs.is_empty():
 			var bfi: int = int(_anim_t * float(entry.get("fps", 10.0))) % b_texs.size()
@@ -548,13 +584,16 @@ func _draw_arena(c: Control) -> void:
 			c.draw_rect(Rect2(bp.x - 2.0, bp.y - 6.0, 4.0, 12.0), Color("#22d3ee"))
 	
 	# Player Ship
-	if (_invincible or _ship_hp > 0) and not _ship_frames.is_empty():
+	if (_ship_hp > 0 or _ship_death_timer > 0.0) and not _ship_frames.is_empty():
 		var sfi: int = int(_anim_t * _ship_fps) % _ship_frames.size()
 		var s_tex: ImageTexture = _ship_frames[sfi]
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)
 		c.draw_texture_rect(s_tex, Rect2(_ship_pos - s_sz * 0.5, s_sz), false)
 	if _show_hitboxes:
-		c.draw_rect(Rect2(_ship_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#22c55e"), false, 1.0)
+		c.draw_rect(Rect2(_ship_pos - PLAYER_HALF_HITBOX, PLAYER_HALF_HITBOX * 2.0), Color("#22c55e"), false, 1.0)
+		for en in _enemies:
+			var enemy_pos: Vector2 = (en as Dictionary)["pos"]
+			c.draw_rect(Rect2(enemy_pos - ENEMY_HALF_HITBOX, ENEMY_HALF_HITBOX * 2.0), Color("#f97316"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
