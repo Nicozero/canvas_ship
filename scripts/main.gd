@@ -538,7 +538,7 @@ func _sync_all() -> void:
 	_redo_btn.disabled = not state.can_redo()
 	_profile_btn.text = "%s ▾" % str(asset.get("name", "Ship"))
 
-	var non_def: bool = (state.sym_x or state.sym_y or state.layout_override != "auto")
+	var non_def: bool = (state.get_asset_symmetry(asset, "x") or state.get_asset_symmetry(asset, "y") or state.layout_override != "auto")
 	_top_more_btn.text = "⋯•" if non_def else "⋯"
 	_frame_more_btn.text = "⋯•" if state.onion_skin else "⋯"
 
@@ -850,13 +850,9 @@ func _open_profile_menu() -> void:
 func _open_top_menu() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var cb_sym_x: Callable = func() -> void:
-		state.sym_x = not state.sym_x
-		state.save_to_disk()
-		_sync_all()
+		state.toggle_active_symmetry("x")
 	var cb_sym_y: Callable = func() -> void:
-		state.sym_y = not state.sym_y
-		state.save_to_disk()
-		_sync_all()
+		state.toggle_active_symmetry("y")
 	var cb_grid: Callable = func() -> void:
 		state.show_grid = not state.show_grid
 		state.save_to_disk()
@@ -883,8 +879,8 @@ func _open_top_menu() -> void:
 		{"label": "Export / Import / Godot Code", "callback": func() -> void: io_modal.open_modal("export")},
 		{"type": "divider"},
 		{"type": "header", "label": "Canvas & View"},
-		{"type": "toggle", "label": "Mirror X Symmetry", "value": state.sym_x, "callback": cb_sym_x},
-		{"type": "toggle", "label": "Mirror Y Symmetry", "value": state.sym_y, "callback": cb_sym_y},
+		{"type": "toggle", "label": "Mirror X Symmetry", "value": state.get_asset_symmetry(asset, "x"), "callback": cb_sym_x},
+		{"type": "toggle", "label": "Mirror Y Symmetry", "value": state.get_asset_symmetry(asset, "y"), "callback": cb_sym_y},
 		{"type": "toggle", "label": "Show Pixel Grid", "value": state.show_grid, "callback": cb_grid},
 		{"type": "toggle", "label": "Live Preview Card", "value": _preview_open, "callback": cb_preview},
 		{"label": "Reset Zoom / Pan", "callback": func() -> void: _pixel_canvas.fit_view()},
@@ -1046,14 +1042,14 @@ func _open_canvas_context_menu(global_pos: Vector2) -> void:
 	var cb_grid: Callable = func() -> void:
 		state.show_grid = not state.show_grid
 		_pixel_canvas.queue_redraw()
+	var asset: Dictionary = state.get_active_asset()
 	var cb_sym_x: Callable = func() -> void:
-		state.sym_x = not state.sym_x
-		_pixel_canvas.queue_redraw()
+		state.toggle_active_symmetry("x")
 	var entries: Array = [
 		{"type": "header", "label": "Canvas Quick Actions"},
 		{"label": "Reset Zoom / Fit", "callback": func() -> void: _pixel_canvas.fit_view()},
 		{"type": "toggle", "label": "Grid", "value": state.show_grid, "callback": cb_grid},
-		{"type": "toggle", "label": "Mirror X", "value": state.sym_x, "callback": cb_sym_x},
+		{"type": "toggle", "label": "Mirror X", "value": state.get_asset_symmetry(asset, "x"), "callback": cb_sym_x},
 		{"label": "Open Radial Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 	]
 	ctx_menu.open_menu(global_pos, entries)
