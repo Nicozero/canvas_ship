@@ -114,11 +114,22 @@ func get_active_asset() -> Dictionary:
 		if not found.is_empty():
 			return found
 		editing_slot = {}
-	if not profiles.has(active_profile_id):
-		if profile_order.size() > 0:
-			active_profile_id = str(profile_order[0])
-		else:
-			init_defaults()
+	if not profiles.has(active_profile_id) or typeof(profiles[active_profile_id]) != TYPE_DICTIONARY:
+		var candidate_id: String = ""
+		for raw_id in profile_order:
+			var ordered_id: String = str(raw_id)
+			if profiles.has(ordered_id) and typeof(profiles[ordered_id]) == TYPE_DICTIONARY:
+				candidate_id = ordered_id
+				break
+		if candidate_id.is_empty():
+			for raw_id in profiles.keys():
+				if typeof(profiles[raw_id]) == TYPE_DICTIONARY:
+					candidate_id = str(raw_id)
+					break
+		if candidate_id.is_empty():
+				init_defaults()
+				return get_active_asset()
+		active_profile_id = candidate_id
 	var p: Dictionary = profiles[active_profile_id]
 	ensure_frame_layers(p)
 	return p
@@ -229,6 +240,8 @@ func push_undo() -> void:
 		"profile_id": active_profile_id,
 		"layer_idx": active_layer_idx,
 		"frame_idx": active_frame_idx,
+		"selected_placed_id": selected_placed_id,
+		"active_tool": active_tool,
 		"data": asset.duplicate(true),
 	}
 	undo_stack.append(snap)
@@ -273,6 +286,8 @@ func _make_snapshot() -> Dictionary:
 		"profile_id": active_profile_id,
 		"layer_idx": active_layer_idx,
 		"frame_idx": active_frame_idx,
+		"selected_placed_id": selected_placed_id,
+		"active_tool": active_tool,
 		"data": asset.duplicate(true),
 	}
 
@@ -290,6 +305,8 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		active_profile_id = pid
 		editing_slot = {}
 	active_layer_idx = int(snap.get("layer_idx", 0))
+	selected_placed_id = str(snap.get("selected_placed_id", ""))
+	active_tool = str(snap.get("active_tool", active_tool))
 	var restored_asset: Dictionary = get_active_asset()
 	ensure_frame_layers(restored_asset)
 	active_frame_idx = clampi(int(snap.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, (restored_asset["frames"] as Array).size() - 1)
