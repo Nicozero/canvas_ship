@@ -71,7 +71,33 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	# Palette fan buttons must have separate tap targets instead of overlapping.
+	var host: Control = Control.new()
+	host.size = Vector2(720, 1280)
+	root.add_child(host)
+	var palette_radial: Control = RadialButton.new()
+	host.add_child(palette_radial)
+	palette_radial.size = Vector2(60, 60)
+	var palette_items: Array = []
+	for i in range(12):
+		palette_items.append({"id": "#22d3ee", "label": "Color", "color": Color.CYAN})
+	palette_radial.call("configure", "palette", "right", palette_items, {}, "#22d3ee", 38.0, true)
+	palette_radial.set("_fan_open", true)
+	palette_radial.call("_rebuild_fan_buttons")
+	var fan_buttons: Array = palette_radial.get("_fan_buttons")
+	for i in range(fan_buttons.size()):
+		var button_a: Control = fan_buttons[i]
+		var center_a: Vector2 = button_a.position + button_a.size * 0.5
+		for j in range(i + 1, fan_buttons.size()):
+			var button_b: Control = fan_buttons[j]
+			var center_b: Vector2 = button_b.position + button_b.size * 0.5
+			if center_a.distance_to(center_b) < 39.0:
+				push_error("Radial touch smoke: palette fan tap targets overlap.")
+				quit(1)
+				return
+
 	radial.queue_free()
+	host.queue_free()
 	await process_frame
 	print("Radial touch smoke: 0 failed")
 	quit(0)
