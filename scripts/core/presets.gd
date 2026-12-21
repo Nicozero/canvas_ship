@@ -2,10 +2,9 @@ extends RefCounted
 ## Bounds-checked ASCII sprite decoders, starter assets, palette, and defaults.
 
 const DEFAULT_PALETTE: Array = [
-	"#e6f4ff", "#a9c8ea", "#5b86ba", "#2e4b73",
-	"#1a263b", "#00e5ff", "#0097b2", "#34d399",
-	"#ffe066", "#ff922b", "#ff4d4d", "#a61e4d",
-	"#b197fc", "#7950f2", "#ffffff", "#0b1020",
+	"#22d3ee", "#0284c7", "#cbd5e1", "#64748b",
+	"#1e293b", "#f8fafc", "#f59e0b", "#f97316",
+	"#fde047", "#ef4444", "#22c55e", "#a855f7",
 ]
 
 const COLOR_MAP: Dictionary = {
