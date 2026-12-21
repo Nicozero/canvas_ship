@@ -694,11 +694,10 @@ func _build_layers_list() -> void:
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
 		link_b.text = "↗" if cel_linked else "⛓"
-		link_b.tooltip_text = "Unlink this layer cel" if cel_linked else "Link this layer cel to the previous frame"
-		link_b.disabled = not cel_linked and active_frame <= 0
+		link_b.tooltip_text = "Choose the source frame for this layer cel"
 		link_b.custom_minimum_size = Vector2(36, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 13, 2, 2)
-		link_b.pressed.connect(func() -> void: _toggle_layer_cel_link(i))
+		link_b.pressed.connect(func() -> void: _open_layer_cel_link_menu(link_b, i))
 		hb.add_child(link_b)
 
 		var up_b: Button = Button.new()
@@ -724,22 +723,50 @@ func _build_layers_list() -> void:
 		more_b.pressed.connect(func() -> void: _open_layer_menu(more_b, i))
 		hb.add_child(more_b)
 
-func _toggle_layer_cel_link(layer_idx: int) -> void:
+func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
 	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
 	var frames: Array = asset.get("frames", [])
-	if layer_idx < 0 or layer_idx >= (asset.get("layers", []) as Array).size() or state.active_frame_idx < 0 or state.active_frame_idx >= frames.size():
+	if layer_idx < 0 or layer_idx >= layers.size() or state.active_frame_idx < 0 or state.active_frame_idx >= frames.size():
 		return
 	state.active_layer_idx = layer_idx
-	var layer: Dictionary = state.get_active_layer_dict(asset)
-	var layer_id: String = str(layer.get("id", ""))
-	if state.is_cel_linked(asset, state.active_frame_idx, layer_id):
-		if state.unlink_active_cel():
-			_show_toast("Layer cel is now independent.")
-	else:
-		if state.link_active_cel_to_frame(state.active_frame_idx - 1):
-			_show_toast("Layer cel linked to previous frame.")
-		else:
-			_show_toast("Could not link this cel.")
+	var layer_id: String = str((layers[layer_idx] as Dictionary).get("id", ""))
+	var active_frame: int = state.active_frame_idx
+	var active_data: Dictionary = frames[active_frame]
+	var active_links: Dictionary = active_data.get("links", {})
+	var linked_source_id: String = str(active_links.get(layer_id, ""))
+	var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if not linked_source_id.is_empty() else -1
+	var entries: Array = [
+		{"type": "header", "label": "Layer Cel · Frame %d" % (active_frame + 1)},
+	]
+	for source_idx in range(frames.size()):
+		if source_idx == active_frame:
+			continue
+		var source_frame: Dictionary = frames[source_idx]
+		var source_label: String = "Frame %d" % (source_idx + 1)
+		if source_idx == linked_source_idx:
+			source_label += "  ✓ LINKED"
+		entries.append({
+			"label": source_label,
+			"active": source_idx == linked_source_idx,
+			"disabled": source_idx == linked_source_idx,
+			"callback": func() -> void:
+				state.active_layer_idx = layer_idx
+				if state.link_active_cel_to_frame(source_idx):
+					_show_toast("Layer cel linked to frame %d." % (source_idx + 1))
+				else:
+					_show_toast("Could not link this cel.")
+		})
+	entries.append({"type": "divider"})
+	entries.append({
+		"label": "Unlink Cel · Keep Pixels",
+		"disabled": linked_source_idx < 0,
+		"callback": func() -> void:
+			state.active_layer_idx = layer_idx
+			if state.unlink_active_cel():
+				_show_toast("Layer cel is now independent.")
+	})
+	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
 
 func _build_slots_list() -> void:
 	# Rich single-tap Slot cards: thumbnail + label + placed count, opens Slot Browser directly!
