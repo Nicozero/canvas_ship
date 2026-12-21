@@ -133,15 +133,19 @@ func _rebuild() -> void:
 		save_f.custom_minimum_size = Vector2(88, 42)
 		ThemeFactory.style_button(save_f, false, ThemeFactory.SUCCESS, 13)
 		save_f.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(EXPORT_DIR)
+			DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(EXPORT_DIR))
 			var fname: String = "%s/%s.json" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case()]
 			var f: FileAccess = FileAccess.open(fname, FileAccess.WRITE)
 			if f != null:
 				f.store_string(te.text)
+				var write_error: Error = f.get_error()
 				f.close()
-				_status_lbl.text = "Saved to %s" % fname
+				if write_error == OK:
+					_status_lbl.text = "Saved to %s" % fname
+				else:
+					_status_lbl.text = "JSON export failed (%s)." % error_string(write_error)
 			else:
-				_status_lbl.text = "Could not write file."
+				_status_lbl.text = "Could not write JSON file (%s)." % error_string(FileAccess.get_open_error())
 		)
 		row.add_child(copy_a)
 		row.add_child(copy_b)
@@ -219,8 +223,11 @@ func _rebuild() -> void:
 			if _png_scale > 1:
 				img.resize(img.get_width() * _png_scale, img.get_height() * _png_scale, Image.INTERPOLATE_NEAREST)
 			var path: String = "%s/%s_f%d_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), int(state.active_frame_idx) + 1, _png_scale]
-			img.save_png(path)
-			_status_lbl.text = "Saved %s (%dx%d)" % [path, img.get_width(), img.get_height()]
+			var save_err: Error = img.save_png(path)
+			if save_err == OK:
+				_status_lbl.text = "Saved %s (%dx%d)" % [path, img.get_width(), img.get_height()]
+			else:
+				_status_lbl.text = "Frame PNG export failed (%s)." % error_string(save_err)
 		)
 		var s_png: Button = Button.new()
 		s_png.text = "Save Spritesheet PNG"
