@@ -225,7 +225,7 @@ func _move_press(pos: Vector2) -> void:
 		return
 	_press_curr = pos
 	var delta: Vector2 = pos - _press_start
-	if delta.length() >= swipe_distance * 0.55:
+	if delta.length() >= swipe_distance:
 		_swiping = true
 		_swipe_dir = _vec_to_dir(delta)
 		if _fan_open:
@@ -239,7 +239,7 @@ func _end_press(pos: Vector2) -> void:
 		return
 	_pressing = false
 	var delta: Vector2 = pos - _press_start
-	if _swiping and delta.length() >= swipe_distance * 0.55 and not _swipe_dir.is_empty():
+	if _swiping and delta.length() >= swipe_distance and not _swipe_dir.is_empty():
 		var target_id: String = str(shortcuts.get(_swipe_dir, ""))
 		if not target_id.is_empty():
 			action_triggered.emit(target_id)
