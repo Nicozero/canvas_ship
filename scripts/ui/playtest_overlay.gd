@@ -31,12 +31,12 @@ var _game_over: bool = false
 var _mode: String = "waves" # "waves", "dummies", "free"
 var _auto_fire: bool = true
 var _invincible: bool = true
-var _sprite_scale: int = 3
+var _sprite_scale: int = 2
 var _show_hitboxes: bool = false
-var _bg_speed: float = 120.0
+var _bg_speed: float = 2.0
 
 var _ship_pos: Vector2 = Vector2(360, 800)
-var _ship_hp: int = 5
+var _ship_hp: int = 3
 var _score: int = 0
 var _wave: int = 1
 var _fire_cd: float = 0.0
@@ -199,17 +199,17 @@ func _reset_run() -> void:
 	_sparks.clear()
 	_score = 0
 	_wave = 1
-	_ship_hp = 5
+	_ship_hp = 3
 	_fps_frames = 0
 	_fps_timer = 0.0
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	_ship_pos = Vector2(vp.x * 0.5, vp.y * 0.72)
 	_stars.clear()
-	for i in range(60):
+	for i in range(42):
 		_stars.append({
 			"pos": Vector2(randf() * vp.x, randf() * vp.y),
-			"spd": randf_range(0.35, 1.4),
-			"sz": randf_range(1.2, 2.8),
+			"spd": randf_range(0.28, 0.83),
+			"sz": 2.0 if randf() < 0.3 else 1.0,
 		})
 	_spawn_wave(vp)
 	_refresh_buttons()
@@ -299,15 +299,15 @@ func _on_toggle_auto() -> void:
 
 func _on_toggle_hp() -> void:
 	_invincible = not _invincible
-	_ship_hp = 5
+	_ship_hp = 3
 	_refresh_buttons()
 
 func _on_cycle_scale() -> void:
-	_sprite_scale = 2 if _sprite_scale >= 4 else (_sprite_scale + 1)
+	_sprite_scale = 2 if _sprite_scale >= 5 else (_sprite_scale + 1)
 	_refresh_buttons()
 
 func _on_cycle_speed() -> void:
-	_bg_speed = 60.0 if _bg_speed >= 240.0 else (_bg_speed + 60.0)
+	_bg_speed = 1.0 if is_equal_approx(_bg_speed, 0.0) else (2.0 if is_equal_approx(_bg_speed, 1.0) else (4.0 if is_equal_approx(_bg_speed, 2.0) else 0.0))
 	_refresh_buttons()
 
 func _on_toggle_hitboxes() -> void:
@@ -323,7 +323,7 @@ func _refresh_buttons() -> void:
 	ThemeFactory.style_button(_hp_btn, _invincible, ThemeFactory.SUCCESS, 11, 4, 4)
 	_scale_btn.text = "%dx" % _sprite_scale
 	ThemeFactory.style_button(_scale_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
-	_speed_btn.text = "BG %d" % int(_bg_speed)
+	_speed_btn.text = "BG %d×" % int(_bg_speed)
 	ThemeFactory.style_button(_speed_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
 	_hit_btn.text = "Hitbox"
 	ThemeFactory.style_button(_hit_btn, _show_hitboxes, ThemeFactory.ACCENT_WARM, 11, 4, 4)
@@ -376,7 +376,7 @@ func _process(raw_dt: float) -> void:
 		vp = get_viewport().get_visible_rect().size
 
 	if not _game_over:
-		var k_spd: float = 260.0
+		var k_spd: float = 230.0
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
 			_ship_pos.x -= k_spd * dt
 		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
@@ -393,7 +393,7 @@ func _process(raw_dt: float) -> void:
 	for st in _stars:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
-		p.y += _bg_speed * float(sd["spd"]) * dt
+		p.y += vp.y * 0.25 * _bg_speed * float(sd["spd"]) * dt
 		if p.y > vp.y:
 			p.y = -4.0
 			p.x = randf() * vp.x
@@ -402,7 +402,7 @@ func _process(raw_dt: float) -> void:
 	# Firing from each gun muzzle using its own linked bullet!
 	_fire_cd -= dt
 	var space_fire: bool = Input.is_key_pressed(KEY_SPACE)
-	if not _game_over and (_auto_fire or _dragging or space_fire) and _fire_cd <= 0.0:
+	if not _game_over and (_auto_fire or space_fire) and _fire_cd <= 0.0:
 		_fire_cd = 0.16
 		var half_ship: Vector2 = _ship_base_size * 0.5
 		for mz in _muzzles:
@@ -431,16 +431,15 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if bp.distance_to(en["pos"]) <= float(en["r"]) + 8.0:
+			if absf(bp.x - (en["pos"] as Vector2).x) < 14.0 and absf(bp.y - (en["pos"] as Vector2).y) < 14.0:
 				hit = true
 				en["fl"] = 0.08
 				_spawn_sparks(bp, ThemeFactory.ACCENT)
-				if not bool(en["dummy"]):
-					en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
-					if int(en["hp"]) <= 0:
-						_score += 100
-						_spawn_sparks(en["pos"], ThemeFactory.WARN)
-						_enemies.remove_at(ei)
+				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
+				if int(en["hp"]) <= 0:
+					_score += 100
+					_spawn_sparks(en["pos"], ThemeFactory.WARN)
+					_enemies.remove_at(ei)
 				break
 		if hit:
 			_bullets.remove_at(i)
@@ -460,8 +459,8 @@ func _process(raw_dt: float) -> void:
 			if float(en["cd"]) <= 0.0:
 				en["cd"] = randf_range(1.6, 2.8)
 				_enemy_bullets.append({
-					"pos": ep + Vector2(0.0, 14.0),
-					"vel": Vector2(0.0, 160.0 + float(_wave) * 14.0),
+					"pos": ep + Vector2(0.0, 10.0),
+					"vel": Vector2(0.0, 120.0 + float(_wave) * 10.0),
 				})
 
 	if _mode != "free" and _enemies.is_empty():
@@ -476,7 +475,7 @@ func _process(raw_dt: float) -> void:
 		if ebp.y > vp.y + 24.0:
 			_enemy_bullets.remove_at(i)
 			continue
-		if not _invincible and not _game_over and ebp.distance_to(_ship_pos) < 16.0:
+		if not _invincible and not _game_over and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
 			_enemy_bullets.remove_at(i)
 			_ship_hp = maxi(0, _ship_hp - 1)
 			_spawn_sparks(_ship_pos, ThemeFactory.DANGER)
@@ -516,15 +515,15 @@ func _draw_arena(c: Control) -> void:
 		var r: float = float(ed["r"])
 		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
 		var col: Color = Color.WHITE if flashing else (ThemeFactory.WARN if bool(ed["dummy"]) else ThemeFactory.DANGER)
-		c.draw_rect(Rect2(ep.x - 12.0, ep.y - 10.0, 24.0, 20.0), col)
-		c.draw_rect(Rect2(ep.x - 5.0, ep.y - 4.0, 10.0, 8.0), Color("#0b1019"))
+		c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
+		c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
 		if _show_hitboxes:
 			c.draw_arc(ep, r + 4.0, 0.0, TAU, 12, Color.GREEN, 1.0)
 
 	# Enemy bullets
 	for eb in _enemy_bullets:
 		var ebp: Vector2 = (eb as Dictionary)["pos"]
-		c.draw_rect(Rect2(ebp.x - 3.0, ebp.y - 4.0, 6.0, 8.0), Color("#f59e0b"))
+		c.draw_rect(Rect2(ebp.x - 2.0, ebp.y - 3.0, 5.0, 6.0), Color("#f59e0b"))
 		if _show_hitboxes:
 			c.draw_arc(ebp, 5.0, 0.0, TAU, 8, Color.YELLOW, 1.0)
 
@@ -538,7 +537,7 @@ func _draw_arena(c: Control) -> void:
 		if not b_texs.is_empty():
 			var bfi: int = int(_anim_t * float(entry.get("fps", 10.0))) % b_texs.size()
 			var tex: ImageTexture = b_texs[bfi]
-			var sz: Vector2 = Vector2(tex.get_width(), tex.get_height()) * float(maxi(2, _sprite_scale - 1))
+			var sz: Vector2 = Vector2(tex.get_width(), tex.get_height()) * 2.0
 			c.draw_texture_rect(tex, Rect2(bp - sz * 0.5, sz), false)
 		if _show_hitboxes:
 			c.draw_circle(bp, 6.0, Color(0, 1, 0, 0.5))
@@ -550,7 +549,7 @@ func _draw_arena(c: Control) -> void:
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)
 		c.draw_texture_rect(s_tex, Rect2(_ship_pos - s_sz * 0.5, s_sz), false)
 	if _show_hitboxes:
-		c.draw_arc(_ship_pos, 16.0, 0.0, TAU, 16, Color.CYAN, 1.5)
+		c.draw_rect(Rect2(_ship_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color.CYAN, false, 1.5)
 
 	# Sparks
 	for sp in _sparks:
