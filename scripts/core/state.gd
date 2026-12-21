@@ -1260,10 +1260,17 @@ func import_json_text(raw: String) -> String:
 			fl[lid] = legacy_layers[k]
 			idx += 1
 		var dest_v1: Dictionary = get_active_asset()
+		dest_v1["name"] = str(d.get("name", dest_v1.get("name", "Asset")))
 		dest_v1["width"] = clampi(int(d.get("width", 32)), 8, 64)
 		dest_v1["height"] = clampi(int(d.get("height", 32)), 8, 64)
+		dest_v1["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
 		dest_v1["layers"] = new_layers
 		dest_v1["frames"] = [{"layers": fl}]
+		dest_v1["placed_slots"] = []
+		dest_v1.erase("bullet_id")
+		dest_v1.erase("sym_x")
+		dest_v1.erase("sym_y")
+		dest_v1["frame_idx"] = 0
 		ensure_frame_layers(dest_v1)
 		active_layer_idx = 0
 		active_frame_idx = 0
@@ -1332,6 +1339,8 @@ func _apply_bundle(d: Dictionary) -> void:
 				profile_order.append(normalized_id)
 	if d.has("active_profile_id") and profiles.has(str(d["active_profile_id"])):
 		active_profile_id = str(d["active_profile_id"])
+	elif replaces_profiles and not profile_order.is_empty():
+		active_profile_id = str(profile_order[0])
 	elif not profiles.has(active_profile_id) and not profile_order.is_empty():
 		active_profile_id = str(profile_order[0])
 	if d.has("libraries") and typeof(d["libraries"]) == TYPE_DICTIONARY:
