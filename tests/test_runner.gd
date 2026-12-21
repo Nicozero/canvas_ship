@@ -25,6 +25,7 @@ func _initialize() -> void:
 		"test_deletion_preserves_selected_frame_and_layer",
 		"test_snapshot_restore_clamps_selection_indices",
 		"test_animation_metadata_survives_asset_json_roundtrip",
+		"test_duplicating_linked_frame_creates_independent_cels",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -398,5 +399,28 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	_expect(state.is_cel_linked(restored_asset, 1, layer_id), "linked cel relationship survives asset JSON roundtrip")
 	state.set_active_frame(1, false)
 	_expect(str(state.get_active_pixel_map(restored_asset).get("3,4", "")) == "#c0ffee", "linked pixel data resolves after asset JSON roundtrip")
+	state.init_defaults()
+	return true
+
+func test_duplicating_linked_frame_creates_independent_cels() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["2,2"] = "#abcdef"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "source frame for duplication is linked")
+	_expect(state.set_active_frame_exposure_ticks(4), "linked frame exposure is configured")
+	state.add_frame(true)
+	var duplicated_asset: Dictionary = state.get_active_asset()
+	_expect(state.active_frame_idx == 2, "duplicate frame is selected after insertion")
+	_expect(not state.is_cel_linked(duplicated_asset, 2, layer_id), "duplicated linked cel becomes independent")
+	_expect(str(state.get_active_pixel_map(duplicated_asset).get("2,2", "")) == "#abcdef", "duplicate receives resolved source pixels")
+	_expect(state.get_frame_exposure_ticks((duplicated_asset["frames"] as Array)[2]) == 4, "duplicate preserves source exposure")
+	state.get_active_pixel_map(duplicated_asset)["5,5"] = "#123456"
+	state.set_active_frame(0, false)
+	_expect(not state.get_active_pixel_map(duplicated_asset).has("5,5"), "editing duplicate does not modify original source")
 	state.init_defaults()
 	return true
