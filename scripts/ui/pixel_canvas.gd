@@ -271,7 +271,7 @@ func _gui_input(event: InputEvent) -> void:
 	# Mouse events (Desktop + non-emulated)
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
-		if mb.device == -1 or _touches.size() > 0:
+		if _touches.size() > 0:
 			return
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			set_zoom_factor(zoom * 1.15)
@@ -300,7 +300,7 @@ func _gui_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
-		if mm.device == -1 or _touches.size() > 0:
+		if _touches.size() > 0:
 			return
 		_pointer_move(mm.position)
 
