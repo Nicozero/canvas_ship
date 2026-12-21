@@ -160,7 +160,7 @@ func test_bundle_replacement_resets_transient_state() -> bool:
 func test_legacy_bundle_does_not_keep_old_custom_libraries() -> bool:
 	var original_libraries: Dictionary = state.libraries.duplicate(true)
 	state.libraries["gun"].append({"id": "stale_project_gun", "name": "Stale Gun"})
-	var ship: Dictionary = state.profiles["ship"].duplicate(true)
+	var ship: Dictionary = state.get_active_asset().duplicate(true)
 	var migrated: Dictionary = state._migrate_v3_bundle({
 		"profiles": {"ship": ship},
 		"customSlots": {},
