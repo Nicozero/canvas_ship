@@ -204,9 +204,12 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 
 func test_undo_restores_editor_selection_and_tool() -> bool:
 	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	asset["placed_slots"] = [{"id": "placed_test", "slot_type": "accessory", "item_id": "test_part", "x": 4, "y": 4}]
 	state.selected_placed_id = "placed_test"
 	state.active_tool = "rect"
 	state.push_undo()
+	asset["placed_slots"].clear()
 	state.selected_placed_id = ""
 	state.active_tool = "erase"
 	_expect(state.undo(), "undo succeeds for editor selection snapshot")
