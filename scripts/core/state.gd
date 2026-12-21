@@ -323,12 +323,31 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		asset["fps"] = 8
 	if not asset.has("frame_idx"):
 		asset["frame_idx"] = 0
-	if not asset.has("layers") or (asset["layers"] as Array).is_empty():
-		asset["layers"] = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
-	if not asset.has("frames") or (asset["frames"] as Array).is_empty():
-		asset["frames"] = [{"layers": {}}]
-	if not asset.has("placed_slots"):
-		asset["placed_slots"] = []
+
+	# Imported JSON can contain valid top-level dictionaries with malformed
+	# nested collections. Normalize containers before typed access below.
+	var normalized_layers: Array = []
+	var raw_layers: Variant = asset.get("layers", [])
+	if typeof(raw_layers) == TYPE_ARRAY:
+		for layer_variant in raw_layers:
+			if typeof(layer_variant) == TYPE_DICTIONARY:
+				normalized_layers.append(layer_variant)
+	if normalized_layers.is_empty():
+		normalized_layers = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
+	asset["layers"] = normalized_layers
+
+	var normalized_frames: Array = []
+	var raw_frames: Variant = asset.get("frames", [])
+	if typeof(raw_frames) == TYPE_ARRAY:
+		for frame_variant in raw_frames:
+			if typeof(frame_variant) == TYPE_DICTIONARY:
+				normalized_frames.append(frame_variant)
+	if normalized_frames.is_empty():
+		normalized_frames = [{"layers": {}}]
+	asset["frames"] = normalized_frames
+
+	var raw_slots: Variant = asset.get("placed_slots", [])
+	asset["placed_slots"] = raw_slots if typeof(raw_slots) == TYPE_ARRAY else []
 	for slot_variant in asset["placed_slots"]:
 		if typeof(slot_variant) != TYPE_DICTIONARY:
 			continue
