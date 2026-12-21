@@ -404,8 +404,6 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			if frame_links.has(source_id) and not frame_links.has(target_id):
 				frame_links[target_id] = frame_links[source_id]
 		fd["links"] = frame_links
-		if not layer_id_remaps.is_empty():
-			print("LAYER_REMAP_DEBUG frame=", frame_index, " remaps=", layer_id_remaps, " pixel_keys=", fl.keys(), " link_keys=", frame_links.keys())
 		for l in layers:
 			var lid: String = str((l as Dictionary).get("id", ""))
 			if not lid.is_empty() and (not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY):
