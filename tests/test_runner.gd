@@ -266,6 +266,7 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	var repaired_target: Dictionary = (asset["frames"] as Array)[1]
 	var repaired_source_links: Dictionary = repaired_source.get("links", {})
 	var repaired_target_layers: Dictionary = repaired_target.get("layers", {})
+	print("LAYER_REPAIR_TEST original=", original_id, " duplicate=", duplicate_id, " source_links=", repaired_source_links, " target_layers=", repaired_target_layers)
 	_expect(str(repaired_source_links.get(duplicate_id, "")) == target_id, "duplicate layer retains its original cel link")
 	_expect(str((repaired_target_layers.get(duplicate_id, {}) as Dictionary).get("2,3", "")) == "#abcdef", "duplicate layer keeps a copy of its original cel pixels")
 	_expect(str(state._resolve_cel_map(asset, 0, duplicate_id).get("2,3", "")) == "#abcdef", "repaired duplicate layer resolves copied linked pixels")
