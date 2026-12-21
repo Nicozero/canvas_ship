@@ -2,14 +2,14 @@
 
 Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
 
-## How to Open on Android (Godot 4.8 Editor)
-1. Extract `starforge_godot47.zip` into a folder on your device (e.g. `Documents/starforge_godot47`).
-2. Open **Godot 4.8** on Android -> tap **Import** -> select `project.godot` inside the extracted folder.
-3. Let Godot generate `.godot/` and `.uid` files automatically on first open, then press **Play (▶)** to launch.
+## How to Open in Godot 4.8
+1. Download the repository ZIP from GitHub and extract it, or clone the repository.
+2. Open **Godot 4.8** -> choose **Import** -> select this project's `project.godot`.
+3. Let Godot import the project and generate its local `.godot/` cache, then press **Play (▶)** to launch.
 
 ## Project Structure (Modular — Edit 1 File at a Time)
 ```text
-starforge_godot47/
+canvas_ship/
 ├── project.godot              # Godot 4.8 settings (GL Compatibility, Nearest filter, Sensor orientation)
 ├── icon.svg                   # App icon
 ├── scenes/
@@ -28,7 +28,7 @@ starforge_godot47/
         ├── slot_picker_modal.gd   # Thruster/Gun/Accessory/Bullet browser + Gun->Bullet linking
         ├── template_modal.gd      # 5 premade + custom ship templates
         ├── radial_editor_modal.gd # Customize swipe directions, sensitivity, and labels
-        ├── io_modal.gd            # JSON v2/v1 import/export, PNG & Spritesheet export, GDScript helper
+        ├── io_modal.gd            # JSON import/export, PNG & Spritesheet export
         └── playtest_overlay.gd    # Fullscreen mini-shmup sandbox firing each gun's linked bullet
 ```
 
@@ -42,4 +42,4 @@ starforge_godot47/
 - **5 Animated Premade Ship Templates** + save custom templates
 - **Hold-to-Show Button Descriptions** (`450ms` long-press)
 - **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
-- **Export/Import** — saves JSON / PNG / horizontal Spritesheet PNG to `user://exports/` + Clipboard copy/paste + Godot `SpriteFrames` helper snippet
+- **Export/Import** — project and asset JSON, PNG and horizontal Spritesheet PNG exports to `user://exports/`, plus clipboard copy/paste
