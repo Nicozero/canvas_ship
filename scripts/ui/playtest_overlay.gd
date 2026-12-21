@@ -195,6 +195,7 @@ func open_playtest() -> void:
 func _reset_run() -> void:
 	_game_over = false
 	_game_over_panel.visible = false
+	_fire_cd = 0.0
 	_bullets.clear()
 	_enemy_bullets.clear()
 	_enemies.clear()
@@ -294,9 +295,7 @@ func _cycle_mode() -> void:
 		_mode = "free"
 	else:
 		_mode = "waves"
-	_enemy_bullets.clear()
-	_spawn_wave(get_viewport().get_visible_rect().size)
-	_refresh_buttons()
+	_reset_run()
 
 func _on_toggle_auto() -> void:
 	_auto_fire = not _auto_fire
