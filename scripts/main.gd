@@ -680,14 +680,7 @@ func _rebuild_frame_strip() -> void:
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
 		fb.pressed.connect(func() -> void:
-			_anim_playing = false
-			_anim_accum = 0.0
-			_preview_frame = i
-			_preview_accum = 0.0
-			state.set_active_frame(i)
-			_pixel_canvas.refresh_textures()
-			_refresh_preview_texture()
-			_rebuild_frame_strip()
+			_select_frame_for_edit(i)
 		)
 		frame_item.add_child(fb)
 
@@ -979,6 +972,9 @@ func _open_profile_menu() -> void:
 		var cb_select_profile: Callable = func() -> void:
 			if state.activate_profile(p_id_str):
 				_anim_playing = false
+				_anim_accum = 0.0
+				_preview_frame = state.active_frame_idx
+				_preview_accum = 0.0
 				_sync_all()
 		entries.append({
 			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
@@ -1285,11 +1281,8 @@ func _on_radial_tool_action(tool_id: String) -> void:
 		"prev_frame", "next_frame":
 			var frames: Array = state.get_active_asset().get("frames", [])
 			if frames.size() > 1:
-				_anim_playing = false
 				var step: int = -1 if tool_id == "prev_frame" else 1
-				state.set_active_frame(posmod(state.active_frame_idx + step, frames.size()))
-				_pixel_canvas.refresh_textures()
-				_rebuild_frame_strip()
+				_select_frame_for_edit(posmod(state.active_frame_idx + step, frames.size()))
 			return
 		"play_pause":
 			_toggle_anim_play()
@@ -1353,6 +1346,21 @@ func _on_pick_edit_gun_bullet() -> void:
 func _on_template_loaded() -> void:
 	_show_toast("Ship template loaded.")
 	_sync_all()
+
+func _select_frame_for_edit(frame_index: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return
+	var selected_index: int = clampi(frame_index, 0, frames.size() - 1)
+	_anim_playing = false
+	_anim_accum = 0.0
+	_preview_frame = selected_index
+	_preview_accum = 0.0
+	state.set_active_frame(selected_index)
+	_pixel_canvas.refresh_textures()
+	_refresh_preview_texture()
+	_rebuild_frame_strip()
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
