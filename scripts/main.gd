@@ -611,17 +611,25 @@ func _rebuild_frame_strip() -> void:
 	var frames: Array = asset.get("frames", [])
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	var active_layer: Dictionary = state.get_active_layer_dict(asset)
+	var active_layer_id: String = str(active_layer.get("id", ""))
+	var active_layer_name: String = str(active_layer.get("name", "Layer"))
 	for i in range(frames.size()):
 		var fb: Button = Button.new()
-		var active_layer: Dictionary = state.get_active_layer_dict(asset)
-		var active_layer_id: String = str(active_layer.get("id", ""))
-		var linked_mark: String = " ↗" if state.is_cel_linked(asset, i, active_layer_id) else ""
-		var exposure_ticks: int = state.get_frame_exposure_ticks(frames[i])
+		var frame_data: Dictionary = frames[i]
+		var frame_links: Dictionary = frame_data.get("links", {})
+		var source_id: String = str(frame_links.get(active_layer_id, ""))
+		var source_idx: int = state._find_frame_index(asset, source_id) if not source_id.is_empty() else -1
+		var linked_mark: String = " ↗%d" % (source_idx + 1) if source_idx >= 0 else (" ↗?" if not source_id.is_empty() else "")
+		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
 		fb.text = "%sF%d%s%s" % ["▶ " if is_act else "", i + 1, exposure_mark, linked_mark]
-		fb.tooltip_text = "Selected frame" if is_act else "Select frame %d" % (i + 1)
-		fb.custom_minimum_size = Vector2(68, 40)
+		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
+		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
+		if exposure_ticks > 1:
+			fb.tooltip_text += " · %d exposure ticks" % exposure_ticks
+		fb.custom_minimum_size = Vector2(82, 40)
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		fb.pressed.connect(func() -> void:
 			_anim_playing = false
