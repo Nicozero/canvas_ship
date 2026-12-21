@@ -538,18 +538,26 @@ func _process(delta: float) -> void:
 
 	if _preview_open and frames.size() > 1:
 		_preview_accum += delta
-		if _preview_accum >= step_s:
-			var preview_steps: int = int(floor(_preview_accum / step_s))
-			_preview_accum -= float(preview_steps) * step_s
-			_preview_frame = posmod(_preview_frame + preview_steps, frames.size())
+		var preview_advanced: bool = false
+		var preview_guard: int = 0
+		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512:
+			_preview_accum -= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame]))
+			_preview_frame = posmod(_preview_frame + 1, frames.size())
+			preview_advanced = true
+			preview_guard += 1
+		if preview_advanced:
 			_refresh_preview_texture()
 
 	if _anim_playing and frames.size() > 1:
 		_anim_accum += delta
-		if _anim_accum >= step_s:
-			var animation_steps: int = int(floor(_anim_accum / step_s))
-			_anim_accum -= float(animation_steps) * step_s
-			state.set_active_frame(posmod(state.active_frame_idx + animation_steps, frames.size()), false)
+		var animation_advanced: bool = false
+		var animation_guard: int = 0
+		while _anim_accum >= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx])) and animation_guard < 512:
+			_anim_accum -= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx]))
+			state.set_active_frame((state.active_frame_idx + 1) % frames.size(), false)
+			animation_advanced = true
+			animation_guard += 1
+		if animation_advanced:
 			_pixel_canvas.refresh_textures()
 			_rebuild_frame_strip()
 
@@ -603,8 +611,10 @@ func _rebuild_frame_strip() -> void:
 		var active_layer: Dictionary = state.get_active_layer_dict(asset)
 		var active_layer_id: String = str(active_layer.get("id", ""))
 		var linked_mark: String = " ↗" if state.is_cel_linked(asset, i, active_layer_id) else ""
-		fb.text = "F%d%s" % [i + 1, linked_mark]
-		fb.custom_minimum_size = Vector2(54, 40)
+		var exposure_ticks: int = state.get_frame_exposure_ticks(frames[i])
+		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
+		fb.text = "F%d%s%s" % [i + 1, exposure_mark, linked_mark]
+		fb.custom_minimum_size = Vector2(68, 40)
 		var is_act: bool = (i == state.active_frame_idx)
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		fb.pressed.connect(func() -> void:
@@ -937,6 +947,10 @@ func _open_frame_menu() -> void:
 		state.onion_skin = not state.onion_skin
 		state.save_to_disk()
 		_sync_all()
+	var cb_exposure: Callable = func(d: int) -> void:
+		var current_ticks: int = state.get_frame_exposure_ticks(frames[fi])
+		if state.set_active_frame_exposure_ticks(current_ticks + d):
+			_show_toast("Frame %d exposure: %d ticks" % [fi + 1, state.get_frame_exposure_ticks(frames[fi])])
 	var cb_copy: Callable = func() -> void:
 		var copied_layers: Dictionary = {}
 		for layer_variant in asset.get("layers", []):
@@ -964,6 +978,7 @@ func _open_frame_menu() -> void:
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
+		{"type": "stepper", "label": "Exposure (ticks)", "display": str(state.get_frame_exposure_ticks(frames[fi])), "callback": cb_exposure},
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
