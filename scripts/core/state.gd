@@ -821,9 +821,9 @@ func _legacy_item_id(old_id: String) -> String:
 		"pre_radar_crest": "radar_crest",
 		"pre_wing_fin": "wing_fin",
 		"pre_b_orb": "pulse_orb",
-		"pre_b_rail": "rail_slug",
+		"pre_b_slug": "rail_slug",
 		"pre_b_plasma": "plasma_bolt",
-		"pre_b_void": "void_shard",
+		"pre_b_shard": "void_shard",
 	}
 	return str(aliases.get(old_id, old_id))
 
