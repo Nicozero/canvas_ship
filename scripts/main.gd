@@ -740,11 +740,10 @@ func _build_layers_list() -> void:
 		eye_b.custom_minimum_size = Vector2(40, 38)
 		ThemeFactory.style_button(eye_b, vis, ThemeFactory.ACCENT, 13, 2, 2)
 		eye_b.pressed.connect(func() -> void:
+			state.push_undo()
 			ld["visible"] = not bool(ld.get("visible", true))
 			state.save_to_disk()
-			_pixel_canvas.refresh_textures()
-			_refresh_preview_texture()
-			_rebuild_inspector()
+			state.state_changed.emit()
 		)
 		hb.add_child(eye_b)
 
@@ -756,6 +755,7 @@ func _build_layers_list() -> void:
 		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		sel_b.pressed.connect(func() -> void:
 			state.active_layer_idx = i
+			_rebuild_frame_strip()
 			_rebuild_inspector()
 		)
 		hb.add_child(sel_b)
