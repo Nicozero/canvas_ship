@@ -572,15 +572,15 @@ func test_layer_reorder_preserves_linked_cels_and_selection_history() -> bool:
 	state.add_layer()
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
-	var second_id: String = str((layers[1] as Dictionary).get("id", ""))
+	var second_id: String = str((layers[0] as Dictionary).get("id", ""))
 	state.get_active_pixel_map(asset)["2,2"] = "#222222"
 	state.set_active_frame(1, false)
 	state.active_layer_idx = 0
 	_expect(state.link_active_cel_to_frame(0), "first layer links to its source cel")
 	state.active_layer_idx = 1
 	_expect(state.link_active_cel_to_frame(0), "second layer links to its source cel")
-	state.active_layer_idx = 0
-	state.move_layer(0, 1)
+	state.active_layer_idx = 1
+	state.move_layer(1, 1)
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
 	_expect(str((layers[1] as Dictionary).get("id", "")) == first_id, "reorder moves the first layer below the second")
@@ -593,7 +593,7 @@ func test_layer_reorder_preserves_linked_cels_and_selection_history() -> bool:
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
 	_expect(str((layers[0] as Dictionary).get("id", "")) == first_id, "undo restores original layer order")
-	_expect(state.active_layer_idx == 0, "undo restores selected layer position")
+	_expect(state.active_layer_idx == 1, "undo restores selected layer position")
 	_expect(state.redo(), "layer reorder can be redone")
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
