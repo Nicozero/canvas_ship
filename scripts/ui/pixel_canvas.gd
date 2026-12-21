@@ -32,6 +32,7 @@ var _slot_orig_pos: Vector2i = Vector2i.ZERO
 # Multi-touch pinch state
 var _touches: Dictionary = {}
 var _pinch_active: bool = false
+var _suppress_until_all_released: bool = false
 var _pinch_start_dist: float = 1.0
 var _pinch_start_zoom: float = 1.0
 var _pinch_last_center: Vector2 = Vector2.ZERO
@@ -82,13 +83,13 @@ func refresh_textures() -> void:
 	var fi: int = int(state.active_frame_idx)
 
 	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
-	_back_slots_tex = ImageTexture.create_from_image(back_img)
+	_back_slots_tex = _update_cached_texture(_back_slots_tex, back_img)
 
 	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
-	_active_layers_tex = ImageTexture.create_from_image(mid_img)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
 
 	var front_img: Image = state.render_asset_frame_image(asset, fi, true, "front")
-	_front_slots_tex = ImageTexture.create_from_image(front_img)
+	_front_slots_tex = _update_cached_texture(_front_slots_tex, front_img)
 
 	var frames: Array = asset.get("frames", [])
 	_onion_tex = null
@@ -98,14 +99,30 @@ func refresh_textures() -> void:
 		# and last frames together, which can make unrelated poses overlap.
 		if fi > 0:
 			var prev_img: Image = state.render_asset_frame_image(asset, fi - 1, false)
-			_onion_tex = ImageTexture.create_from_image(prev_img)
+			_onion_tex = _update_cached_texture(_onion_tex, prev_img)
 		if fi < frames.size() - 1:
 			var next_img: Image = state.render_asset_frame_image(asset, fi + 1, false)
-			_onion_next_tex = ImageTexture.create_from_image(next_img)
+			_onion_next_tex = _update_cached_texture(_onion_next_tex, next_img)
 
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
 	_update_grid_rect()
+	queue_redraw()
+
+func _update_cached_texture(existing: ImageTexture, img: Image) -> ImageTexture:
+	if img == null or img.is_empty():
+		return existing
+	if existing == null or existing.get_width() != img.get_width() or existing.get_height() != img.get_height():
+		return ImageTexture.create_from_image(img)
+	existing.update(img)
+	return existing
+
+func _refresh_active_layer_texture() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
 	queue_redraw()
 
 func _build_checker_texture(w: int = 32, h: int = 32) -> void:
@@ -232,14 +249,28 @@ func _gui_input(event: InputEvent) -> void:
 		if st.pressed:
 			_touches[st.index] = st.position
 			if _touches.size() >= 2:
-				_begin_pinch()
-			elif _touches.size() == 1:
+				_suppress_until_all_released = true
+				if not _pinch_active:
+					_begin_pinch()
+			elif _touches.size() == 1 and not _suppress_until_all_released:
 				_pointer_down(st.position)
 		else:
 			_touches.erase(st.index)
-			if _pinch_active:
-				if _touches.size() < 2:
+			if _suppress_until_all_released:
+				# A pinch is navigation, not a stroke. Suppress every release until
+				# all fingers are lifted so the final finger cannot commit a stray edit.
+				if _touches.is_empty():
+					_suppress_until_all_released = false
 					_pinch_active = false
+					_drawing = false
+					_panning = false
+					_dragging_slot = false
+					_start_px = Vector2i(-1, -1)
+					_hover_px = Vector2i(-1, -1)
+					_last_px = Vector2i(-1, -1)
+					queue_redraw()
+			elif _pinch_active:
+				_pinch_active = false
 			else:
 				_pointer_up(st.position)
 		accept_event()
@@ -292,6 +323,9 @@ func _gui_input(event: InputEvent) -> void:
 		_pointer_move(mm.position)
 
 func _begin_pinch() -> void:
+	var vals: Array = _touches.values()
+	if vals.size() < 2:
+		return
 	# The first finger may already have started a brush stroke or slot drag.
 	# A two-finger gesture is navigation, so roll that partial edit back.
 	if (_undo_pushed_for_stroke or _dragging_slot) and state != null:
@@ -302,13 +336,16 @@ func _begin_pinch() -> void:
 	_undo_pushed_for_stroke = false
 	_dragging_slot = false
 	_panning = false
+	_start_px = Vector2i(-1, -1)
+	_hover_px = Vector2i(-1, -1)
+	_last_px = Vector2i(-1, -1)
 	_pinch_active = true
-	var vals: Array = _touches.values()
 	var p0: Vector2 = vals[0]
 	var p1: Vector2 = vals[1]
 	_pinch_start_dist = maxf(10.0, p0.distance_to(p1))
 	_pinch_start_zoom = zoom
 	_pinch_last_center = (p0 + p1) * 0.5
+	queue_redraw()
 
 func _update_pinch() -> void:
 	var vals: Array = _touches.values()
@@ -319,9 +356,14 @@ func _update_pinch() -> void:
 	var dist: float = maxf(10.0, p0.distance_to(p1))
 	var center: Vector2 = (p0 + p1) * 0.5
 	var ratio: float = dist / _pinch_start_dist
-	pan_offset += (center - _pinch_last_center)
-	_pinch_last_center = center
+	# Preserve the canvas coordinate beneath the moving finger midpoint while
+	# scaling around the pinch focal point instead of the control's center.
+	var focal_pixel: Vector2 = (center - _grid_rect.position) / maxf(0.001, _cell_size)
 	set_zoom_factor(_pinch_start_zoom * ratio)
+	var desired_grid_position: Vector2 = center - focal_pixel * _cell_size
+	pan_offset += desired_grid_position - _grid_rect.position
+	_update_grid_rect()
+	_pinch_last_center = center
 
 func _pointer_down(pos: Vector2) -> void:
 	var tool: String = str(state.active_tool)
@@ -366,7 +408,7 @@ func _pointer_down(pos: Vector2) -> void:
 		_flood_fill(px, str(state.active_color))
 		_drawing = false
 		state.save_to_disk()
-		refresh_textures()
+		_refresh_active_layer_texture()
 		pixels_modified.emit()
 		return
 
@@ -374,7 +416,7 @@ func _pointer_down(pos: Vector2) -> void:
 		state.push_undo()
 		_undo_pushed_for_stroke = true
 		_stamp_pixel(px, "" if tool == "erase" else str(state.active_color))
-		refresh_textures()
+		_refresh_active_layer_texture()
 
 func _pointer_move(pos: Vector2) -> void:
 	if _panning:
@@ -403,6 +445,7 @@ func _pointer_move(pos: Vector2) -> void:
 	if not _drawing:
 		return
 	if px.x < 0:
+		_last_px = Vector2i(-1, -1)
 		return
 	_hover_px = px
 	var tool: String = str(state.active_tool)
@@ -411,11 +454,14 @@ func _pointer_move(pos: Vector2) -> void:
 		return
 	if tool in ["brush", "erase"]:
 		var col: String = "" if tool == "erase" else str(state.active_color)
-		var pts: Array = _bresenham(_last_px, px)
-		for p in pts:
-			_stamp_pixel(p, col)
+		if _last_px.x < 0:
+			_stamp_pixel(px, col)
+		else:
+			var pts: Array = _bresenham(_last_px, px)
+			for p in pts:
+				_stamp_pixel(p, col)
 		_last_px = px
-		refresh_textures()
+		_refresh_active_layer_texture()
 
 func _pointer_up(_pos: Vector2) -> void:
 	if _panning:
@@ -434,7 +480,7 @@ func _pointer_up(_pos: Vector2) -> void:
 		var pts: Array = _compute_shape_points(tool, _start_px, _hover_px)
 		for pt in pts:
 			_stamp_pixel(pt, str(state.active_color))
-		refresh_textures()
+		_refresh_active_layer_texture()
 		state.save_to_disk()
 		pixels_modified.emit()
 	elif _undo_pushed_for_stroke:
@@ -469,6 +515,8 @@ func _stamp_pixel(pt: Vector2i, hex_color: String) -> void:
 func _sample_color(pt: Vector2i) -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+	if img == null or img.is_empty():
+		return
 	if pt.x < 0 or pt.y < 0 or pt.x >= img.get_width() or pt.y >= img.get_height():
 		return
 	var col: Color = img.get_pixel(pt.x, pt.y)
