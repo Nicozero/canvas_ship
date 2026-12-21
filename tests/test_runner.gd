@@ -23,6 +23,7 @@ func _initialize() -> void:
 		"test_frame_reordering_preserves_selection_and_links",
 		"test_layer_operations_materialize_linked_cels",
 		"test_deletion_preserves_selected_frame_and_layer",
+		"test_snapshot_restore_clamps_selection_indices",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -246,6 +247,25 @@ func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
+	return true
+
+func test_snapshot_restore_clamps_selection_indices() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer_count: int = (asset.get("layers", []) as Array).size()
+	var frame_count: int = (asset.get("frames", []) as Array).size()
+	var snapshot: Dictionary = {
+		"is_slot": false,
+		"profile_id": state.active_profile_id,
+		"layer_idx": 999,
+		"frame_idx": 999,
+		"data": asset.duplicate(true),
+	}
+	state._apply_snapshot(snapshot)
+	_expect(state.active_layer_idx == maxi(0, layer_count - 1), "snapshot restore clamps active layer to restored layer range")
+	_expect(state.active_frame_idx == frame_count - 1, "snapshot restore clamps active frame to restored frame range")
 	state.init_defaults()
 	return true
 
