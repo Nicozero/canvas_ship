@@ -409,9 +409,10 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		profiles[pid] = data
 		active_profile_id = pid
 		editing_slot = {}
-	active_layer_idx = int(snap.get("layer_idx", 0))
 	var restored_asset: Dictionary = get_active_asset()
 	ensure_frame_layers(restored_asset)
+	var restored_layers: Array = restored_asset.get("layers", [])
+	active_layer_idx = clampi(int(snap.get("layer_idx", 0)), 0, maxi(0, restored_layers.size() - 1))
 	active_frame_idx = clampi(int(snap.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, (restored_asset["frames"] as Array).size() - 1)
 	restored_asset["frame_idx"] = active_frame_idx
 
