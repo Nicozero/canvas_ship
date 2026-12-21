@@ -503,7 +503,7 @@ func _spawn_sparks(pos: Vector2, col: Color) -> void:
 		_sparks.append({"pos": pos, "vel": velocity, "life": 0.32, "col": col})
 
 func _draw_arena(c: Control) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("#050811"))
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color("#060a10"))
 	for st in _stars:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
