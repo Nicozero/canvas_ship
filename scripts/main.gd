@@ -989,6 +989,11 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		sd["z_order"] = v
 		state.save_to_disk()
 		_sync_all()
+	var cb_visible: Callable = func() -> void:
+		state.push_undo()
+		sd["visible"] = not bool(sd.get("visible", true))
+		state.save_to_disk()
+		_sync_all()
 	var cb_remove: Callable = func() -> void:
 		state.push_undo()
 		placed.remove_at(s_idx)
@@ -1019,6 +1024,7 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 	var entries: Array = [
 		{"type": "header", "label": "Placed %s" % st.capitalize()},
 		{"type": "dpad", "callback": cb_nudge},
+		{"type": "toggle", "label": "Visible", "value": bool(sd.get("visible", true)), "callback": cb_visible},
 		{"type": "toggle", "label": "Mirror X Pair", "value": bool(sd.get("mirror_x", false)), "callback": cb_mirror},
 		{"type": "segment", "value": str(sd.get("z_order", "front")), "options": [
 			{"label": "Back", "value": "back"},
