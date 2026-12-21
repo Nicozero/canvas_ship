@@ -1,0 +1,77 @@
+extends SceneTree
+
+const RadialButton = preload("res://scripts/ui/radial_button.gd")
+
+func _initialize() -> void:
+	var radial: Control = RadialButton.new()
+	root.add_child(radial)
+	radial.size = Vector2(60, 60)
+	radial.configure("tools", "left", [], {"right": "brush"}, "", 20.0, true)
+	var actions: Array[String] = []
+	radial.action_triggered.connect(func(value: String) -> void: actions.append(value))
+
+	# The second finger must not replace or finish the first finger's swipe.
+	var first_down := InputEventScreenTouch.new()
+	first_down.index = 0
+	first_down.pressed = true
+	first_down.position = Vector2(30, 30)
+	radial.call("_gui_input", first_down)
+
+	var second_down := InputEventScreenTouch.new()
+	second_down.index = 1
+	second_down.pressed = true
+	second_down.position = Vector2(30, 30)
+	radial.call("_gui_input", second_down)
+
+	var second_drag := InputEventScreenDrag.new()
+	second_drag.index = 1
+	second_drag.position = Vector2(58, 30)
+	radial.call("_gui_input", second_drag)
+	if bool(radial.get("_swiping")):
+		push_error("Radial touch smoke: secondary finger initiated a swipe.")
+		quit(1)
+		return
+
+	var first_drag := InputEventScreenDrag.new()
+	first_drag.index = 0
+	first_drag.position = Vector2(58, 30)
+	radial.call("_gui_input", first_drag)
+	second_down.pressed = false
+	radial.call("_gui_input", second_down)
+	if not bool(radial.get("_pressing")):
+		push_error("Radial touch smoke: secondary release ended the active gesture.")
+		quit(1)
+		return
+
+	first_down.pressed = false
+	first_down.position = first_drag.position
+	radial.call("_gui_input", first_down)
+	if actions.size() != 1 or actions[0] != "brush":
+		push_error("Radial touch smoke: active finger did not trigger its swipe shortcut.")
+		quit(1)
+		return
+
+	# A secondary finger must not turn a primary tap into an early open/close.
+	first_down.pressed = true
+	first_down.position = Vector2(30, 30)
+	radial.call("_gui_input", first_down)
+	second_down.pressed = true
+	second_down.position = Vector2(30, 30)
+	radial.call("_gui_input", second_down)
+	second_down.pressed = false
+	radial.call("_gui_input", second_down)
+	if not bool(radial.get("_pressing")):
+		push_error("Radial touch smoke: secondary release cancelled the primary tap.")
+		quit(1)
+		return
+	first_down.pressed = false
+	radial.call("_gui_input", first_down)
+	if not bool(radial.get("_fan_open")):
+		push_error("Radial touch smoke: primary tap did not open the radial fan.")
+		quit(1)
+		return
+
+	radial.queue_free()
+	await process_frame
+	print("Radial touch smoke: 0 failed")
+	quit(0)
