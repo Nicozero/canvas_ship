@@ -72,6 +72,7 @@ var _obj_bar_lbl: Label
 # Frame strip
 var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
+var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _frame_button_labels: Array[String] = []
 var _frame_add_btn: Button
@@ -428,15 +429,15 @@ func _build_side_panel(parent: Control) -> void:
 	_bind_btn(_frame_play_btn, "Play Frames", "Step through your real pixel frames at the selected FPS.", _toggle_anim_play)
 	f_row.add_child(_frame_play_btn)
 
-	var f_scroll: ScrollContainer = ScrollContainer.new()
-	f_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	f_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	f_scroll.custom_minimum_size = Vector2(0, 82)
-	f_row.add_child(f_scroll)
+	_frame_scroll = ScrollContainer.new()
+	_frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_frame_scroll.custom_minimum_size = Vector2(0, 82)
+	f_row.add_child(_frame_scroll)
 
 	_frame_scroll_box = HBoxContainer.new()
 	_frame_scroll_box.add_theme_constant_override("separation", 4)
-	f_scroll.add_child(_frame_scroll_box)
+	_frame_scroll.add_child(_frame_scroll_box)
 
 	_frame_add_btn = Button.new()
 	_frame_add_btn.text = "+"
@@ -671,8 +672,10 @@ func _rebuild_frame_strip() -> void:
 		_frame_button_labels.append(frame_label)
 		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
 		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
+		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
+		fb.tooltip_text += " · %.3fs" % frame_seconds
 		if exposure_ticks > 1:
-			fb.tooltip_text += " · %d exposure ticks" % exposure_ticks
+			fb.tooltip_text += " (%d exposure ticks)" % exposure_ticks
 		fb.custom_minimum_size = Vector2(76, 28)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
@@ -687,6 +690,10 @@ func _rebuild_frame_strip() -> void:
 			_rebuild_frame_strip()
 		)
 		frame_item.add_child(fb)
+
+	# Keep the active frame visible after adding, switching, or reordering frames.
+	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
+		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
 
 func _update_frame_strip_selection() -> void:
 	for i in range(_frame_buttons.size()):
