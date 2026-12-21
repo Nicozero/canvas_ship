@@ -761,7 +761,7 @@ func _build_slots_list() -> void:
 		hb.add_child(tr)
 
 		var sel_b: Button = Button.new()
-		sel_b.text = "%s (%d,%d)" % [str(item.get("name", iid)), int(sd.get("x", 0)), int(sd.get("y", 0))]
+		sel_b.text = "%s (%d,%d)" % [str(sd.get("name", item.get("name", iid))), int(sd.get("x", 0)), int(sd.get("y", 0))]
 		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		sel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sel_b.custom_minimum_size = Vector2(0, 34)
