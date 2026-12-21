@@ -1065,14 +1065,79 @@ func _on_pixels_modified() -> void:
 	_refresh_preview_texture()
 
 func _on_radial_tool_action(tool_id: String) -> void:
+	match tool_id:
+		"undo":
+			_on_undo()
+			return
+		"redo":
+			_on_redo()
+			return
+		"sym_x":
+			state.toggle_active_symmetry("x")
+			_show_toast("Mirror X: %s" % ("ON" if state.get_asset_symmetry(state.get_active_asset(), "x") else "OFF"))
+			return
+		"sym_y":
+			state.toggle_active_symmetry("y")
+			_show_toast("Mirror Y: %s" % ("ON" if state.get_asset_symmetry(state.get_active_asset(), "y") else "OFF"))
+			return
+		"grid":
+			state.show_grid = not state.show_grid
+			state.save_to_disk()
+			_pixel_canvas.queue_redraw()
+			_show_toast("Grid: %s" % ("ON" if state.show_grid else "OFF"))
+			return
+		"prev_frame", "next_frame":
+			var frames: Array = state.get_active_asset().get("frames", [])
+			if frames.size() > 1:
+				_anim_playing = false
+				var step: int = -1 if tool_id == "prev_frame" else 1
+				state.set_active_frame(posmod(state.active_frame_idx + step, frames.size()))
+				_pixel_canvas.refresh_textures()
+				_rebuild_frame_strip()
+			return
+		"play_pause":
+			_toggle_anim_play()
+			return
+	var valid_tools: Array = ["brush", "erase", "fill", "pick", "line", "rect", "rect_fill", "pan", "slot_move"]
+	if not valid_tools.has(tool_id):
+		return
 	state.active_tool = tool_id
 	_radial_tools.set_active_id(tool_id)
 	_show_toast("Tool: %s" % tool_id.capitalize())
 
-func _on_radial_palette_action(hex_col: String) -> void:
-	state.active_color = hex_col
-	_radial_pal.set_active_id(hex_col)
-	_show_toast("Color: %s" % hex_col.to_upper())
+func _on_radial_palette_action(shortcut_value: String) -> void:
+	if shortcut_value.begins_with("action:"):
+		var action: String = shortcut_value.trim_prefix("action:")
+		match action:
+			"prev_color":
+				_cycle_active_color(-1)
+			"next_color":
+				_cycle_active_color(1)
+			"swap_color":
+				if not state.last_active_color.is_empty():
+					state.set_active_color(state.last_active_color)
+					_radial_pal.set_active_id(state.active_color)
+					_show_toast("Color: %s" % state.active_color.to_upper())
+			_:
+				_on_radial_tool_action(action)
+		return
+	if not shortcut_value.begins_with("#"):
+		return
+	state.set_active_color(shortcut_value)
+	_radial_pal.set_active_id(shortcut_value)
+	_show_toast("Color: %s" % shortcut_value.to_upper())
+
+func _cycle_active_color(delta: int) -> void:
+	if state.palette.is_empty():
+		return
+	var current_idx: int = state.palette.find(state.active_color)
+	if current_idx < 0:
+		current_idx = 0
+	var next_idx: int = posmod(current_idx + delta, state.palette.size())
+	var next_color: String = str(state.palette[next_idx])
+	state.set_active_color(next_color)
+	_radial_pal.set_active_id(next_color)
+	_show_toast("Color: %s" % next_color.to_upper())
 
 func _on_edit_slot_item(slot_type: String, item_id: String) -> void:
 	state.begin_edit_library_item(slot_type, item_id)
