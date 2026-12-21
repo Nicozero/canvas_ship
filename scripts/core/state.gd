@@ -200,8 +200,8 @@ func _resolve_cel_map(asset: Dictionary, frame_idx: int, layer_id: String) -> Di
 			if next_idx >= 0:
 				current_idx = next_idx
 				continue
-			frame.erase("links")
-			links = {}
+			links.erase(layer_id)
+			frame["links"] = links
 		var frame_layers: Dictionary = frame.get("layers", {})
 		if not frame_layers.has(layer_id) or typeof(frame_layers[layer_id]) != TYPE_DICTIONARY:
 			frame_layers[layer_id] = {}
@@ -233,11 +233,22 @@ func link_active_cel_to_frame(source_idx: int) -> bool:
 	if layer.is_empty():
 		return false
 	var layer_id: String = str(layer.get("id", ""))
-	var source_map: Dictionary = _resolve_cel_map(asset, source_idx, layer_id)
 	var target: Dictionary = frames[active_frame_idx]
 	var source_id: String = str((frames[source_idx] as Dictionary).get("id", ""))
 	if source_id.is_empty():
 		return false
+	# Refuse links that would introduce a cycle in the exposure chain.
+	var cursor: int = source_idx
+	var visited: Dictionary = {}
+	while cursor >= 0 and cursor < frames.size():
+		var cursor_id: String = str((frames[cursor] as Dictionary).get("id", ""))
+		if cursor_id == str(target.get("id", "")) or visited.has(cursor_id):
+			return false
+		visited[cursor_id] = true
+		var cursor_links: Dictionary = (frames[cursor] as Dictionary).get("links", {})
+		if not cursor_links.has(layer_id):
+			break
+		cursor = _find_frame_index(asset, str(cursor_links[layer_id]))
 	push_undo()
 	var links: Dictionary = target.get("links", {})
 	links[layer_id] = source_id
