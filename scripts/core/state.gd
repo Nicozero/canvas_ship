@@ -1000,7 +1000,9 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 	if not slot_type.is_empty():
 		migrated["slot_type"] = slot_type
 	if migrated.has("bulletId"):
-		migrated["bullet_id"] = _legacy_item_id(str(migrated["bulletId"]))
+		var legacy_bullet_id: Variant = migrated["bulletId"]
+		if legacy_bullet_id != null and not str(legacy_bullet_id).is_empty():
+			migrated["bullet_id"] = _legacy_item_id(str(legacy_bullet_id))
 	migrated.erase("bulletId")
 	migrated["sym_x"] = bool(source.get("symX", false))
 	migrated["sym_y"] = bool(source.get("symY", false))
