@@ -508,7 +508,7 @@ func _draw_arena(c: Control) -> void:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
 		var sz: float = float(sd["sz"])
-		c.draw_rect(Rect2(p.x, p.y, sz, sz * 1.8), Color(0.75, 0.88, 1.0, 0.45))
+		c.draw_rect(Rect2(p.x, p.y, sz, sz), Color(0.75, 0.88, 1.0, 0.45))
 
 	# Enemies (pixel silhouette + hit flash)
 	for en in _enemies:
