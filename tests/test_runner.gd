@@ -22,6 +22,7 @@ func _initialize() -> void:
 		"test_frame_exposure_defaults_clamps_and_undoes",
 		"test_frame_reordering_preserves_selection_and_links",
 		"test_layer_operations_materialize_linked_cels",
+		"test_deletion_preserves_selected_frame_and_layer",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -245,6 +246,30 @@ func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
+	return true
+
+func test_deletion_preserves_selected_frame_and_layer() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	state.set_active_frame(1, false)
+	var selected_frame_id: String = str((frames[1] as Dictionary).get("id", ""))
+	_expect(state.delete_frame(0), "frame before the selection can be deleted")
+	_expect(state.active_frame_idx == 0, "selected frame index shifts after an earlier frame is deleted")
+	_expect(str((asset["frames"][0] as Dictionary).get("id", "")) == selected_frame_id, "same frame remains selected after earlier-frame deletion")
+	_expect(state.undo(), "frame deletion can be undone")
+	_expect(state.active_frame_idx == 1, "undo restores selected frame index")
+	state.add_layer()
+	var layers: Array = asset.get("layers", [])
+	var selected_layer_id: String = str((layers[1] as Dictionary).get("id", ""))
+	state.active_layer_idx = 1
+	_expect(state.delete_layer(0), "layer before the selection can be deleted")
+	_expect(state.active_layer_idx == 0, "selected layer index shifts after an earlier layer is deleted")
+	_expect(str((asset["layers"][0] as Dictionary).get("id", "")) == selected_layer_id, "same layer remains selected after earlier-layer deletion")
+	_expect(state.undo(), "layer deletion can be undone")
+	_expect(state.active_layer_idx == 1, "undo restores selected layer index")
 	state.init_defaults()
 	return true
 
