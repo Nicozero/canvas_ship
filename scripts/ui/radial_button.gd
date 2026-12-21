@@ -96,7 +96,8 @@ func _rebuild_fan_buttons() -> void:
 				b_pos = center + Vector2(cos(a_in), sin(a_in)) * 104.0
 		else:
 			if is_gear:
-				b_pos = center + Vector2(0.0, -palette_radius * 0.78)
+				# Place settings beyond the arc so it cannot overlap the first inner swatch.
+				b_pos = center + Vector2(-palette_radius * 0.95, -palette_radius * 0.95)
 			elif idx < 8:
 				var outer_t: float = float(idx) / 7.0
 				var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
