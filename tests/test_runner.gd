@@ -18,6 +18,7 @@ func _initialize() -> void:
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_unlink_independently",
+		"test_malformed_link_cycles_recover_local_pixels",
 		"test_deleting_link_source_preserves_linked_cel",
 		"test_frame_exposure_defaults_clamps_and_undoes",
 		"test_frame_reordering_preserves_selection_and_links",
@@ -208,6 +209,31 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 	})
 	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
 	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
+	return true
+
+func test_malformed_link_cycles_recover_local_pixels() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var frames: Array = asset.get("frames", [])
+	state.add_frame(false)
+	frames = asset.get("frames", [])
+	var first_id: String = str((frames[0] as Dictionary).get("id", ""))
+	var second_id: String = str((frames[1] as Dictionary).get("id", ""))
+	var first: Dictionary = frames[0]
+	var second: Dictionary = frames[1]
+	var second_layers: Dictionary = second.get("layers", {})
+	second_layers[layer_id] = {"3,4": "#abcdef"}
+	second["layers"] = second_layers
+	first["links"] = {layer_id: second_id}
+	second["links"] = {layer_id: first_id}
+	var recovered: Dictionary = state._resolve_cel_map(asset, 0, layer_id)
+	_expect(str(recovered.get("3,4", "")) == "#abcdef", "cycle recovery preserves the local cel at the broken edge")
+	_expect(not (second.get("links", {}) as Dictionary).has(layer_id), "cycle recovery removes the edge that closed the cycle")
+	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("3,4", "")) == "#abcdef", "cycle recovery remains stable on subsequent resolution")
+	state.init_defaults()
 	return true
 
 func test_linked_cels_share_pixels_and_unlink_independently() -> bool:
