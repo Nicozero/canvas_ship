@@ -535,7 +535,11 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 	var target_col: String = str(px_map.get(s_key, ""))
 	if target_col.to_lower() == hex_color.to_lower():
 		return
-	var queue: Array = [start]
+	# Discover the complete source region before writing any mirrored pixels.
+	# Applying symmetry during traversal changes cells the BFS has not visited
+	# yet, which can split a valid region and leave parts of the fill untouched.
+	var queue: Array[Vector2i] = [start]
+	var region: Array[Vector2i] = []
 	var visited: Dictionary = {s_key: true}
 	var head: int = 0
 	while head < queue.size():
@@ -545,7 +549,7 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 		var cur_col: String = str(px_map.get(c_key, ""))
 		if cur_col.to_lower() != target_col.to_lower():
 			continue
-		_stamp_pixel(cur, hex_color)
+		region.append(cur)
 		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var nxt: Vector2i = cur + dir
 			if nxt.x >= 0 and nxt.x < w and nxt.y >= 0 and nxt.y < h:
@@ -553,6 +557,8 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 				if not visited.has(nk):
 					visited[nk] = true
 					queue.append(nxt)
+	for pixel in region:
+		_stamp_pixel(pixel, hex_color)
 
 func _bresenham(a: Vector2i, b: Vector2i) -> Array:
 	var pts: Array = []
