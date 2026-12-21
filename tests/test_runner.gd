@@ -247,8 +247,12 @@ func test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
 	var second_id: String = str(second.get("id", ""))
 	_expect(not second_id.is_empty() and second_id != first_id, "duplicate frame ID receives a fresh stable ID")
 	_expect(state._find_frame_index(asset, first_id) == 0, "existing links keep targeting the first frame with the original ID")
-	var first_map: Dictionary = state._resolve_cel_map(asset, 0, layer_id)
-	first_map["1,2"] = "#123456"
+	var normalized_first: Dictionary = (asset["frames"] as Array)[0]
+	var normalized_first_layers: Dictionary = normalized_first.get("layers", {})
+	var source_pixels: Dictionary = normalized_first_layers.get(layer_id, {})
+	source_pixels["1,2"] = "#123456"
+	normalized_first_layers[layer_id] = source_pixels
+	normalized_first["layers"] = normalized_first_layers
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("1,2", "")) == "#123456", "repaired duplicate frame link resolves the original cel")
 	_expect(str(second.get("id", "")) == second_id, "repeated normalization keeps the repaired frame ID stable")
 	state.init_defaults()
