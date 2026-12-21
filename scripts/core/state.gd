@@ -838,7 +838,9 @@ func delete_layer(idx: int) -> bool:
 	push_undo()
 	var lid: String = str((layers[idx] as Dictionary)["id"])
 	for f in (asset["frames"] as Array):
-		((f as Dictionary)["layers"] as Dictionary).erase(lid)
+		var frame: Dictionary = f
+		(frame["layers"] as Dictionary).erase(lid)
+		(frame.get("links", {}) as Dictionary).erase(lid)
 	layers.remove_at(idx)
 	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
 	save_to_disk()
@@ -851,8 +853,7 @@ func shift_active_layer(dx: int, dy: int) -> void:
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
 	var lid: String = str(ld["id"])
-	var fd: Dictionary = get_active_frame_dict(asset)
-	var src: Dictionary = fd["layers"][lid]
+	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
 	var moved: Dictionary = {}
 	for k in src.keys():
@@ -863,7 +864,9 @@ func shift_active_layer(dx: int, dy: int) -> void:
 		var ny: int = int(parts[1]) + dy
 		if nx >= 0 and nx < w and ny >= 0 and ny < h:
 			moved["%d,%d" % [nx, ny]] = src[k]
-	fd["layers"][lid] = moved
+	src.clear()
+	for key in moved.keys():
+		src[key] = moved[key]
 	save_to_disk()
 	state_changed.emit()
 
@@ -873,8 +876,7 @@ func flip_active_layer(horizontal: bool) -> void:
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
 	var lid: String = str(ld["id"])
-	var fd: Dictionary = get_active_frame_dict(asset)
-	var src: Dictionary = fd["layers"][lid]
+	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
 	var flipped: Dictionary = {}
 	for k in src.keys():
@@ -886,7 +888,9 @@ func flip_active_layer(horizontal: bool) -> void:
 		var nx: int = (w - 1 - x) if horizontal else x
 		var ny: int = y if horizontal else (h - 1 - y)
 		flipped["%d,%d" % [nx, ny]] = src[k]
-	fd["layers"][lid] = flipped
+	src.clear()
+	for key in flipped.keys():
+		src[key] = flipped[key]
 	save_to_disk()
 	state_changed.emit()
 
