@@ -565,41 +565,45 @@ func test_layer_reorder_preserves_linked_cels_and_selection_history() -> bool:
 	var asset: Dictionary = state.get_active_asset()
 	state.ensure_frame_layers(asset)
 	var layers: Array = asset.get("layers", [])
-	var first_id: String = str((layers[0] as Dictionary).get("id", ""))
+	var original_id: String = str((layers[0] as Dictionary).get("id", ""))
+	# Isolate the test from any extra layers in the starter project.
+	asset["layers"] = [(layers[0] as Dictionary).duplicate(true)]
+	state.ensure_frame_layers(asset)
 	state.set_active_frame(0, false)
 	state.active_layer_idx = 0
 	state.get_active_pixel_map(asset)["1,1"] = "#111111"
 	state.add_layer()
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
-	var second_id: String = str((layers[0] as Dictionary).get("id", ""))
+	var first_id: String = str((layers[0] as Dictionary).get("id", ""))
+	var second_id: String = original_id
 	state.get_active_pixel_map(asset)["2,2"] = "#222222"
 	state.set_active_frame(1, false)
 	state.active_layer_idx = 0
 	_expect(state.link_active_cel_to_frame(0), "first layer links to its source cel")
 	state.active_layer_idx = 1
 	_expect(state.link_active_cel_to_frame(0), "second layer links to its source cel")
-	state.active_layer_idx = 1
-	state.move_layer(1, 1)
+	state.active_layer_idx = 0
+	state.move_layer(0, 1)
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
 	_expect(str((layers[1] as Dictionary).get("id", "")) == first_id, "reorder moves the first layer below the second")
 	_expect(str((layers[state.active_layer_idx] as Dictionary).get("id", "")) == first_id, "selected layer identity follows its reordered position")
 	_expect(state.is_cel_linked(asset, 1, first_id), "first layer link remains attached to its stable ID")
 	_expect(state.is_cel_linked(asset, 1, second_id), "second layer link remains attached to its stable ID")
-	_expect(str(state._resolve_cel_map(asset, 1, first_id).get("1,1", "")) == "#111111", "first layer pixels resolve after reorder")
-	_expect(str(state._resolve_cel_map(asset, 1, second_id).get("2,2", "")) == "#222222", "second layer pixels resolve after reorder")
+	_expect(str(state._resolve_cel_map(asset, 1, first_id).get("2,2", "")) == "#222222", "first layer pixels resolve after reorder")
+	_expect(str(state._resolve_cel_map(asset, 1, second_id).get("1,1", "")) == "#111111", "second layer pixels resolve after reorder")
 	_expect(state.undo(), "layer reorder can be undone")
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
 	_expect(str((layers[0] as Dictionary).get("id", "")) == first_id, "undo restores original layer order")
-	_expect(state.active_layer_idx == 1, "undo restores selected layer position")
+	_expect(state.active_layer_idx == 0, "undo restores selected layer position")
 	_expect(state.redo(), "layer reorder can be redone")
 	asset = state.get_active_asset()
 	layers = asset.get("layers", [])
 	_expect(str((layers[1] as Dictionary).get("id", "")) == first_id, "redo reapplies layer order")
 	_expect(str((layers[state.active_layer_idx] as Dictionary).get("id", "")) == first_id, "redo preserves selected layer identity")
-	_expect(str(state._resolve_cel_map(asset, 1, first_id).get("1,1", "")) == "#111111", "redo retains first layer linked pixels")
+	_expect(str(state._resolve_cel_map(asset, 1, first_id).get("2,2", "")) == "#222222", "redo retains first layer linked pixels")
 	state.init_defaults()
 	return true
 
