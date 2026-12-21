@@ -17,6 +17,8 @@ func _initialize() -> void:
 		"test_bundle_replacement_resets_transient_state",
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
+		"test_undo_restores_editor_selection_and_tool",
+		"test_active_profile_fallback_skips_deleted_profiles",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -198,4 +200,37 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 	})
 	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
 	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
+	return true
+
+func test_undo_restores_editor_selection_and_tool() -> bool:
+	state.init_defaults()
+	state.selected_placed_id = "placed_test"
+	state.active_tool = "rect"
+	state.push_undo()
+	state.selected_placed_id = ""
+	state.active_tool = "erase"
+	_expect(state.undo(), "undo succeeds for editor selection snapshot")
+	_expect(str(state.selected_placed_id) == "placed_test", "undo restores selected placed slot")
+	_expect(str(state.active_tool) == "rect", "undo restores active tool")
+	_expect(state.redo(), "redo succeeds for editor selection snapshot")
+	_expect(str(state.selected_placed_id) == "", "redo restores cleared slot selection")
+	_expect(str(state.active_tool) == "erase", "redo restores changed active tool")
+	return true
+
+func test_active_profile_fallback_skips_deleted_profiles() -> bool:
+	state.init_defaults()
+	var valid_profile: Dictionary = state.profiles["ship"].duplicate(true)
+	state.profiles = {"valid_profile": valid_profile}
+	state.profile_order = ["deleted_profile", "valid_profile"]
+	state.active_profile_id = "deleted_profile"
+	var active: Dictionary = state.get_active_asset()
+	_expect(not active.is_empty(), "profile fallback returns an existing asset")
+	_expect(str(state.active_profile_id) == "valid_profile", "profile fallback skips deleted profile IDs")
+	state.profiles = {"malformed_profile": 42}
+	state.profile_order = ["missing_profile"]
+	state.active_profile_id = "missing_profile"
+	active = state.get_active_asset()
+	_expect(not active.is_empty(), "profile fallback restores defaults when no valid profiles remain")
+	_expect(str(state.active_profile_id) == "ship", "default profile is restored after malformed profile data")
+	state.init_defaults()
 	return true
