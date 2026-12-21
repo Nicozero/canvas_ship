@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   test:
-    name: Import, parse, and regression tests
+    name: Import, compile, smoke, and regression tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -33,8 +33,35 @@ jobs:
       - name: Verify Godot version
         run: godot --version
 
-      - name: Import project and validate resources
-        run: godot --headless --editor --path . --quit
+      - name: Import project resources
+        run: |
+          set -euo pipefail
+          godot --headless --path . --import 2>&1 | tee import.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' import.log; then
+            exit 1
+          fi
+
+      - name: Compile every GDScript file
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd 2>&1 | tee compile.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' compile.log; then
+            exit 1
+          fi
 
       - name: Run regression tests
-        run: godot --headless --path . --script res://tests/test_runner.gd
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/test_runner.gd 2>&1 | tee tests.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' tests.log; then
+            exit 1
+          fi
+          grep -Eq '^Godot regression tests: [1-9][0-9]* passed, 0 failed$' tests.log
+
+      - name: Smoke test main scene
+        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
+            exit 1
+          fi
