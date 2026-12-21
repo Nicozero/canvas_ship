@@ -160,6 +160,8 @@ func _draw() -> void:
 		if show_labels and not _swipe_dir.is_empty():
 			var sel_id: String = str(shortcuts.get(_swipe_dir, ""))
 			var sel_lbl: String = _label_for_id(sel_id) if mode == "tools" else sel_id.to_upper()
+			if mode == "palette" and sel_id.begins_with("action:"):
+				sel_lbl = sel_id.trim_prefix("action:").replace("_", " ").to_upper()
 			var font2: Font = ThemeDB.fallback_font
 			var badge_pos: Vector2 = c + Vector2(0.0, -swipe_distance - 50.0)
 			draw_rect(Rect2(badge_pos.x - 46.0, badge_pos.y - 16.0, 92.0, 24.0), Color("#0b1220e8"))
