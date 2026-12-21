@@ -282,6 +282,9 @@ func create_new_library_item(slot_type: String, label_name: String = "") -> Dict
 	data["premade"] = false
 	if slot_type == "gun":
 		data["bullet_id"] = "pulse_orb"
+	elif slot_type == "bullet":
+		data["speed"] = 400.0
+		data["damage"] = 1
 	(libraries[slot_type] as Array).append(data)
 	save_to_disk()
 	return data
