@@ -1,6 +1,5 @@
 extends CanvasLayer
-## Export/Import modal: JSON (asset v2 / bundle v2 / legacy v1), PNG/Spritesheet export,
-## and Godot 4.8 AnimatedSprite2D loader code snippet.
+## In-game asset I/O: JSON import/export and PNG/spritesheet export only.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
@@ -42,7 +41,7 @@ func _ready() -> void:
 	panel.add_child(vb)
 
 	var hdr: HBoxContainer = HBoxContainer.new()
-	var title: Label = ThemeFactory.make_label("Export / Import / Godot", 17, ThemeFactory.ACCENT)
+	var title: Label = ThemeFactory.make_label("Export / Import", 17, ThemeFactory.ACCENT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close_b: Button = Button.new()
 	close_b.text = "✕"
@@ -55,7 +54,7 @@ func _ready() -> void:
 
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	for spec in [["export", "JSON"], ["import", "Import"], ["png", "PNG/Sheet"], ["godot", "Godot Code"]]:
+	for spec in [["export", "JSON"], ["import", "Import"], ["png", "PNG/Sheet"]]:
 		var tid: String = str(spec[0])
 		var tb: Button = Button.new()
 		tb.text = str(spec[1])
@@ -239,35 +238,3 @@ func _rebuild() -> void:
 		btn_row.add_child(s_png)
 		_body.add_child(btn_row)
 
-	elif _tab == "godot":
-		var code_te: TextEdit = TextEdit.new()
-		code_te.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		code_te.editable = false
-		code_te.add_theme_font_size_override("font_size", 12)
-		var w: int = int(asset.get("width", 32)) * _png_scale
-		var h: int = int(asset.get("height", 32)) * _png_scale
-		var fc: int = (asset.get("frames", []) as Array).size()
-		var fps: int = int(asset.get("fps", 8))
-		code_te.text = """# Godot 4.8 — Load exported horizontal spritesheet into AnimatedSprite2D
-static func load_starforge_sheet(sheet_tex: Texture2D, frame_w: int = %d, frame_h: int = %d, count: int = %d, fps: float = %.1f) -> SpriteFrames:
-	var sf := SpriteFrames.new()
-	sf.add_animation("idle")
-	sf.set_animation_speed("idle", fps)
-	sf.set_animation_loop("idle", true)
-	for i in range(count):
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet_tex
-		atlas.region = Rect2(i * frame_w, 0, frame_w, frame_h)
-		sf.add_frame("idle", atlas)
-	return sf
-""" % [w, h, fc, float(fps)]
-		_body.add_child(code_te)
-		var cp_g: Button = Button.new()
-		cp_g.text = "Copy GDScript Helper"
-		cp_g.custom_minimum_size = Vector2(0, 42)
-		ThemeFactory.style_button(cp_g, true, ThemeFactory.ACCENT, 14)
-		cp_g.pressed.connect(func() -> void:
-			DisplayServer.clipboard_set(code_te.text)
-			_status_lbl.text = "Copied GDScript helper to clipboard."
-		)
-		_body.add_child(cp_g)
