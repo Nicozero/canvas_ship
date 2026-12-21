@@ -1,5 +1,5 @@
 extends Control
-## STARFORGE // Asset Studio — Modular Godot 4.7 Android-first orchestrator.
+## STARFORGE // Asset Studio — Modular Godot 4.8 Android-first orchestrator.
 ## Dynamically reflows between Portrait and Landscape layouts while sharing one UI tree.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")

@@ -65,33 +65,42 @@ func _rebuild_fan_buttons() -> void:
 	if not _fan_open:
 		return
 	var total: int = items.size() + 1 # +1 for settings gear
-	var radius: float = 112.0 if mode == "tools" else 128.0
-	var start_ang: float = (-PI * 0.5) if corner == "left" else (-PI * 0.5)
-	var end_ang: float = 0.0 if corner == "left" else (-PI)
+	var start_ang: float = -PI * 0.5
+	var end_ang: float = 0.0 if corner == "left" else -PI
 	var center: Vector2 = size * 0.5
 
 	for idx in range(total):
-		var t: float = float(idx) / float(maxi(1, total - 1))
-		var ang: float = lerpf(start_ang, end_ang, t)
-		var b_pos: Vector2 = center + Vector2(cos(ang), sin(ang)) * radius
 		var is_gear: bool = (idx == total - 1)
-		var row_r: float = radius
-		if mode == "palette" and not is_gear and idx >= 8:
-			# Inner ring for large palette so swatches never collide on narrow phones
-			var inner_t: float = float(idx - 8) / float(maxi(1, total - 10))
-			var inner_ang: float = lerpf(start_ang, end_ang, inner_t)
-			row_r = 76.0
-			b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * row_r
-		elif mode == "palette" and not is_gear and idx < 8:
-			var outer_t: float = float(idx) / 7.0
-			var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
-			b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * 126.0
-		elif mode == "palette" and is_gear:
-			b_pos = center + Vector2(0.0 if corner == "left" else -0.0, -172.0)
+		var b_pos: Vector2 = center
+		if mode == "tools":
+			if is_gear:
+				b_pos = center + Vector2(0.0, -210.0)
+			elif idx < 5:
+				# Outer ring: 5 tools spaced ~62px apart at r=160
+				var t_out: float = float(idx) / 4.0
+				var a_out: float = lerpf(start_ang, end_ang, t_out)
+				b_pos = center + Vector2(cos(a_out), sin(a_out)) * 160.0
+			else:
+				# Inner ring: remaining tools spaced ~54px apart at r=104
+				var inner_count: int = maxi(1, items.size() - 5)
+				var t_in: float = float(idx - 5) / float(maxi(1, inner_count - 1))
+				var a_in: float = lerpf(start_ang, end_ang, t_in)
+				b_pos = center + Vector2(cos(a_in), sin(a_in)) * 104.0
+		else:
+			if is_gear:
+				b_pos = center + Vector2(0.0, -172.0)
+			elif idx < 8:
+				var outer_t: float = float(idx) / 7.0
+				var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
+				b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * 126.0
+			else:
+				var inner_t: float = float(idx - 8) / float(maxi(1, total - 10))
+				var inner_ang: float = lerpf(start_ang, end_ang, inner_t)
+				b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * 76.0
 
 		var btn: Button = Button.new()
 		btn.focus_mode = Control.FOCUS_NONE
-		var b_sz: float = 44.0 if mode == "tools" or is_gear else 34.0
+		var b_sz: float = 48.0 if mode == "tools" and not is_gear else (36.0 if is_gear else 34.0)
 		btn.custom_minimum_size = Vector2(b_sz, b_sz)
 		btn.size = Vector2(b_sz, b_sz)
 		btn.position = b_pos - btn.size * 0.5
@@ -113,7 +122,7 @@ func _rebuild_fan_buttons() -> void:
 				btn.text = ""
 			else:
 				btn.text = str(item.get("label", "?"))
-				ThemeFactory.style_button(btn, is_act, ThemeFactory.ACCENT, 12, 2, 2, 22)
+				ThemeFactory.style_button(btn, is_act, ThemeFactory.ACCENT, 11, 2, 2, int(b_sz * 0.5))
 			btn.pressed.connect(_on_fan_item_pressed.bind(iid))
 		add_child(btn)
 		_fan_buttons.append(btn)

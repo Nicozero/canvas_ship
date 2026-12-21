@@ -1,16 +1,16 @@
-# STARFORGE Asset Studio (Godot 4.7)
+# STARFORGE Asset Studio (Godot 4.8)
 
-Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.7** (`GL Compatibility` renderer).
+Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
 
-## How to Open on Android (Godot 4.7 Editor)
+## How to Open on Android (Godot 4.8 Editor)
 1. Extract `starforge_godot47.zip` into a folder on your device (e.g. `Documents/starforge_godot47`).
-2. Open **Godot 4.7** on Android -> tap **Import** -> select `project.godot` inside the extracted folder.
+2. Open **Godot 4.8** on Android -> tap **Import** -> select `project.godot` inside the extracted folder.
 3. Let Godot generate `.godot/` and `.uid` files automatically on first open, then press **Play (▶)** to launch.
 
 ## Project Structure (Modular — Edit 1 File at a Time)
 ```text
 starforge_godot47/
-├── project.godot              # Godot 4.7 settings (GL Compatibility, Nearest filter, Sensor orientation)
+├── project.godot              # Godot 4.8 settings (GL Compatibility, Nearest filter, Sensor orientation)
 ├── icon.svg                   # App icon
 ├── scenes/
 │   └── main.tscn              # Entry scene loading scripts/main.gd

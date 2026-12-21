@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Export/Import modal: JSON (asset v2 / bundle v2 / legacy v1), PNG/Spritesheet export,
-## and Godot 4.7 AnimatedSprite2D loader code snippet.
+## and Godot 4.8 AnimatedSprite2D loader code snippet.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
@@ -248,7 +248,7 @@ func _rebuild() -> void:
 		var h: int = int(asset.get("height", 32)) * _png_scale
 		var fc: int = (asset.get("frames", []) as Array).size()
 		var fps: int = int(asset.get("fps", 8))
-		code_te.text = """# Godot 4.7 — Load exported horizontal spritesheet into AnimatedSprite2D
+		code_te.text = """# Godot 4.8 — Load exported horizontal spritesheet into AnimatedSprite2D
 static func load_starforge_sheet(sheet_tex: Texture2D, frame_w: int = %d, frame_h: int = %d, count: int = %d, fps: float = %.1f) -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	sf.add_animation("idle")
