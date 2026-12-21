@@ -565,6 +565,10 @@ func test_link_chain_deletion_undo_redo_and_roundtrip() -> bool:
 	state.ensure_frame_layers(asset)
 	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
+	# Isolate the dependency chain from starter-project frame count.
+	var starter_frames: Array = asset.get("frames", [])
+	asset["frames"] = [(starter_frames[0] as Dictionary).duplicate(true)]
+	asset["frame_idx"] = 0
 	state.set_active_frame(0, false)
 	state.get_active_pixel_map(asset)["7,9"] = "#abcdef"
 	state.add_frame(false)
