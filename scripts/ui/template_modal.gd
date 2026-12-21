@@ -212,10 +212,16 @@ func _rebuild() -> void:
 		newp_b.pressed.connect(func() -> void:
 			var pid: String = state.add_custom_profile(str(td.get("name", "Ship")), int(td.get("width", 32)), int(td.get("height", 32)))
 			var loaded: Dictionary = td.duplicate(true)
+			loaded["id"] = pid
 			loaded["name"] = str(td.get("name", "Ship"))
 			loaded["type"] = "ship"
+			loaded["frame_idx"] = 0
 			loaded.erase("premade")
+			state.ensure_frame_layers(loaded)
 			state.profiles[pid] = loaded
+			state.active_frame_idx = 0
+			state.active_layer_idx = 0
+			state.selected_placed_id = ""
 			state.save_to_disk()
 			state.state_changed.emit()
 			close_modal()
