@@ -539,15 +539,17 @@ func _process(delta: float) -> void:
 	if _preview_open and frames.size() > 1:
 		_preview_accum += delta
 		if _preview_accum >= step_s:
-			_preview_accum = 0.0
-			_preview_frame = (_preview_frame + 1) % frames.size()
+			var preview_steps: int = int(floor(_preview_accum / step_s))
+			_preview_accum -= float(preview_steps) * step_s
+			_preview_frame = posmod(_preview_frame + preview_steps, frames.size())
 			_refresh_preview_texture()
 
 	if _anim_playing and frames.size() > 1:
 		_anim_accum += delta
 		if _anim_accum >= step_s:
-			_anim_accum = 0.0
-			state.set_active_frame((state.active_frame_idx + 1) % frames.size(), false)
+			var animation_steps: int = int(floor(_anim_accum / step_s))
+			_anim_accum -= float(animation_steps) * step_s
+			state.set_active_frame(posmod(state.active_frame_idx + animation_steps, frames.size()), false)
 			_pixel_canvas.refresh_textures()
 			_rebuild_frame_strip()
 
