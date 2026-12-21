@@ -32,6 +32,7 @@ var _slot_orig_pos: Vector2i = Vector2i.ZERO
 # Multi-touch pinch state
 var _touches: Dictionary = {}
 var _pinch_active: bool = false
+var _suppress_until_all_released: bool = false
 var _pinch_start_dist: float = 1.0
 var _pinch_start_zoom: float = 1.0
 var _pinch_last_center: Vector2 = Vector2.ZERO
@@ -81,25 +82,41 @@ func refresh_textures() -> void:
 	var fi: int = int(state.active_frame_idx)
 
 	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
-	_back_slots_tex = ImageTexture.create_from_image(back_img)
+	_back_slots_tex = _update_cached_texture(_back_slots_tex, back_img)
 
 	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
-	_active_layers_tex = ImageTexture.create_from_image(mid_img)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
 
 	var front_img: Image = state.render_asset_frame_image(asset, fi, true, "front")
-	_front_slots_tex = ImageTexture.create_from_image(front_img)
+	_front_slots_tex = _update_cached_texture(_front_slots_tex, front_img)
 
 	var frames: Array = asset.get("frames", [])
 	if state.onion_skin and frames.size() > 1:
 		var prev_fi: int = posmod(fi - 1, frames.size())
 		var prev_img: Image = state.render_asset_frame_image(asset, prev_fi, false)
-		_onion_tex = ImageTexture.create_from_image(prev_img)
+		_onion_tex = _update_cached_texture(_onion_tex, prev_img)
 	else:
 		_onion_tex = null
 
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
 	_update_grid_rect()
+	queue_redraw()
+
+func _update_cached_texture(tex: ImageTexture, img: Image) -> ImageTexture:
+	if img == null or img.is_empty():
+		return tex
+	if tex == null or tex.get_width() != img.get_width() or tex.get_height() != img.get_height():
+		return ImageTexture.create_from_image(img)
+	tex.update(img)
+	return tex
+
+func _refresh_active_layer_texture() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
 	queue_redraw()
 
 func _build_checker_texture(w: int = 32, h: int = 32) -> void:
@@ -225,11 +242,15 @@ func _gui_input(event: InputEvent) -> void:
 			_touches[st.index] = st.position
 			if _touches.size() >= 2:
 				_begin_pinch()
-			elif _touches.size() == 1:
+			elif _touches.size() == 1 and not _suppress_until_all_released:
 				_pointer_down(st.position)
 		else:
 			_touches.erase(st.index)
-			if _pinch_active:
+			if _suppress_until_all_released:
+				if _touches.is_empty():
+					_suppress_until_all_released = false
+					_pinch_active = false
+			elif _pinch_active:
 				if _touches.size() < 2:
 					_pinch_active = false
 			else:
@@ -240,6 +261,9 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
 		_touches[sd.index] = sd.position
+		if _suppress_until_all_released:
+			accept_event()
+			return
 		if _touches.size() >= 2:
 			_update_pinch()
 		elif not _pinch_active:
@@ -284,6 +308,10 @@ func _gui_input(event: InputEvent) -> void:
 		_pointer_move(mm.position)
 
 func _begin_pinch() -> void:
+	var vals: Array = _touches.values()
+	if vals.size() < 2:
+		return
+	_suppress_until_all_released = true
 	# The first finger may already have started a brush stroke or slot drag.
 	# A two-finger gesture is navigation, so roll that partial edit back.
 	if (_undo_pushed_for_stroke or _dragging_slot) and state != null:
@@ -291,11 +319,14 @@ func _begin_pinch() -> void:
 			refresh_textures()
 			pixels_modified.emit()
 	_drawing = false
+	_start_px = Vector2i(-1, -1)
+	_hover_px = Vector2i(-1, -1)
+	_last_px = Vector2i(-1, -1)
+	queue_redraw()
 	_undo_pushed_for_stroke = false
 	_dragging_slot = false
 	_panning = false
 	_pinch_active = true
-	var vals: Array = _touches.values()
 	var p0: Vector2 = vals[0]
 	var p1: Vector2 = vals[1]
 	_pinch_start_dist = maxf(10.0, p0.distance_to(p1))
@@ -366,7 +397,7 @@ func _pointer_down(pos: Vector2) -> void:
 		state.push_undo()
 		_undo_pushed_for_stroke = true
 		_stamp_pixel(px, "" if tool == "erase" else str(state.active_color))
-		refresh_textures()
+		_refresh_active_layer_texture()
 
 func _pointer_move(pos: Vector2) -> void:
 	if _panning:
@@ -395,6 +426,7 @@ func _pointer_move(pos: Vector2) -> void:
 	if not _drawing:
 		return
 	if px.x < 0:
+		_last_px = Vector2i(-1, -1)
 		return
 	_hover_px = px
 	var tool: String = str(state.active_tool)
@@ -403,11 +435,14 @@ func _pointer_move(pos: Vector2) -> void:
 		return
 	if tool in ["brush", "erase"]:
 		var col: String = "" if tool == "erase" else str(state.active_color)
-		var pts: Array = _bresenham(_last_px, px)
-		for p in pts:
-			_stamp_pixel(p, col)
+		if _last_px.x < 0:
+			_stamp_pixel(px, col)
+		else:
+			var pts: Array = _bresenham(_last_px, px)
+			for p in pts:
+				_stamp_pixel(p, col)
 		_last_px = px
-		refresh_textures()
+		_refresh_active_layer_texture()
 
 func _pointer_up(_pos: Vector2) -> void:
 	if _panning:
@@ -461,6 +496,8 @@ func _stamp_pixel(pt: Vector2i, hex_color: String) -> void:
 func _sample_color(pt: Vector2i) -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+	if img == null or img.is_empty():
+		return
 	if pt.x < 0 or pt.y < 0 or pt.x >= img.get_width() or pt.y >= img.get_height():
 		return
 	var col: Color = img.get_pixel(pt.x, pt.y)
@@ -481,6 +518,7 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 		return
 	var queue: Array = [start]
 	var visited: Dictionary = {s_key: true}
+	var fill_points: Array[Vector2i] = []
 	var head: int = 0
 	while head < queue.size():
 		var cur: Vector2i = queue[head]
@@ -489,7 +527,7 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 		var cur_col: String = str(px_map.get(c_key, ""))
 		if cur_col.to_lower() != target_col.to_lower():
 			continue
-		_stamp_pixel(cur, hex_color)
+		fill_points.append(cur)
 		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var nxt: Vector2i = cur + dir
 			if nxt.x >= 0 and nxt.x < w and nxt.y >= 0 and nxt.y < h:
@@ -497,6 +535,8 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 				if not visited.has(nk):
 					visited[nk] = true
 					queue.append(nxt)
+	for pt in fill_points:
+		_stamp_pixel(pt, hex_color)
 
 func _bresenham(a: Vector2i, b: Vector2i) -> Array:
 	var pts: Array = []
