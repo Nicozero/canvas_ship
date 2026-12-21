@@ -197,6 +197,12 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		asset["frames"] = [{"layers": {}}]
 	if not asset.has("placed_slots"):
 		asset["placed_slots"] = []
+	for slot_variant in asset["placed_slots"]:
+		if typeof(slot_variant) != TYPE_DICTIONARY:
+			continue
+		var slot_data: Dictionary = slot_variant
+		if not slot_data.has("visible"):
+			slot_data["visible"] = true
 	var layers: Array = asset["layers"]
 	var frames: Array = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
@@ -405,6 +411,7 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 		"y": int(h / 2.0),
 		"mirror_x": bool(meta.get("default_mirror", false)),
 		"z_order": str(meta.get("default_z", "front")),
+		"visible": true,
 		"bullet_override_id": "",
 	}
 	(asset["placed_slots"] as Array).append(p)
@@ -426,6 +433,9 @@ func bake_placed_slot(placed_id: String) -> bool:
 			slot = candidate
 			break
 	if slot_index < 0:
+		return false
+	if not bool(slot.get("visible", true)):
+		status_message.emit("Show the placed part before baking.")
 		return false
 
 	var target_layer: Dictionary = get_active_layer_dict(asset)
@@ -586,7 +596,7 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 	var slots: Array = asset.get("placed_slots", [])
 	for s in slots:
 		var sd: Dictionary = s
-		if str(sd.get("z_order", "front")) != z_order:
+		if not bool(sd.get("visible", true)) or str(sd.get("z_order", "front")) != z_order:
 			continue
 		var st: String = str(sd.get("slot_type", ""))
 		var iid: String = str(sd.get("item_id", ""))
@@ -633,7 +643,7 @@ func get_gun_muzzles(asset: Dictionary) -> Array:
 	var slots: Array = asset.get("placed_slots", [])
 	for s in slots:
 		var sd: Dictionary = s
-		if str(sd.get("slot_type", "")) != "gun":
+		if str(sd.get("slot_type", "")) != "gun" or not bool(sd.get("visible", true)):
 			continue
 		var gx: int = int(sd.get("x", 0))
 		var gy: int = int(sd.get("y", 0))
@@ -1026,8 +1036,6 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 		if typeof(raw_attachment) != TYPE_DICTIONARY:
 			continue
 		var att: Dictionary = raw_attachment
-		if not bool(att.get("visible", true)):
-			continue
 		var st: String = str(att.get("slotType", ""))
 		var item_id: String = _legacy_item_id(str(att.get("assetId", "")))
 		if st.is_empty() or item_id.is_empty():
@@ -1044,6 +1052,7 @@ func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary
 			"y": int(att.get("y", 0)),
 			"mirror_x": bool(att.get("mirrorX", false)),
 			"z_order": "back" if str(att.get("zOrder", "front")) in ["behind", "back"] else "front",
+			"visible": bool(att.get("visible", true)),
 			"bullet_override_id": bullet_override_id,
 		})
 	migrated["placed_slots"] = placed
