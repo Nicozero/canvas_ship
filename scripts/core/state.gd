@@ -206,17 +206,31 @@ func _resolve_cel_map(asset: Dictionary, frame_idx: int, layer_id: String) -> Di
 		return {}
 	var current_idx: int = clampi(frame_idx, 0, frames.size() - 1)
 	var visited: Dictionary = {}
+	var previous_idx: int = -1
 	for _step in range(frames.size() + 1):
 		var frame: Dictionary = frames[current_idx]
 		var frame_id: String = str(frame.get("id", ""))
 		if visited.has(frame_id):
-			break
+			# Imported projects can contain cycles even though the editor prevents
+			# creating them. Break the edge that closed the cycle and keep its
+			# local cel as a deterministic recovery point.
+			var recovery_idx: int = previous_idx if previous_idx >= 0 else current_idx
+			var recovery_frame: Dictionary = frames[recovery_idx]
+			var recovery_links: Dictionary = recovery_frame.get("links", {})
+			recovery_links.erase(layer_id)
+			recovery_frame["links"] = recovery_links
+			var recovery_layers: Dictionary = recovery_frame.get("layers", {})
+			if not recovery_layers.has(layer_id) or typeof(recovery_layers[layer_id]) != TYPE_DICTIONARY:
+				recovery_layers[layer_id] = {}
+				recovery_frame["layers"] = recovery_layers
+			return recovery_layers[layer_id]
 		visited[frame_id] = true
 		var links: Dictionary = frame.get("links", {})
 		if links.has(layer_id):
 			var target_id: String = str(links[layer_id])
 			var next_idx: int = _find_frame_index(asset, target_id)
 			if next_idx >= 0:
+				previous_idx = current_idx
 				current_idx = next_idx
 				continue
 			links.erase(layer_id)
