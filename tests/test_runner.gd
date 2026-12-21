@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_unlink_independently",
 		"test_malformed_link_cycles_recover_local_pixels",
+		"test_duplicate_frame_ids_are_repaired_without_retargeting_links",
 		"test_deleting_link_source_preserves_linked_cel",
 		"test_frame_exposure_defaults_clamps_and_undoes",
 		"test_frame_reordering_preserves_selection_and_links",
@@ -209,6 +210,29 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 	})
 	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
 	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
+	return true
+
+func test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var frames: Array = asset.get("frames", [])
+	var first: Dictionary = frames[0]
+	var first_id: String = str(first.get("id", ""))
+	var first_layers: Dictionary = first.get("layers", {})
+	first_layers[layer_id] = {"1,2": "#123456"}
+	first["layers"] = first_layers
+	frames.append({"id": first_id, "links": {layer_id: first_id}, "layers": {layer_id: {}}})
+	state.ensure_frame_layers(asset)
+	var second: Dictionary = frames[1]
+	var second_id: String = str(second.get("id", ""))
+	_expect(not second_id.is_empty() and second_id != first_id, "duplicate frame ID receives a fresh stable ID")
+	_expect(state._find_frame_index(asset, first_id) == 0, "existing links keep targeting the first frame with the original ID")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("1,2", "")) == "#123456", "repaired duplicate frame link resolves the original cel")
+	_expect(str(second.get("id", "")) == second_id, "repeated normalization keeps the repaired frame ID stable")
+	state.init_defaults()
 	return true
 
 func test_malformed_link_cycles_recover_local_pixels() -> bool:
