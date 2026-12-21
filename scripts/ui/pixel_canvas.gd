@@ -42,6 +42,7 @@ var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
 var _onion_tex: ImageTexture = null
+var _onion_next_tex: ImageTexture = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -90,12 +91,17 @@ func refresh_textures() -> void:
 	_front_slots_tex = ImageTexture.create_from_image(front_img)
 
 	var frames: Array = asset.get("frames", [])
+	_onion_tex = null
+	_onion_next_tex = null
 	if state.onion_skin and frames.size() > 1:
-		var prev_fi: int = posmod(fi - 1, frames.size())
-		var prev_img: Image = state.render_asset_frame_image(asset, prev_fi, false)
-		_onion_tex = ImageTexture.create_from_image(prev_img)
-	else:
-		_onion_tex = null
+		# Keep onion ghosts inside the animation range; do not wrap the first
+		# and last frames together, which can make unrelated poses overlap.
+		if fi > 0:
+			var prev_img: Image = state.render_asset_frame_image(asset, fi - 1, false)
+			_onion_tex = ImageTexture.create_from_image(prev_img)
+		if fi < frames.size() - 1:
+			var next_img: Image = state.render_asset_frame_image(asset, fi + 1, false)
+			_onion_next_tex = ImageTexture.create_from_image(next_img)
 
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
@@ -153,7 +159,9 @@ func _draw() -> void:
 	if _checker_tex != null:
 		draw_texture_rect(_checker_tex, _grid_rect, false)
 	if _onion_tex != null:
-		draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.30))
+		draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
+	if _onion_next_tex != null:
+		draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
 	if _back_slots_tex != null:
 		draw_texture_rect(_back_slots_tex, _grid_rect, false)
 	if _active_layers_tex != null:
