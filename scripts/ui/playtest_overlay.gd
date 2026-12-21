@@ -45,6 +45,7 @@ var _fps_frames: int = 0
 var _fps_timer: float = 0.0
 var _fps_val: int = 60
 var _dragging: bool = false
+var _active_touch_index: int = -1
 var _last_drag_pos: Vector2 = Vector2.ZERO
 
 var _ship_frames: Array = []
@@ -336,11 +337,19 @@ func _refresh_buttons() -> void:
 func _handle_arena_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
-		_dragging = st.pressed
-		_last_drag_pos = st.position
+		if st.pressed:
+			# Only the first finger controls the ship; extra fingers must not
+			# steal the drag or reset its origin.
+			if not _dragging:
+				_dragging = true
+				_active_touch_index = st.index
+				_last_drag_pos = st.position
+		elif _dragging and st.index == _active_touch_index:
+			_dragging = false
+			_active_touch_index = -1
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event
-		if _dragging:
+		if _dragging and sd.index == _active_touch_index:
 			_ship_pos += (sd.position - _last_drag_pos)
 			_last_drag_pos = sd.position
 	elif event is InputEventMouseButton:
@@ -349,12 +358,13 @@ func _handle_arena_input(event: InputEvent) -> void:
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = mb.pressed
+			_active_touch_index = -1
 			_last_drag_pos = mb.position
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
 		if mm.device == -1:
 			return
-		if _dragging:
+		if _dragging and _active_touch_index == -1:
 			_ship_pos += (mm.position - _last_drag_pos)
 			_last_drag_pos = mm.position
 
