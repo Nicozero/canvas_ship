@@ -546,19 +546,19 @@ static func make_starter_fx() -> Dictionary:
 
 static func get_default_radial_config() -> Dictionary:
 	return {
-		"swipe_distance": 38.0,
+		"swipe_distance": 28.0,
 		"show_labels": true,
 		"tools": {
 			"up": "brush",
-			"right": "fill",
-			"down": "erase",
-			"left": "pick",
+			"right": "erase",
+			"down": "fill",
+			"left": "pan",
 		},
 		"palette": {
-			"up": "#00e5ff",
-			"right": "#e6f4ff",
-			"down": "#ff4d4d",
-			"left": "#ffe066",
+			"up": "#22d3ee",
+			"right": "action:erase",
+			"down": "action:pick",
+			"left": "#f59e0b",
 		},
 	}
 
