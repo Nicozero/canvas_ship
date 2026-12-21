@@ -1,0 +1,873 @@
+extends RefCounted
+## Central data model, undo/redo stack, persistence, compositing, and migration.
+
+const SAVE_PATH := "user://starforge_studio_v1.json"
+const SCHEMA_VERSION := 2
+const MAX_UNDO := 40
+
+const Presets = preload("res://scripts/core/presets.gd")
+
+signal state_changed
+signal status_message(text: String)
+
+var profiles: Dictionary = {}
+var profile_order: Array = []
+var active_profile_id: String = "ship"
+
+var libraries: Dictionary = {
+	"thruster": [],
+	"gun": [],
+	"accessory": [],
+	"bullet": [],
+}
+var custom_templates: Array = []
+
+var palette: Array = []
+var active_color: String = "#00e5ff"
+var active_tool: String = "brush"
+var sym_x: bool = true
+var sym_y: bool = false
+var show_grid: bool = true
+var onion_skin: bool = false
+var layout_override: String = "auto" # "auto", "portrait", "landscape"
+
+var active_layer_idx: int = 0
+var active_frame_idx: int = 0
+var selected_placed_id: String = ""
+var clipboard_frame: Dictionary = {}
+
+# Edit-slot return state (empty dict when editing a normal profile)
+var editing_slot: Dictionary = {} # { "slot_type": String, "item_id": String, "return_profile": String }
+
+var radial_config: Dictionary = {}
+
+var undo_stack: Array = []
+var redo_stack: Array = []
+var _id_counter: int = 100
+
+func _init() -> void:
+	init_defaults()
+	load_from_disk()
+
+func next_id(prefix: String) -> String:
+	_id_counter += 1
+	return "%s_%d_%d" % [prefix, Time.get_ticks_msec() % 10000, _id_counter]
+
+func init_defaults() -> void:
+	palette = Presets.DEFAULT_PALETTE.duplicate(true)
+	radial_config = Presets.get_default_radial_config()
+	libraries = {
+		"thruster": Presets.get_premade_thrusters(),
+		"gun": Presets.get_premade_guns(),
+		"accessory": Presets.get_premade_accessories(),
+		"bullet": Presets.get_premade_bullets(),
+	}
+	custom_templates = []
+
+	var starter_ships: Array = Presets.get_premade_ships()
+	var ship_data: Dictionary = starter_ships[0].duplicate(true)
+	ship_data["name"] = "Ship"
+	ship_data["type"] = "ship"
+
+	var bullet_src: Dictionary = libraries["bullet"][0].duplicate(true)
+	bullet_src["name"] = "Bullet"
+	bullet_src["type"] = "bullet"
+	bullet_src["placed_slots"] = []
+
+	var gun_src: Dictionary = libraries["gun"][0].duplicate(true)
+	gun_src["name"] = "Gun"
+	gun_src["type"] = "gun"
+	gun_src["placed_slots"] = []
+
+	var fx_src: Dictionary = Presets.make_starter_fx()
+	fx_src["name"] = "FX / Trail"
+	fx_src["type"] = "fx"
+	fx_src["placed_slots"] = []
+
+	profiles = {
+		"ship": ship_data,
+		"bullet": bullet_src,
+		"gun": gun_src,
+		"fx": fx_src,
+	}
+	profile_order = ["ship", "bullet", "gun", "fx"]
+	active_profile_id = "ship"
+	active_layer_idx = 0
+	active_frame_idx = 0
+	editing_slot = {}
+	undo_stack.clear()
+	redo_stack.clear()
+
+# ---------- ACTIVE ASSET ACCESS ----------
+func is_editing_slot() -> bool:
+	return not editing_slot.is_empty()
+
+func get_active_asset() -> Dictionary:
+	if is_editing_slot():
+		var st: String = str(editing_slot.get("slot_type", ""))
+		var iid: String = str(editing_slot.get("item_id", ""))
+		var found: Dictionary = find_library_item(st, iid)
+		if not found.is_empty():
+			return found
+		editing_slot = {}
+	if not profiles.has(active_profile_id):
+		if profile_order.size() > 0:
+			active_profile_id = str(profile_order[0])
+		else:
+			init_defaults()
+	var p: Dictionary = profiles[active_profile_id]
+	ensure_frame_layers(p)
+	return p
+
+func get_active_layer_dict(asset: Dictionary) -> Dictionary:
+	ensure_frame_layers(asset)
+	var layers: Array = asset["layers"]
+	if layers.is_empty():
+		return {}
+	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
+	return layers[active_layer_idx]
+
+func get_active_frame_dict(asset: Dictionary) -> Dictionary:
+	ensure_frame_layers(asset)
+	var frames: Array = asset["frames"]
+	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
+	return frames[active_frame_idx]
+
+func get_active_pixel_map(asset: Dictionary) -> Dictionary:
+	var ld: Dictionary = get_active_layer_dict(asset)
+	var fd: Dictionary = get_active_frame_dict(asset)
+	var lid: String = str(ld.get("id", "layer_1"))
+	var fl: Dictionary = fd["layers"]
+	if not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY:
+		fl[lid] = {}
+	return fl[lid]
+
+func ensure_frame_layers(asset: Dictionary) -> void:
+	if not asset.has("width"):
+		asset["width"] = 32
+	if not asset.has("height"):
+		asset["height"] = 32
+	if not asset.has("fps"):
+		asset["fps"] = 8
+	if not asset.has("layers") or (asset["layers"] as Array).is_empty():
+		asset["layers"] = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
+	if not asset.has("frames") or (asset["frames"] as Array).is_empty():
+		asset["frames"] = [{"layers": {}}]
+	if not asset.has("placed_slots"):
+		asset["placed_slots"] = []
+	var layers: Array = asset["layers"]
+	var frames: Array = asset["frames"]
+	for f in frames:
+		var fd: Dictionary = f
+		if not fd.has("layers") or typeof(fd["layers"]) != TYPE_DICTIONARY:
+			fd["layers"] = {}
+		var fl: Dictionary = fd["layers"]
+		for l in layers:
+			var lid: String = str((l as Dictionary).get("id", ""))
+			if not lid.is_empty() and (not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY):
+				fl[lid] = {}
+
+# ---------- UNDO / REDO ----------
+func push_undo() -> void:
+	var asset: Dictionary = get_active_asset()
+	var snap: Dictionary = {
+		"is_slot": is_editing_slot(),
+		"slot_ref": editing_slot.duplicate(true),
+		"profile_id": active_profile_id,
+		"layer_idx": active_layer_idx,
+		"frame_idx": active_frame_idx,
+		"data": asset.duplicate(true),
+	}
+	undo_stack.append(snap)
+	if undo_stack.size() > MAX_UNDO:
+		undo_stack.remove_at(0)
+	redo_stack.clear()
+
+func can_undo() -> bool:
+	return undo_stack.size() > 0
+
+func can_redo() -> bool:
+	return redo_stack.size() > 0
+
+func undo() -> bool:
+	if undo_stack.is_empty():
+		return false
+	var current: Dictionary = _make_snapshot()
+	redo_stack.append(current)
+	var snap: Dictionary = undo_stack.pop_back()
+	_apply_snapshot(snap)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func redo() -> bool:
+	if redo_stack.is_empty():
+		return false
+	var current: Dictionary = _make_snapshot()
+	undo_stack.append(current)
+	var snap: Dictionary = redo_stack.pop_back()
+	_apply_snapshot(snap)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func _make_snapshot() -> Dictionary:
+	return {
+		"is_slot": is_editing_slot(),
+		"slot_ref": editing_slot.duplicate(true),
+		"profile_id": active_profile_id,
+		"layer_idx": active_layer_idx,
+		"frame_idx": active_frame_idx,
+		"data": get_active_asset().duplicate(true),
+	}
+
+func _apply_snapshot(snap: Dictionary) -> void:
+	var data: Dictionary = (snap["data"] as Dictionary).duplicate(true)
+	if bool(snap.get("is_slot", false)):
+		var ref: Dictionary = snap["slot_ref"]
+		var st: String = str(ref.get("slot_type", ""))
+		var iid: String = str(ref.get("item_id", ""))
+		_replace_library_item(st, iid, data)
+		editing_slot = ref.duplicate(true)
+	else:
+		var pid: String = str(snap.get("profile_id", "ship"))
+		profiles[pid] = data
+		active_profile_id = pid
+		editing_slot = {}
+	active_layer_idx = int(snap.get("layer_idx", 0))
+	active_frame_idx = int(snap.get("frame_idx", 0))
+
+# ---------- LIBRARY & BULLET LINKING ----------
+func find_library_item(slot_type: String, item_id: String) -> Dictionary:
+	if not libraries.has(slot_type):
+		return {}
+	var arr: Array = libraries[slot_type]
+	for item in arr:
+		var d: Dictionary = item
+		if str(d.get("id", "")) == item_id:
+			ensure_frame_layers(d)
+			return d
+	return {}
+
+func _replace_library_item(slot_type: String, item_id: String, new_data: Dictionary) -> void:
+	if not libraries.has(slot_type):
+		return
+	var arr: Array = libraries[slot_type]
+	for i in range(arr.size()):
+		if str((arr[i] as Dictionary).get("id", "")) == item_id:
+			arr[i] = new_data
+			return
+
+func clone_item_to_custom(slot_type: String, item_id: String) -> Dictionary:
+	var src: Dictionary = find_library_item(slot_type, item_id)
+	if src.is_empty():
+		return {}
+	var copy: Dictionary = src.duplicate(true)
+	copy["id"] = next_id(slot_type)
+	copy["name"] = "%s Copy" % str(src.get("name", "Item"))
+	copy["premade"] = false
+	(libraries[slot_type] as Array).append(copy)
+	save_to_disk()
+	return copy
+
+func create_new_library_item(slot_type: String, label_name: String = "") -> Dictionary:
+	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"default_size": 16, "label": "Item"})
+	var sz: int = int(meta.get("default_size", 16))
+	var count: int = (libraries[slot_type] as Array).size() + 1
+	var final_name: String = label_name if not label_name.is_empty() else "Custom %s %d" % [str(meta.get("label", "Item")), count]
+	var data: Dictionary = Presets.make_asset_frames(sz, sz, ["Layer 1"], [{}, {}], 8)
+	data["id"] = next_id(slot_type)
+	data["name"] = final_name
+	data["slot_type"] = slot_type
+	data["premade"] = false
+	if slot_type == "gun":
+		data["bullet_id"] = "pulse_orb"
+	(libraries[slot_type] as Array).append(data)
+	save_to_disk()
+	return data
+
+func delete_library_item(slot_type: String, item_id: String) -> bool:
+	if not libraries.has(slot_type):
+		return false
+	var arr: Array = libraries[slot_type]
+	for i in range(arr.size()):
+		var d: Dictionary = arr[i]
+		if str(d.get("id", "")) == item_id and not bool(d.get("premade", false)):
+			arr.remove_at(i)
+			save_to_disk()
+			state_changed.emit()
+			return true
+	return false
+
+func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
+	var item: Dictionary = find_library_item(slot_type, item_id)
+	if item.is_empty():
+		return {}
+	# Editing a premade automatically duplicates it into Custom
+	if bool(item.get("premade", false)):
+		item = clone_item_to_custom(slot_type, item_id)
+		status_message.emit("Duplicated premade → %s" % str(item.get("name", "")))
+	var ret_prof: String = active_profile_id
+	if is_editing_slot():
+		ret_prof = str(editing_slot.get("return_profile", active_profile_id))
+	editing_slot = {
+		"slot_type": slot_type,
+		"item_id": str(item.get("id", "")),
+		"return_profile": ret_prof,
+	}
+	active_layer_idx = 0
+	active_frame_idx = 0
+	state_changed.emit()
+	return item
+
+func finish_edit_slot() -> void:
+	if not is_editing_slot():
+		return
+	active_profile_id = str(editing_slot.get("return_profile", "ship"))
+	editing_slot = {}
+	active_layer_idx = 0
+	active_frame_idx = 0
+	save_to_disk()
+	state_changed.emit()
+
+func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionary:
+	if is_editing_slot():
+		finish_edit_slot()
+	var asset: Dictionary = get_active_asset()
+	push_undo()
+	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"default_z": "front", "default_mirror": false})
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var p: Dictionary = {
+		"id": next_id("pl"),
+		"slot_type": slot_type,
+		"item_id": item_id,
+		"x": int(w / 2.0) - (4 if bool(meta.get("default_mirror", false)) else 0),
+		"y": int(h / 2.0),
+		"mirror_x": bool(meta.get("default_mirror", false)),
+		"z_order": str(meta.get("default_z", "front")),
+		"bullet_override_id": "",
+	}
+	(asset["placed_slots"] as Array).append(p)
+	selected_placed_id = str(p["id"])
+	save_to_disk()
+	state_changed.emit()
+	return p
+
+func get_effective_bullet_id(placed_gun: Dictionary) -> String:
+	var ov: String = str(placed_gun.get("bullet_override_id", ""))
+	if not ov.is_empty() and not find_library_item("bullet", ov).is_empty():
+		return ov
+	var gun_item: Dictionary = find_library_item("gun", str(placed_gun.get("item_id", "")))
+	var bid: String = str(gun_item.get("bullet_id", "pulse_orb"))
+	if not find_library_item("bullet", bid).is_empty():
+		return bid
+	return "pulse_orb"
+
+func get_placed_slot(asset: Dictionary, pid: String) -> Dictionary:
+	var slots: Array = asset.get("placed_slots", [])
+	for s in slots:
+		if str((s as Dictionary).get("id", "")) == pid:
+			return s
+	return {}
+
+# ---------- COMPOSITING TO GODOT IMAGE ----------
+func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Image:
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return img
+	var fi: int = posmod(frame_idx, frames.size())
+	var fd: Dictionary = frames[fi]
+	var fl: Dictionary = fd.get("layers", {})
+	var px_map: Dictionary = fl.get(layer_id, {})
+	for key in px_map.keys():
+		var parts: PackedStringArray = str(key).split(",")
+		if parts.size() != 2:
+			continue
+		var px: int = int(parts[0])
+		var py: int = int(parts[1])
+		if px >= 0 and px < w and py >= 0 and py < h:
+			var hex: String = str(px_map[key])
+			if not hex.is_empty():
+				img.set_pixel(px, py, Color(hex))
+	return img
+
+func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "") -> Image:
+	ensure_frame_layers(asset)
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var out: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+
+	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "back"):
+		_blit_placed_slots(out, asset, frame_idx, "back")
+
+	if slot_z_filter.is_empty():
+		var layers: Array = asset.get("layers", [])
+		for i in range(layers.size() - 1, -1, -1):
+			var l: Dictionary = layers[i]
+			if not bool(l.get("visible", true)):
+				continue
+			var l_img: Image = make_layer_image(asset, frame_idx, str(l.get("id", "")))
+			out.blend_rect(l_img, Rect2i(0, 0, w, h), Vector2i.ZERO)
+
+	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "front"):
+		_blit_placed_slots(out, asset, frame_idx, "front")
+	return out
+
+func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_order: String) -> void:
+	var w: int = target.get_width()
+	var h: int = target.get_height()
+	var slots: Array = asset.get("placed_slots", [])
+	for s in slots:
+		var sd: Dictionary = s
+		if str(sd.get("z_order", "front")) != z_order:
+			continue
+		var st: String = str(sd.get("slot_type", ""))
+		var iid: String = str(sd.get("item_id", ""))
+		var item: Dictionary = find_library_item(st, iid)
+		if item.is_empty():
+			continue
+		var item_frames: Array = item.get("frames", [])
+		var s_fi: int = posmod(frame_idx, maxi(1, item_frames.size()))
+		var s_img: Image = render_asset_frame_image(item, s_fi, false)
+		var sw: int = s_img.get_width()
+		var sh: int = s_img.get_height()
+		var ax: int = int(sd.get("x", 0))
+		var ay: int = int(sd.get("y", 0))
+		var ox: int = ax - int(sw / 2.0)
+		var oy: int = ay - int(sh / 2.0)
+		_blend_clipped(target, s_img, ox, oy, w, h)
+		if bool(sd.get("mirror_x", false)):
+			var mx: int = w - 1 - ax
+			var m_img: Image = s_img.duplicate()
+			m_img.flip_x()
+			var mox: int = mx - int(sw / 2.0)
+			_blend_clipped(target, m_img, mox, oy, w, h)
+
+func _blend_clipped(dst: Image, src: Image, ox: int, oy: int, dw: int, dh: int) -> void:
+	var sw: int = src.get_width()
+	var sh: int = src.get_height()
+	for sy in range(sh):
+		var dy: int = oy + sy
+		if dy < 0 or dy >= dh:
+			continue
+		for sx in range(sw):
+			var dx: int = ox + sx
+			if dx < 0 or dx >= dw:
+				continue
+			var sc: Color = src.get_pixel(sx, sy)
+			if sc.a <= 0.001:
+				continue
+			var dc: Color = dst.get_pixel(dx, dy)
+			dst.set_pixel(dx, dy, dc.blend(sc))
+
+func get_gun_muzzles(asset: Dictionary) -> Array:
+	var out: Array = []
+	var w: int = int(asset.get("width", 32))
+	var slots: Array = asset.get("placed_slots", [])
+	for s in slots:
+		var sd: Dictionary = s
+		if str(sd.get("slot_type", "")) != "gun":
+			continue
+		var gx: int = int(sd.get("x", 0))
+		var gy: int = int(sd.get("y", 0))
+		var bid: String = get_effective_bullet_id(sd)
+		out.append({"pos": Vector2(gx, gy - 4), "bullet_id": bid})
+		if bool(sd.get("mirror_x", false)):
+			var mx: int = w - 1 - gx
+			if mx != gx:
+				out.append({"pos": Vector2(mx, gy - 4), "bullet_id": bid})
+	return out
+
+func render_spritesheet_image(asset: Dictionary, scale_mult: int = 1) -> Image:
+	var frames: Array = asset.get("frames", [])
+	var count: int = maxi(1, frames.size())
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var sheet: Image = Image.create_empty(w * count, h, false, Image.FORMAT_RGBA8)
+	for i in range(count):
+		var fi: Image = render_asset_frame_image(asset, i, true)
+		sheet.blit_rect(fi, Rect2i(0, 0, w, h), Vector2i(i * w, 0))
+	if scale_mult > 1:
+		sheet.resize(sheet.get_width() * scale_mult, sheet.get_height() * scale_mult, Image.INTERPOLATE_NEAREST)
+	return sheet
+
+# ---------- LAYER & FRAME HELPERS ----------
+func add_layer() -> void:
+	var asset: Dictionary = get_active_asset()
+	push_undo()
+	var layers: Array = asset["layers"]
+	var n: int = 1
+	var used: Dictionary = {}
+	for l in layers:
+		used[str((l as Dictionary).get("name", ""))] = true
+	while used.has("Layer %d" % n):
+		n += 1
+	var lid: String = next_id("layer")
+	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true})
+	ensure_frame_layers(asset)
+	active_layer_idx = 0
+	save_to_disk()
+	state_changed.emit()
+
+func move_layer(idx: int, delta: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset["layers"]
+	var target: int = idx + delta
+	if target < 0 or target >= layers.size():
+		return
+	push_undo()
+	var tmp: Dictionary = layers[idx]
+	layers[idx] = layers[target]
+	layers[target] = tmp
+	active_layer_idx = target
+	save_to_disk()
+	state_changed.emit()
+
+func duplicate_layer(idx: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset["layers"]
+	if idx < 0 or idx >= layers.size():
+		return
+	push_undo()
+	var src: Dictionary = layers[idx]
+	var src_id: String = str(src["id"])
+	var new_id: String = next_id("layer")
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src["name"]), "visible": true})
+	for f in (asset["frames"] as Array):
+		var fl: Dictionary = (f as Dictionary)["layers"]
+		fl[new_id] = (fl.get(src_id, {}) as Dictionary).duplicate(true)
+	active_layer_idx = idx
+	save_to_disk()
+	state_changed.emit()
+
+func merge_layer_down(idx: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset["layers"]
+	if idx < 0 or idx >= layers.size() - 1:
+		return
+	push_undo()
+	var top_id: String = str((layers[idx] as Dictionary)["id"])
+	var bot_id: String = str((layers[idx + 1] as Dictionary)["id"])
+	for f in (asset["frames"] as Array):
+		var fl: Dictionary = (f as Dictionary)["layers"]
+		var top_map: Dictionary = fl.get(top_id, {})
+		var bot_map: Dictionary = fl.get(bot_id, {})
+		for k in top_map.keys():
+			bot_map[k] = top_map[k]
+		fl.erase(top_id)
+	layers.remove_at(idx)
+	active_layer_idx = clampi(idx, 0, layers.size() - 1)
+	save_to_disk()
+	state_changed.emit()
+
+func delete_layer(idx: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset["layers"]
+	if layers.size() <= 1 or idx < 0 or idx >= layers.size():
+		return false
+	push_undo()
+	var lid: String = str((layers[idx] as Dictionary)["id"])
+	for f in (asset["frames"] as Array):
+		((f as Dictionary)["layers"] as Dictionary).erase(lid)
+	layers.remove_at(idx)
+	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func shift_active_layer(dx: int, dy: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var ld: Dictionary = get_active_layer_dict(asset)
+	var lid: String = str(ld["id"])
+	var fd: Dictionary = get_active_frame_dict(asset)
+	var src: Dictionary = fd["layers"][lid]
+	push_undo()
+	var moved: Dictionary = {}
+	for k in src.keys():
+		var parts: PackedStringArray = str(k).split(",")
+		if parts.size() != 2:
+			continue
+		var nx: int = int(parts[0]) + dx
+		var ny: int = int(parts[1]) + dy
+		if nx >= 0 and nx < w and ny >= 0 and ny < h:
+			moved["%d,%d" % [nx, ny]] = src[k]
+	fd["layers"][lid] = moved
+	save_to_disk()
+	state_changed.emit()
+
+func flip_active_layer(horizontal: bool) -> void:
+	var asset: Dictionary = get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var ld: Dictionary = get_active_layer_dict(asset)
+	var lid: String = str(ld["id"])
+	var fd: Dictionary = get_active_frame_dict(asset)
+	var src: Dictionary = fd["layers"][lid]
+	push_undo()
+	var flipped: Dictionary = {}
+	for k in src.keys():
+		var parts: PackedStringArray = str(k).split(",")
+		if parts.size() != 2:
+			continue
+		var x: int = int(parts[0])
+		var y: int = int(parts[1])
+		var nx: int = (w - 1 - x) if horizontal else x
+		var ny: int = y if horizontal else (h - 1 - y)
+		flipped["%d,%d" % [nx, ny]] = src[k]
+	fd["layers"][lid] = flipped
+	save_to_disk()
+	state_changed.emit()
+
+func add_frame(duplicate_current: bool = false) -> void:
+	var asset: Dictionary = get_active_asset()
+	push_undo()
+	var frames: Array = asset["frames"]
+	var new_f: Dictionary = {"layers": {}}
+	if duplicate_current and active_frame_idx < frames.size():
+		new_f = (frames[active_frame_idx] as Dictionary).duplicate(true)
+	frames.insert(active_frame_idx + 1, new_f)
+	ensure_frame_layers(asset)
+	active_frame_idx += 1
+	save_to_disk()
+	state_changed.emit()
+
+func delete_frame(idx: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	var frames: Array = asset["frames"]
+	if frames.size() <= 1 or idx < 0 or idx >= frames.size():
+		return false
+	push_undo()
+	frames.remove_at(idx)
+	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func move_frame(idx: int, delta: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	var frames: Array = asset["frames"]
+	var target: int = idx + delta
+	if target < 0 or target >= frames.size():
+		return
+	push_undo()
+	var tmp: Dictionary = frames[idx]
+	frames[idx] = frames[target]
+	frames[target] = tmp
+	active_frame_idx = target
+	save_to_disk()
+	state_changed.emit()
+
+func resize_active_asset(new_w: int, new_h: int) -> void:
+	var asset: Dictionary = get_active_asset()
+	push_undo()
+	var cw: int = clampi(new_w, 8, 64)
+	var ch: int = clampi(new_h, 8, 64)
+	asset["width"] = cw
+	asset["height"] = ch
+	for f in (asset["frames"] as Array):
+		var fl: Dictionary = (f as Dictionary)["layers"]
+		for lid in fl.keys():
+			var old_m: Dictionary = fl[lid]
+			var new_m: Dictionary = {}
+			for k in old_m.keys():
+				var parts: PackedStringArray = str(k).split(",")
+				if parts.size() == 2 and int(parts[0]) < cw and int(parts[1]) < ch:
+					new_m[k] = old_m[k]
+			fl[lid] = new_m
+	save_to_disk()
+	state_changed.emit()
+
+func add_custom_profile(prof_name: String, w: int, h: int) -> String:
+	var pid: String = next_id("prof")
+	var data: Dictionary = Presets.make_asset_frames(clampi(w, 8, 64), clampi(h, 8, 64), ["Layer 1"], [{}, {}], 8)
+	data["name"] = prof_name if not prof_name.is_empty() else "Custom %d" % (profile_order.size() + 1)
+	data["type"] = "custom"
+	data["placed_slots"] = []
+	profiles[pid] = data
+	profile_order.append(pid)
+	active_profile_id = pid
+	editing_slot = {}
+	active_layer_idx = 0
+	active_frame_idx = 0
+	save_to_disk()
+	state_changed.emit()
+	return pid
+
+# ---------- TEMPLATES ----------
+func save_current_as_template(tpl_name: String) -> void:
+	var src: Dictionary = get_active_asset().duplicate(true)
+	src["id"] = next_id("tpl")
+	src["name"] = tpl_name if not tpl_name.is_empty() else "Custom Ship %d" % (custom_templates.size() + 1)
+	src["premade"] = false
+	custom_templates.append(src)
+	save_to_disk()
+	state_changed.emit()
+
+func load_template_into_active(tpl: Dictionary) -> void:
+	if is_editing_slot():
+		finish_edit_slot()
+	push_undo()
+	var old_name: String = str(profiles[active_profile_id].get("name", "Ship"))
+	var loaded: Dictionary = tpl.duplicate(true)
+	loaded["name"] = old_name
+	loaded["type"] = profiles[active_profile_id].get("type", "ship")
+	loaded.erase("premade")
+	profiles[active_profile_id] = loaded
+	active_layer_idx = 0
+	active_frame_idx = 0
+	save_to_disk()
+	state_changed.emit()
+
+# ---------- EXPORT / IMPORT JSON ----------
+func export_asset_json(asset: Dictionary) -> String:
+	var payload: Dictionary = {
+		"format": "starforge.asset.v2",
+		"name": str(asset.get("name", "Asset")),
+		"width": int(asset.get("width", 32)),
+		"height": int(asset.get("height", 32)),
+		"fps": int(asset.get("fps", 8)),
+		"layers": asset.get("layers", []),
+		"frames": asset.get("frames", []),
+		"placed_slots": asset.get("placed_slots", []),
+	}
+	if asset.has("bullet_id"):
+		payload["bullet_id"] = str(asset["bullet_id"])
+	return JSON.stringify(payload, "  ")
+
+func export_bundle_json() -> String:
+	var payload: Dictionary = {
+		"format": "starforge.bundle.v2",
+		"profiles": profiles,
+		"profile_order": profile_order,
+		"libraries": libraries,
+		"custom_templates": custom_templates,
+		"palette": palette,
+		"radial_config": radial_config,
+	}
+	return JSON.stringify(payload, "  ")
+
+func import_json_text(raw: String) -> String:
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return "ERROR: Invalid JSON object."
+	var d: Dictionary = parsed
+	var fmt: String = str(d.get("format", ""))
+	if fmt == "starforge.bundle.v2":
+		_apply_bundle(d)
+		save_to_disk()
+		state_changed.emit()
+		return "Imported full project bundle."
+	if fmt == "starforge.asset.v2" or d.has("frames"):
+		push_undo()
+		var dest: Dictionary = get_active_asset()
+		dest["width"] = clampi(int(d.get("width", 32)), 8, 64)
+		dest["height"] = clampi(int(d.get("height", 32)), 8, 64)
+		dest["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
+		dest["layers"] = d.get("layers", [{"id": "layer_1", "name": "Layer 1", "visible": true}])
+		dest["frames"] = d.get("frames", [{"layers": {}}])
+		dest["placed_slots"] = d.get("placed_slots", [])
+		ensure_frame_layers(dest)
+		active_layer_idx = 0
+		active_frame_idx = 0
+		save_to_disk()
+		state_changed.emit()
+		return "Imported asset (v2)."
+	if d.has("layers") and typeof(d["layers"]) == TYPE_DICTIONARY:
+		# Upgrade legacy v1 single-frame sparse JSON
+		push_undo()
+		var legacy_layers: Dictionary = d["layers"]
+		var new_layers: Array = []
+		var fl: Dictionary = {}
+		var idx: int = 1
+		for k in legacy_layers.keys():
+			var lid: String = "layer_%d" % idx
+			new_layers.append({"id": lid, "name": "Layer %d" % idx, "visible": true})
+			fl[lid] = legacy_layers[k]
+			idx += 1
+		var dest_v1: Dictionary = get_active_asset()
+		dest_v1["width"] = clampi(int(d.get("width", 32)), 8, 64)
+		dest_v1["height"] = clampi(int(d.get("height", 32)), 8, 64)
+		dest_v1["layers"] = new_layers
+		dest_v1["frames"] = [{"layers": fl}]
+		ensure_frame_layers(dest_v1)
+		active_layer_idx = 0
+		active_frame_idx = 0
+		save_to_disk()
+		state_changed.emit()
+		return "Upgraded & imported legacy v1 asset."
+	return "ERROR: Unrecognized Starforge JSON schema."
+
+# ---------- DISK PERSISTENCE ----------
+func save_to_disk() -> void:
+	var payload: Dictionary = {
+		"version": SCHEMA_VERSION,
+		"profiles": profiles,
+		"profile_order": profile_order,
+		"active_profile_id": active_profile_id,
+		"libraries": libraries,
+		"custom_templates": custom_templates,
+		"palette": palette,
+		"active_color": active_color,
+		"sym_x": sym_x,
+		"sym_y": sym_y,
+		"show_grid": show_grid,
+		"onion_skin": onion_skin,
+		"layout_override": layout_override,
+		"radial_config": radial_config,
+	}
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(payload))
+		f.close()
+
+func load_from_disk() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var txt: String = f.get_as_text()
+	f.close()
+	var parsed: Variant = JSON.parse_string(txt)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	_apply_bundle(parsed)
+
+func _apply_bundle(d: Dictionary) -> void:
+	if d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty():
+		profiles = d["profiles"]
+	if d.has("profile_order") and typeof(d["profile_order"]) == TYPE_ARRAY and not (d["profile_order"] as Array).is_empty():
+		profile_order = d["profile_order"]
+	if d.has("active_profile_id") and profiles.has(str(d["active_profile_id"])):
+		active_profile_id = str(d["active_profile_id"])
+	if d.has("libraries") and typeof(d["libraries"]) == TYPE_DICTIONARY:
+		var libs: Dictionary = d["libraries"]
+		for st in ["thruster", "gun", "accessory", "bullet"]:
+			if libs.has(st) and typeof(libs[st]) == TYPE_ARRAY and not (libs[st] as Array).is_empty():
+				libraries[st] = libs[st]
+	if d.has("custom_templates") and typeof(d["custom_templates"]) == TYPE_ARRAY:
+		custom_templates = d["custom_templates"]
+	if d.has("palette") and typeof(d["palette"]) == TYPE_ARRAY and not (d["palette"] as Array).is_empty():
+		palette = d["palette"]
+	if d.has("active_color"):
+		active_color = str(d["active_color"])
+	if d.has("sym_x"):
+		sym_x = bool(d["sym_x"])
+	if d.has("sym_y"):
+		sym_y = bool(d["sym_y"])
+	if d.has("show_grid"):
+		show_grid = bool(d["show_grid"])
+	if d.has("onion_skin"):
+		onion_skin = bool(d["onion_skin"])
+	if d.has("layout_override"):
+		layout_override = str(d["layout_override"])
+	if d.has("radial_config") and typeof(d["radial_config"]) == TYPE_DICTIONARY:
+		radial_config = d["radial_config"]
+	for pid in profiles.keys():
+		ensure_frame_layers(profiles[pid])

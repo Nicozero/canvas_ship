@@ -1,0 +1,530 @@
+extends Control
+## Crisp nearest-neighbor pixel editor canvas with Bresenham strokes, shapes,
+## symmetry X/Y, onion skin, placed slots, pinch-zoom/pan, and slot drag mode.
+
+const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+
+signal pixels_modified
+signal color_picked(hex: String)
+signal context_requested(global_pos: Vector2)
+signal status_notice(msg: String)
+signal zoom_changed(zoom_val: float)
+signal slot_moved(placed_id: String, nx: int, ny: int)
+
+var state: RefCounted = null
+var zoom: float = 1.0
+var pan_offset: Vector2 = Vector2.ZERO
+
+# Internal drawing state
+var _grid_rect: Rect2 = Rect2(0, 0, 100, 100)
+var _cell_size: float = 12.0
+var _drawing: bool = false
+var _panning: bool = false
+var _dragging_slot: bool = false
+var _last_px: Vector2i = Vector2i(-1, -1)
+var _start_px: Vector2i = Vector2i(-1, -1)
+var _hover_px: Vector2i = Vector2i(-1, -1)
+var _last_pan_pos: Vector2 = Vector2.ZERO
+var _undo_pushed_for_stroke: bool = false
+var _slot_drag_start_px: Vector2i = Vector2i.ZERO
+var _slot_orig_pos: Vector2i = Vector2i.ZERO
+
+# Multi-touch pinch state
+var _touches: Dictionary = {}
+var _pinch_active: bool = false
+var _pinch_start_dist: float = 1.0
+var _pinch_start_zoom: float = 1.0
+var _pinch_last_center: Vector2 = Vector2.ZERO
+
+# Cached textures for crisp rendering
+var _checker_tex: ImageTexture = null
+var _back_slots_tex: ImageTexture = null
+var _active_layers_tex: ImageTexture = null
+var _front_slots_tex: ImageTexture = null
+var _onion_tex: ImageTexture = null
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	clip_contents = true
+	resized.connect(_on_resized)
+	_build_checker_texture()
+
+func setup(studio_state: RefCounted) -> void:
+	state = studio_state
+	refresh_textures()
+	fit_view()
+
+func _on_resized() -> void:
+	_update_grid_rect()
+	queue_redraw()
+
+func fit_view() -> void:
+	zoom = 1.0
+	pan_offset = Vector2.ZERO
+	_update_grid_rect()
+	zoom_changed.emit(zoom)
+	queue_redraw()
+
+func set_zoom_factor(z: float) -> void:
+	zoom = clampf(z, 0.5, 8.0)
+	_update_grid_rect()
+	zoom_changed.emit(zoom)
+	queue_redraw()
+
+func refresh_textures() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var fi: int = int(state.active_frame_idx)
+
+	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
+	_back_slots_tex = ImageTexture.create_from_image(back_img)
+
+	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
+	_active_layers_tex = ImageTexture.create_from_image(mid_img)
+
+	var front_img: Image = state.render_asset_frame_image(asset, fi, true, "front")
+	_front_slots_tex = ImageTexture.create_from_image(front_img)
+
+	var frames: Array = asset.get("frames", [])
+	if state.onion_skin and frames.size() > 1:
+		var prev_fi: int = posmod(fi - 1, frames.size())
+		var prev_img: Image = state.render_asset_frame_image(asset, prev_fi, false)
+		_onion_tex = ImageTexture.create_from_image(prev_img)
+	else:
+		_onion_tex = null
+
+	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
+		_build_checker_texture(w, h)
+	_update_grid_rect()
+	queue_redraw()
+
+func _build_checker_texture(w: int = 32, h: int = 32) -> void:
+	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	var c1: Color = Color("#131b2b")
+	var c2: Color = Color("#1b253a")
+	for y in range(h):
+		for x in range(w):
+			img.set_pixel(x, y, c1 if ((x + y) % 2 == 0) else c2)
+	_checker_tex = ImageTexture.create_from_image(img)
+
+func _update_grid_rect() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var w: float = float(maxi(1, int(asset.get("width", 32))))
+	var h: float = float(maxi(1, int(asset.get("height", 32))))
+	var pad: float = 28.0
+	var avail_w: float = maxf(64.0, size.x - pad * 2.0)
+	var avail_h: float = maxf(64.0, size.y - pad * 2.0)
+	var base_cell: float = minf(avail_w / w, avail_h / h)
+	_cell_size = maxf(2.0, base_cell * zoom)
+	var gw: float = w * _cell_size
+	var gh: float = h * _cell_size
+	var gx: float = (size.x - gw) * 0.5 + pan_offset.x
+	var gy: float = (size.y - gh) * 0.5 + pan_offset.y
+	_grid_rect = Rect2(gx, gy, gw, gh)
+
+func _screen_to_pixel(pos: Vector2) -> Vector2i:
+	if state == null:
+		return Vector2i(-1, -1)
+	var asset: Dictionary = state.get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var px: int = int(floor((pos.x - _grid_rect.position.x) / _cell_size))
+	var py: int = int(floor((pos.y - _grid_rect.position.y) / _cell_size))
+	if px < 0 or px >= w or py < 0 or py >= h:
+		return Vector2i(-1, -1)
+	return Vector2i(px, py)
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#070b13"))
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+
+	# Outer shadow & crisp frame
+	draw_rect(_grid_rect.grow(2.0), Color("#2c3e5e"), false, 2.0)
+	if _checker_tex != null:
+		draw_texture_rect(_checker_tex, _grid_rect, false)
+	if _onion_tex != null:
+		draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.30))
+	if _back_slots_tex != null:
+		draw_texture_rect(_back_slots_tex, _grid_rect, false)
+	if _active_layers_tex != null:
+		draw_texture_rect(_active_layers_tex, _grid_rect, false)
+	if _front_slots_tex != null:
+		draw_texture_rect(_front_slots_tex, _grid_rect, false)
+
+	# Shape drag live preview
+	if _drawing and state.active_tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
+		var preview_pts: Array = _compute_shape_points(state.active_tool, _start_px, _hover_px)
+		var col: Color = Color(state.active_color)
+		col.a = 0.82
+		for pt in preview_pts:
+			var pv: Vector2i = pt
+			var pr: Rect2 = Rect2(
+				_grid_rect.position.x + float(pv.x) * _cell_size,
+				_grid_rect.position.y + float(pv.y) * _cell_size,
+				_cell_size, _cell_size
+			)
+			draw_rect(pr, col)
+
+	# Pixel grid overlay
+	if state.show_grid and _cell_size >= 5.0:
+		var grid_col: Color = Color(1.0, 1.0, 1.0, 0.08)
+		for gx in range(1, w):
+			var lx: float = _grid_rect.position.x + float(gx) * _cell_size
+			draw_line(Vector2(lx, _grid_rect.position.y), Vector2(lx, _grid_rect.end.y), grid_col, 1.0)
+		for gy in range(1, h):
+			var ly: float = _grid_rect.position.y + float(gy) * _cell_size
+			draw_line(Vector2(_grid_rect.position.x, ly), Vector2(_grid_rect.end.x, ly), grid_col, 1.0)
+
+	# Symmetry guide lines
+	if state.sym_x:
+		var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
+		draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+	if state.sym_y:
+		var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
+		draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+
+	# Highlight selected placed slot anchor(s)
+	var sel_id: String = str(state.selected_placed_id)
+	if not sel_id.is_empty():
+		var sd: Dictionary = state.get_placed_slot(asset, sel_id)
+		if not sd.is_empty():
+			var ax: int = int(sd.get("x", 0))
+			var ay: int = int(sd.get("y", 0))
+			_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
+			if bool(sd.get("mirror_x", false)):
+				_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
+
+func _draw_anchor_marker(px: int, py: int, color: Color) -> void:
+	var c: Vector2 = Vector2(
+		_grid_rect.position.x + (float(px) + 0.5) * _cell_size,
+		_grid_rect.position.y + (float(py) + 0.5) * _cell_size
+	)
+	var r: float = maxf(6.0, _cell_size * 0.9)
+	draw_arc(c, r, 0.0, TAU, 24, color, 2.0)
+	draw_line(c + Vector2(-r - 3, 0), c + Vector2(r + 3, 0), color, 1.2)
+	draw_line(c + Vector2(0, -r - 3), c + Vector2(0, r + 3), color, 1.2)
+
+func _gui_input(event: InputEvent) -> void:
+	if state == null:
+		return
+
+	# Touch events (Android primary)
+	if event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event
+		if st.pressed:
+			_touches[st.index] = st.position
+			if _touches.size() >= 2:
+				_begin_pinch()
+			elif _touches.size() == 1:
+				_pointer_down(st.position)
+		else:
+			_touches.erase(st.index)
+			if _pinch_active:
+				if _touches.size() < 2:
+					_pinch_active = false
+			else:
+				_pointer_up(st.position)
+		accept_event()
+		return
+
+	if event is InputEventScreenDrag:
+		var sd: InputEventScreenDrag = event
+		_touches[sd.index] = sd.position
+		if _touches.size() >= 2:
+			_update_pinch()
+		elif not _pinch_active:
+			_pointer_move(sd.position)
+		accept_event()
+		return
+
+	# Mouse events (Desktop + non-emulated)
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event
+		if mb.device == -1 or _touches.size() > 0:
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			set_zoom_factor(zoom * 1.15)
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			set_zoom_factor(zoom / 1.15)
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			context_requested.emit(get_global_transform() * mb.position)
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_panning = mb.pressed
+			_last_pan_pos = mb.position
+			accept_event()
+			return
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_pointer_down(mb.position)
+			else:
+				_pointer_up(mb.position)
+			accept_event()
+			return
+
+	if event is InputEventMouseMotion:
+		var mm: InputEventMouseMotion = event
+		if mm.device == -1 or _touches.size() > 0:
+			return
+		_pointer_move(mm.position)
+
+func _begin_pinch() -> void:
+	_drawing = false
+	_dragging_slot = false
+	_panning = false
+	_pinch_active = true
+	var vals: Array = _touches.values()
+	var p0: Vector2 = vals[0]
+	var p1: Vector2 = vals[1]
+	_pinch_start_dist = maxf(10.0, p0.distance_to(p1))
+	_pinch_start_zoom = zoom
+	_pinch_last_center = (p0 + p1) * 0.5
+
+func _update_pinch() -> void:
+	var vals: Array = _touches.values()
+	if vals.size() < 2:
+		return
+	var p0: Vector2 = vals[0]
+	var p1: Vector2 = vals[1]
+	var dist: float = maxf(10.0, p0.distance_to(p1))
+	var center: Vector2 = (p0 + p1) * 0.5
+	var ratio: float = dist / _pinch_start_dist
+	pan_offset += (center - _pinch_last_center)
+	_pinch_last_center = center
+	set_zoom_factor(_pinch_start_zoom * ratio)
+
+func _pointer_down(pos: Vector2) -> void:
+	var tool: String = str(state.active_tool)
+	if tool == "pan":
+		_panning = true
+		_last_pan_pos = pos
+		return
+
+	var px: Vector2i = _screen_to_pixel(pos)
+	if px.x < 0:
+		return
+
+	if tool == "slot_move":
+		var asset: Dictionary = state.get_active_asset()
+		var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
+		if sd.is_empty():
+			status_notice.emit("Select a placed slot in the Slots tab first.")
+			return
+		state.push_undo()
+		_dragging_slot = true
+		_slot_drag_start_px = px
+		_slot_orig_pos = Vector2i(int(sd.get("x", 0)), int(sd.get("y", 0)))
+		return
+
+	if tool == "pick":
+		_sample_color(px)
+		return
+
+	var active_layer: Dictionary = state.get_active_layer_dict(state.get_active_asset())
+	if not bool(active_layer.get("visible", true)):
+		status_notice.emit("Active layer is hidden. Tap eye icon to unhide.")
+		return
+
+	_drawing = true
+	_undo_pushed_for_stroke = false
+	_start_px = px
+	_hover_px = px
+	_last_px = px
+
+	if tool == "fill":
+		state.push_undo()
+		_flood_fill(px, str(state.active_color))
+		_drawing = false
+		state.save_to_disk()
+		refresh_textures()
+		pixels_modified.emit()
+		return
+
+	if tool in ["brush", "erase"]:
+		state.push_undo()
+		_undo_pushed_for_stroke = true
+		_stamp_pixel(px, "" if tool == "erase" else str(state.active_color))
+		refresh_textures()
+
+func _pointer_move(pos: Vector2) -> void:
+	if _panning:
+		pan_offset += (pos - _last_pan_pos)
+		_last_pan_pos = pos
+		_update_grid_rect()
+		queue_redraw()
+		return
+
+	var px: Vector2i = _screen_to_pixel(pos)
+	if _dragging_slot:
+		if px.x >= 0:
+			var asset: Dictionary = state.get_active_asset()
+			var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
+			if not sd.is_empty():
+				var w: int = int(asset.get("width", 32))
+				var h: int = int(asset.get("height", 32))
+				var nx: int = clampi(_slot_orig_pos.x + (px.x - _slot_drag_start_px.x), 0, w - 1)
+				var ny: int = clampi(_slot_orig_pos.y + (px.y - _slot_drag_start_px.y), 0, h - 1)
+				sd["x"] = nx
+				sd["y"] = ny
+				refresh_textures()
+				slot_moved.emit(str(sd["id"]), nx, ny)
+		return
+
+	if not _drawing:
+		return
+	if px.x < 0:
+		return
+	_hover_px = px
+	var tool: String = str(state.active_tool)
+	if tool in ["line", "rect", "rect_fill"]:
+		queue_redraw()
+		return
+	if tool in ["brush", "erase"]:
+		var col: String = "" if tool == "erase" else str(state.active_color)
+		var pts: Array = _bresenham(_last_px, px)
+		for p in pts:
+			_stamp_pixel(p, col)
+		_last_px = px
+		refresh_textures()
+
+func _pointer_up(_pos: Vector2) -> void:
+	if _panning:
+		_panning = false
+		return
+	if _dragging_slot:
+		_dragging_slot = false
+		state.save_to_disk()
+		pixels_modified.emit()
+		return
+	if not _drawing:
+		return
+	var tool: String = str(state.active_tool)
+	if tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
+		state.push_undo()
+		var pts: Array = _compute_shape_points(tool, _start_px, _hover_px)
+		for pt in pts:
+			_stamp_pixel(pt, str(state.active_color))
+		refresh_textures()
+		state.save_to_disk()
+		pixels_modified.emit()
+	elif _undo_pushed_for_stroke:
+		state.save_to_disk()
+		pixels_modified.emit()
+	_drawing = false
+	_undo_pushed_for_stroke = false
+	queue_redraw()
+
+func _stamp_pixel(pt: Vector2i, hex_color: String) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var px_map: Dictionary = state.get_active_pixel_map(asset)
+	var coords: Array = [pt]
+	if state.sym_x:
+		coords.append(Vector2i(w - 1 - pt.x, pt.y))
+	if state.sym_y:
+		coords.append(Vector2i(pt.x, h - 1 - pt.y))
+	if state.sym_x and state.sym_y:
+		coords.append(Vector2i(w - 1 - pt.x, h - 1 - pt.y))
+	for c in coords:
+		var v: Vector2i = c
+		if v.x < 0 or v.x >= w or v.y < 0 or v.y >= h:
+			continue
+		var key: String = "%d,%d" % [v.x, v.y]
+		if hex_color.is_empty():
+			px_map.erase(key)
+		else:
+			px_map[key] = hex_color
+
+func _sample_color(pt: Vector2i) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+	if pt.x < 0 or pt.y < 0 or pt.x >= img.get_width() or pt.y >= img.get_height():
+		return
+	var col: Color = img.get_pixel(pt.x, pt.y)
+	if col.a > 0.05:
+		var hex: String = "#" + col.to_html(false)
+		state.active_color = hex
+		color_picked.emit(hex)
+		status_notice.emit("Picked %s" % hex.to_upper())
+
+func _flood_fill(start: Vector2i, hex_color: String) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var w: int = int(asset.get("width", 32))
+	var h: int = int(asset.get("height", 32))
+	var px_map: Dictionary = state.get_active_pixel_map(asset)
+	var s_key: String = "%d,%d" % [start.x, start.y]
+	var target_col: String = str(px_map.get(s_key, ""))
+	if target_col.to_lower() == hex_color.to_lower():
+		return
+	var queue: Array = [start]
+	var visited: Dictionary = {s_key: true}
+	var head: int = 0
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		var c_key: String = "%d,%d" % [cur.x, cur.y]
+		var cur_col: String = str(px_map.get(c_key, ""))
+		if cur_col.to_lower() != target_col.to_lower():
+			continue
+		_stamp_pixel(cur, hex_color)
+		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nxt: Vector2i = cur + dir
+			if nxt.x >= 0 and nxt.x < w and nxt.y >= 0 and nxt.y < h:
+				var nk: String = "%d,%d" % [nxt.x, nxt.y]
+				if not visited.has(nk):
+					visited[nk] = true
+					queue.append(nxt)
+
+func _bresenham(a: Vector2i, b: Vector2i) -> Array:
+	var pts: Array = []
+	var x0: int = a.x
+	var y0: int = a.y
+	var x1: int = b.x
+	var y1: int = b.y
+	var dx: int = absi(x1 - x0)
+	var dy: int = -absi(y1 - y0)
+	var sx: int = 1 if x0 < x1 else -1
+	var sy: int = 1 if y0 < y1 else -1
+	var err: int = dx + dy
+	while true:
+		pts.append(Vector2i(x0, y0))
+		if x0 == x1 and y0 == y1:
+			break
+		var e2: int = 2 * err
+		if e2 >= dy:
+			err += dy
+			x0 += sx
+		if e2 <= dx:
+			err += dx
+			y0 += sy
+	return pts
+
+func _compute_shape_points(tool: String, a: Vector2i, b: Vector2i) -> Array:
+	if tool == "line":
+		return _bresenham(a, b)
+	var pts: Array = []
+	var min_x: int = mini(a.x, b.x)
+	var max_x: int = maxi(a.x, b.x)
+	var min_y: int = mini(a.y, b.y)
+	var max_y: int = maxi(a.y, b.y)
+	for y in range(min_y, max_y + 1):
+		for x in range(min_x, max_x + 1):
+			if tool == "rect_fill" or x == min_x or x == max_x or y == min_y or y == max_y:
+				pts.append(Vector2i(x, y))
+	return pts

@@ -1,0 +1,45 @@
+# STARFORGE Asset Studio (Godot 4.7)
+
+Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.7** (`GL Compatibility` renderer).
+
+## How to Open on Android (Godot 4.7 Editor)
+1. Extract `starforge_godot47.zip` into a folder on your device (e.g. `Documents/starforge_godot47`).
+2. Open **Godot 4.7** on Android -> tap **Import** -> select `project.godot` inside the extracted folder.
+3. Let Godot generate `.godot/` and `.uid` files automatically on first open, then press **Play (▶)** to launch.
+
+## Project Structure (Modular — Edit 1 File at a Time)
+```text
+starforge_godot47/
+├── project.godot              # Godot 4.7 settings (GL Compatibility, Nearest filter, Sensor orientation)
+├── icon.svg                   # App icon
+├── scenes/
+│   └── main.tscn              # Entry scene loading scripts/main.gd
+└── scripts/
+    ├── main.gd                # Top bar, Portrait/Landscape reflow, Inspector, Frame Strip, wiring
+    ├── core/
+    │   ├── theme_factory.gd   # Colors, StyleBoxFlat builders, touch-sized button helpers
+    │   ├── presets.gd         # 5 Ships, 3 Thrusters, 3 Guns, 4 Accessories, 4 Bullets (2 frames each)
+    │   └── state.gd           # Data model, Undo/Redo, user:// save/load, compositing, JSON I/O
+    └── ui/
+        ├── tooltip_manager.gd     # 450ms Android Hold-to-Show button descriptions
+        ├── pixel_canvas.gd        # Nearest-neighbor canvas, Bresenham brush, shapes, pinch-zoom
+        ├── radial_button.gd       # Floating corner radial Tools & Palette buttons + swipe shortcuts
+        ├── context_menu.gd        # Reusable ⋯ popup menu (toggles, steppers, D-pad, 2-tap confirm)
+        ├── slot_picker_modal.gd   # Thruster/Gun/Accessory/Bullet browser + Gun->Bullet linking
+        ├── template_modal.gd      # 5 premade + custom ship templates
+        ├── radial_editor_modal.gd # Customize swipe directions, sensitivity, and labels
+        ├── io_modal.gd            # JSON v2/v1 import/export, PNG & Spritesheet export, GDScript helper
+        └── playtest_overlay.gd    # Fullscreen mini-shmup sandbox firing each gun's linked bullet
+```
+
+## Key Features Included
+- **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
+- **Generic Reorderable Layers** (`Layer 1`, `Layer 2`, …), visibility, duplicate, merge down, flip H/V, 1px shift D-pad, delete (2-tap confirm)
+- **Real Frame-by-Frame Animation** (`F1`, `F2`, …), Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
+- **Unified Slots** (`Thruster`, `Gun`, `Accessory`) — single-tap buttons open the library directly
+- **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
+- **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts
+- **5 Animated Premade Ship Templates** + save custom templates
+- **Hold-to-Show Button Descriptions** (`450ms` long-press)
+- **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
+- **Export/Import** — saves JSON / PNG / horizontal Spritesheet PNG to `user://exports/` + Clipboard copy/paste + Godot `SpriteFrames` helper snippet

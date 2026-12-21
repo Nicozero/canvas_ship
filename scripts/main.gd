@@ -1,0 +1,967 @@
+extends Control
+## STARFORGE // Asset Studio — Modular Godot 4.7 Android-first orchestrator.
+## Dynamically reflows between Portrait and Landscape layouts while sharing one UI tree.
+
+const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+const Presets = preload("res://scripts/core/presets.gd")
+const StudioState = preload("res://scripts/core/state.gd")
+const PixelCanvas = preload("res://scripts/ui/pixel_canvas.gd")
+const RadialButton = preload("res://scripts/ui/radial_button.gd")
+const TooltipManager = preload("res://scripts/ui/tooltip_manager.gd")
+const ContextMenu = preload("res://scripts/ui/context_menu.gd")
+const SlotPickerModal = preload("res://scripts/ui/slot_picker_modal.gd")
+const TemplateModal = preload("res://scripts/ui/template_modal.gd")
+const RadialEditorModal = preload("res://scripts/ui/radial_editor_modal.gd")
+const IOModal = preload("res://scripts/ui/io_modal.gd")
+const PlaytestOverlay = preload("res://scripts/ui/playtest_overlay.gd")
+
+const TOOL_ITEMS: Array = [
+	{"id": "brush", "label": "Draw"},
+	{"id": "erase", "label": "Erase"},
+	{"id": "fill", "label": "Fill"},
+	{"id": "pick", "label": "Pick"},
+	{"id": "line", "label": "Line"},
+	{"id": "rect", "label": "Rect"},
+	{"id": "rect_fill", "label": "Box"},
+	{"id": "pan", "label": "Pan"},
+	{"id": "slot_move", "label": "Move"},
+]
+
+var state: StudioState
+var tooltips: TooltipManager
+var ctx_menu: ContextMenu
+var slot_picker: SlotPickerModal
+var tpl_modal: TemplateModal
+var radial_modal: RadialEditorModal
+var io_modal: IOModal
+var playtest: PlaytestOverlay
+
+# Root layout containers
+var _root_vb: VBoxContainer
+var _workspace: BoxContainer # Swaps orientation via BoxContainer.vertical
+var _canvas_host: Control
+var _side_panel: PanelContainer
+var _side_vb: VBoxContainer
+
+# Top bar
+var _profile_btn: Button
+var _undo_btn: Button
+var _redo_btn: Button
+var _play_btn: Button
+var _top_more_btn: Button
+
+# Edit-slot banner
+var _edit_banner: PanelContainer
+var _edit_name_input: LineEdit
+var _edit_bullet_chip: Button
+
+# Canvas & floating widgets
+var _pixel_canvas: PixelCanvas
+var _radial_tools: RadialButton
+var _radial_pal: RadialButton
+var _preview_card: PanelContainer
+var _preview_tex: TextureRect
+var _preview_open: bool = true
+
+# Frame strip
+var _frame_play_btn: Button
+var _frame_scroll_box: HBoxContainer
+var _frame_add_btn: Button
+var _frame_more_btn: Button
+
+# Inspector
+var _tab_layers_btn: Button
+var _tab_slots_btn: Button
+var _inspector_list: VBoxContainer
+var _inspector_tab: String = "layers" # "layers" or "slots"
+
+# Toast
+var _toast_panel: PanelContainer
+var _toast_lbl: Label
+var _toast_timer: float = 0.0
+
+# Animation playback
+var _anim_playing: bool = false
+var _anim_accum: float = 0.0
+var _preview_accum: float = 0.0
+var _preview_frame: int = 0
+
+func _ready() -> void:
+	theme = ThemeFactory.make_app_theme()
+	state = StudioState.new()
+	state.state_changed.connect(_sync_all)
+	state.status_message.connect(_show_toast)
+
+	var bg: ColorRect = ColorRect.new()
+	bg.color = ThemeFactory.BG_ROOT
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+
+	_init_overlays()
+	_build_ui()
+	resized.connect(_apply_layout_orientation)
+	_apply_layout_orientation()
+	_sync_all()
+
+func _init_overlays() -> void:
+	tooltips = TooltipManager.new()
+	add_child(tooltips)
+
+	ctx_menu = ContextMenu.new()
+	add_child(ctx_menu)
+
+	slot_picker = SlotPickerModal.new()
+	add_child(slot_picker)
+	slot_picker.setup(state)
+	slot_picker.library_changed.connect(_sync_all)
+	slot_picker.edit_requested.connect(_on_edit_slot_item)
+	slot_picker.place_requested.connect(_on_place_slot_item)
+
+	tpl_modal = TemplateModal.new()
+	add_child(tpl_modal)
+	tpl_modal.setup(state)
+	tpl_modal.template_loaded.connect(_on_template_loaded)
+
+	radial_modal = RadialEditorModal.new()
+	add_child(radial_modal)
+	radial_modal.setup(state)
+	radial_modal.shortcuts_saved.connect(_sync_radials)
+
+	io_modal = IOModal.new()
+	add_child(io_modal)
+	io_modal.setup(state)
+	io_modal.data_imported.connect(func(msg: String) -> void:
+		_show_toast(msg)
+		_sync_all()
+	)
+
+	playtest = PlaytestOverlay.new()
+	add_child(playtest)
+	playtest.setup(state)
+
+func _build_ui() -> void:
+	var safe_margin: MarginContainer = MarginContainer.new()
+	safe_margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	safe_margin.add_theme_constant_override("margin_left", 6)
+	safe_margin.add_theme_constant_override("margin_right", 6)
+	safe_margin.add_theme_constant_override("margin_top", 6)
+	safe_margin.add_theme_constant_override("margin_bottom", 6)
+	add_child(safe_margin)
+
+	_root_vb = VBoxContainer.new()
+	_root_vb.add_theme_constant_override("separation", 6)
+	safe_margin.add_child(_root_vb)
+
+	_build_top_bar(_root_vb)
+	_build_edit_banner(_root_vb)
+
+	_workspace = BoxContainer.new()
+	_workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_workspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_workspace.add_theme_constant_override("separation", 6)
+	_root_vb.add_child(_workspace)
+
+	_build_canvas_host(_workspace)
+	_build_side_panel(_workspace)
+	_build_toast()
+
+func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -> void:
+	tooltips.register_tip(btn, tip_title, tip_desc)
+	btn.pressed.connect(func() -> void:
+		if tooltips.was_suppressed(btn):
+			return
+		cb.call()
+	)
+
+func _build_top_bar(parent: Control) -> void:
+	var bar: PanelContainer = PanelContainer.new()
+	ThemeFactory.style_panel(bar, ThemeFactory.BG_PANEL, ThemeFactory.BORDER, 10, 6, 5)
+	parent.add_child(bar)
+
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	bar.add_child(hb)
+
+	_profile_btn = Button.new()
+	_profile_btn.text = "Ship ▾"
+	_profile_btn.custom_minimum_size = Vector2(106, 44)
+	_profile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemeFactory.style_button(_profile_btn, false, ThemeFactory.ACCENT, 14)
+	_bind_btn(_profile_btn, "Asset Profile", "Switch between Ship, Bullet, Gun, FX, or create a custom profile.", _open_profile_menu)
+	hb.add_child(_profile_btn)
+
+	_undo_btn = Button.new()
+	_undo_btn.text = "↶"
+	_undo_btn.custom_minimum_size = Vector2(46, 44)
+	ThemeFactory.style_button(_undo_btn, false, ThemeFactory.ACCENT, 18)
+	_bind_btn(_undo_btn, "Undo", "Revert the last stroke, layer edit, frame edit, or slot placement.", _on_undo)
+	hb.add_child(_undo_btn)
+
+	_redo_btn = Button.new()
+	_redo_btn.text = "↷"
+	_redo_btn.custom_minimum_size = Vector2(46, 44)
+	ThemeFactory.style_button(_redo_btn, false, ThemeFactory.ACCENT, 18)
+	_bind_btn(_redo_btn, "Redo", "Reapply the last undone edit.", _on_redo)
+	hb.add_child(_redo_btn)
+
+	_play_btn = Button.new()
+	_play_btn.text = "▶ Play"
+	_play_btn.custom_minimum_size = Vector2(80, 44)
+	ThemeFactory.style_button(_play_btn, true, ThemeFactory.SUCCESS, 14)
+	_bind_btn(_play_btn, "Playtest Mode", "Launch the mini-shmup sandbox flying your animated ship and linked bullets.", func() -> void: playtest.open_playtest())
+	hb.add_child(_play_btn)
+
+	_top_more_btn = Button.new()
+	_top_more_btn.text = "⋯"
+	_top_more_btn.custom_minimum_size = Vector2(46, 44)
+	ThemeFactory.style_button(_top_more_btn, false, ThemeFactory.ACCENT, 18)
+	_bind_btn(_top_more_btn, "Studio Menu", "Templates, Symmetry, Grid, Canvas Size, Orientation, Radial Shortcuts, and Export/Import.", _open_top_menu)
+	hb.add_child(_top_more_btn)
+
+func _build_edit_banner(parent: Control) -> void:
+	_edit_banner = PanelContainer.new()
+	_edit_banner.visible = false
+	ThemeFactory.style_panel(_edit_banner, Color("#1a2638"), ThemeFactory.WARN, 10, 8, 6)
+	parent.add_child(_edit_banner)
+
+	var hb: HBoxContainer = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	_edit_banner.add_child(hb)
+
+	var done_b: Button = Button.new()
+	done_b.text = "← Back"
+	done_b.custom_minimum_size = Vector2(78, 40)
+	ThemeFactory.style_button(done_b, true, ThemeFactory.SUCCESS, 13)
+	_bind_btn(done_b, "Finish Editing Slot", "Save changes to this slot item and return to your ship.", func() -> void: state.finish_edit_slot())
+	hb.add_child(done_b)
+
+	_edit_name_input = LineEdit.new()
+	_edit_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_edit_name_input.custom_minimum_size = Vector2(0, 40)
+	ThemeFactory.style_input(_edit_name_input, 14)
+	_edit_name_input.text_changed.connect(func(new_txt: String) -> void:
+		if state.is_editing_slot():
+			state.get_active_asset()["name"] = new_txt
+			state.save_to_disk()
+	)
+	hb.add_child(_edit_name_input)
+
+	_edit_bullet_chip = Button.new()
+	_edit_bullet_chip.visible = false
+	_edit_bullet_chip.custom_minimum_size = Vector2(96, 40)
+	ThemeFactory.style_button(_edit_bullet_chip, true, ThemeFactory.WARN, 12, 6, 4)
+	_bind_btn(_edit_bullet_chip, "Linked Bullet", "Tap to choose which bullet sprite this gun fires in Playtest.", _on_pick_edit_gun_bullet)
+	hb.add_child(_edit_bullet_chip)
+
+func _build_canvas_host(parent: Control) -> void:
+	_canvas_host = Control.new()
+	_canvas_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_host.custom_minimum_size = Vector2(220, 220)
+	parent.add_child(_canvas_host)
+
+	var frame_panel: PanelContainer = PanelContainer.new()
+	frame_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ThemeFactory.style_panel(frame_panel, Color("#070b13"), ThemeFactory.BORDER, 10, 2, 2)
+	_canvas_host.add_child(frame_panel)
+
+	_pixel_canvas = PixelCanvas.new()
+	_pixel_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pixel_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	frame_panel.add_child(_pixel_canvas)
+	_pixel_canvas.setup(state)
+	_pixel_canvas.pixels_modified.connect(_on_pixels_modified)
+	_pixel_canvas.color_picked.connect(func(_hex: String) -> void: _sync_radials())
+	_pixel_canvas.context_requested.connect(_open_canvas_context_menu)
+	_pixel_canvas.status_notice.connect(_show_toast)
+	_pixel_canvas.slot_moved.connect(func(_pid: String, _nx: int, _ny: int) -> void: _refresh_preview_texture())
+
+	# Collapsible floating live animated preview in top-right corner of canvas
+	_preview_card = PanelContainer.new()
+	_preview_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_preview_card.offset_right = -10
+	_preview_card.offset_top = 10
+	_preview_card.offset_left = -100
+	_preview_card.offset_bottom = 100
+	ThemeFactory.style_panel(_preview_card, Color(0.06, 0.09, 0.16, 0.88), ThemeFactory.BORDER_BRIGHT, 10, 6, 6)
+	_canvas_host.add_child(_preview_card)
+
+	var p_vb: VBoxContainer = VBoxContainer.new()
+	p_vb.add_theme_constant_override("separation", 2)
+	_preview_card.add_child(p_vb)
+
+	var p_hdr: Label = ThemeFactory.make_label("LIVE", 10, ThemeFactory.ACCENT)
+	p_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p_vb.add_child(p_hdr)
+
+	_preview_tex = TextureRect.new()
+	_preview_tex.custom_minimum_size = Vector2(68, 68)
+	_preview_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_preview_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_vb.add_child(_preview_tex)
+
+	# Floating corner radial buttons (Tools bottom-left, Palette bottom-right)
+	_radial_tools = RadialButton.new()
+	_radial_tools.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_radial_tools.offset_left = 12
+	_radial_tools.offset_bottom = -12
+	_radial_tools.offset_right = 72
+	_radial_tools.offset_top = -72
+	_radial_tools.action_triggered.connect(_on_radial_tool_action)
+	_radial_tools.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("tools"))
+	_canvas_host.add_child(_radial_tools)
+
+	_radial_pal = RadialButton.new()
+	_radial_pal.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_radial_pal.offset_right = -12
+	_radial_pal.offset_bottom = -12
+	_radial_pal.offset_left = -72
+	_radial_pal.offset_top = -72
+	_radial_pal.action_triggered.connect(_on_radial_palette_action)
+	_radial_pal.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("palette"))
+	_canvas_host.add_child(_radial_pal)
+
+func _build_side_panel(parent: Control) -> void:
+	_side_panel = PanelContainer.new()
+	_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ThemeFactory.style_panel(_side_panel, ThemeFactory.BG_PANEL, ThemeFactory.BORDER, 10, 8, 8)
+	parent.add_child(_side_panel)
+
+	_side_vb = VBoxContainer.new()
+	_side_vb.add_theme_constant_override("separation", 6)
+	_side_panel.add_child(_side_vb)
+
+	# Frame animation strip
+	var f_row: HBoxContainer = HBoxContainer.new()
+	f_row.add_theme_constant_override("separation", 5)
+	_side_vb.add_child(f_row)
+
+	_frame_play_btn = Button.new()
+	_frame_play_btn.text = "▶"
+	_frame_play_btn.custom_minimum_size = Vector2(44, 42)
+	ThemeFactory.style_button(_frame_play_btn, false, ThemeFactory.SUCCESS, 15)
+	_bind_btn(_frame_play_btn, "Play Frames", "Step through your real pixel frames at the selected FPS.", _toggle_anim_play)
+	f_row.add_child(_frame_play_btn)
+
+	var f_scroll: ScrollContainer = ScrollContainer.new()
+	f_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	f_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	f_scroll.custom_minimum_size = Vector2(0, 44)
+	f_row.add_child(f_scroll)
+
+	_frame_scroll_box = HBoxContainer.new()
+	_frame_scroll_box.add_theme_constant_override("separation", 4)
+	f_scroll.add_child(_frame_scroll_box)
+
+	_frame_add_btn = Button.new()
+	_frame_add_btn.text = "+"
+	_frame_add_btn.custom_minimum_size = Vector2(42, 42)
+	ThemeFactory.style_button(_frame_add_btn, false, ThemeFactory.ACCENT, 18)
+	_bind_btn(_frame_add_btn, "Add Frame", "Append a blank frame right after the current frame.", func() -> void: state.add_frame(false))
+	f_row.add_child(_frame_add_btn)
+
+	_frame_more_btn = Button.new()
+	_frame_more_btn.text = "⋯"
+	_frame_more_btn.custom_minimum_size = Vector2(42, 42)
+	ThemeFactory.style_button(_frame_more_btn, false, ThemeFactory.ACCENT, 16)
+	_bind_btn(_frame_more_btn, "Frame Options", "FPS stepper, Onion Skin, Duplicate, Copy/Paste, Reorder, Delete frame.", _open_frame_menu)
+	f_row.add_child(_frame_more_btn)
+
+	# Inspector tab switcher: Layers | Slots
+	var tabs: HBoxContainer = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	_side_vb.add_child(tabs)
+
+	_tab_layers_btn = Button.new()
+	_tab_layers_btn.text = "Layers"
+	_tab_layers_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_layers_btn.custom_minimum_size = Vector2(0, 40)
+	_bind_btn(_tab_layers_btn, "Layers Tab", "Generic reorderable pixel layers (Layer 1, Layer 2, ...).", func() -> void:
+		_inspector_tab = "layers"
+		_rebuild_inspector()
+	)
+	tabs.add_child(_tab_layers_btn)
+
+	_tab_slots_btn = Button.new()
+	_tab_slots_btn.text = "Slots"
+	_tab_slots_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_slots_btn.custom_minimum_size = Vector2(0, 40)
+	_bind_btn(_tab_slots_btn, "Slots Tab", "Tap Thruster, Gun, or Accessory directly to browse and attach parts.", func() -> void:
+		_inspector_tab = "slots"
+		_rebuild_inspector()
+	)
+	tabs.add_child(_tab_slots_btn)
+
+	var list_scroll: ScrollContainer = ScrollContainer.new()
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_side_vb.add_child(list_scroll)
+
+	_inspector_list = VBoxContainer.new()
+	_inspector_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_list.add_theme_constant_override("separation", 6)
+	list_scroll.add_child(_inspector_list)
+
+func _build_toast() -> void:
+	_toast_panel = PanelContainer.new()
+	_toast_panel.visible = false
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_toast_panel.offset_left = 40
+	_toast_panel.offset_right = -40
+	_toast_panel.offset_top = 64
+	_toast_panel.offset_bottom = 104
+	ThemeFactory.style_panel(_toast_panel, Color(0.05, 0.1, 0.18, 0.94), ThemeFactory.ACCENT, 10, 12, 6)
+	add_child(_toast_panel)
+
+	_toast_lbl = ThemeFactory.make_label("", 13, ThemeFactory.TEXT_MAIN)
+	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.add_child(_toast_lbl)
+
+func _apply_layout_orientation() -> void:
+	if _workspace == null or _side_panel == null:
+		return
+	var is_land: bool = (size.x > size.y)
+	if state.layout_override == "portrait":
+		is_land = false
+	elif state.layout_override == "landscape":
+		is_land = true
+
+	_workspace.vertical = not is_land
+	if is_land:
+		_side_panel.custom_minimum_size = Vector2(280, 0)
+		_side_panel.size_flags_horizontal = Control.SIZE_FILL
+		_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_canvas_host.size_flags_stretch_ratio = 1.0
+	else:
+		_side_panel.custom_minimum_size = Vector2(0, 290)
+		_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_side_panel.size_flags_vertical = Control.SIZE_FILL
+		_side_panel.size_flags_stretch_ratio = 0.0
+	_pixel_canvas.call_deferred("fit_view")
+
+func _process(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0:
+			_toast_panel.visible = false
+
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var fps: float = maxf(1.0, float(asset.get("fps", 8)))
+	var step_s: float = 1.0 / fps
+
+	if _preview_open and frames.size() > 1:
+		_preview_accum += delta
+		if _preview_accum >= step_s:
+			_preview_accum = 0.0
+			_preview_frame = (_preview_frame + 1) % frames.size()
+			_refresh_preview_texture()
+
+	if _anim_playing and frames.size() > 1:
+		_anim_accum += delta
+		if _anim_accum >= step_s:
+			_anim_accum = 0.0
+			state.active_frame_idx = (state.active_frame_idx + 1) % frames.size()
+			_pixel_canvas.refresh_textures()
+			_rebuild_frame_strip()
+
+func _sync_all() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	_undo_btn.disabled = not state.can_undo()
+	_redo_btn.disabled = not state.can_redo()
+	_profile_btn.text = "%s ▾" % str(asset.get("name", "Ship"))
+
+	var non_def: bool = (state.sym_x or state.sym_y or state.layout_override != "auto")
+	_top_more_btn.text = "⋯•" if non_def else "⋯"
+	_frame_more_btn.text = "⋯•" if state.onion_skin else "⋯"
+
+	_edit_banner.visible = state.is_editing_slot()
+	if state.is_editing_slot():
+		_edit_name_input.text = str(asset.get("name", ""))
+		var st: String = str(state.editing_slot.get("slot_type", ""))
+		_edit_bullet_chip.visible = (st == "gun")
+		if st == "gun":
+			var bid: String = str(asset.get("bullet_id", "pulse_orb"))
+			var b_item: Dictionary = state.find_library_item("bullet", bid)
+			_edit_bullet_chip.text = "Bullet: %s" % str(b_item.get("name", "Pulse"))
+
+	_sync_radials()
+	_rebuild_frame_strip()
+	_rebuild_inspector()
+	_pixel_canvas.refresh_textures()
+	_refresh_preview_texture()
+	_apply_layout_orientation()
+
+func _sync_radials() -> void:
+	var pal_items: Array = []
+	for hex in state.palette:
+		var h: String = str(hex)
+		pal_items.append({"id": h, "label": h, "color": Color(h)})
+	var dist: float = float(state.radial_config.get("swipe_distance", 38.0))
+	var show_l: bool = bool(state.radial_config.get("show_labels", true))
+	_radial_tools.configure("tools", "left", TOOL_ITEMS, state.radial_config.get("tools", {}), state.active_tool, dist, show_l)
+	_radial_pal.configure("palette", "right", pal_items, state.radial_config.get("palette", {}), state.active_color, dist, show_l)
+
+func _rebuild_frame_strip() -> void:
+	for c in _frame_scroll_box.get_children():
+		c.queue_free()
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
+	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	for i in range(frames.size()):
+		var fb: Button = Button.new()
+		fb.text = "F%d" % (i + 1)
+		fb.custom_minimum_size = Vector2(46, 40)
+		var is_act: bool = (i == state.active_frame_idx)
+		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
+		fb.pressed.connect(func() -> void:
+			_anim_playing = false
+			state.active_frame_idx = i
+			_pixel_canvas.refresh_textures()
+			_rebuild_frame_strip()
+		)
+		_frame_scroll_box.add_child(fb)
+
+func _rebuild_inspector() -> void:
+	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
+	ThemeFactory.style_button(_tab_slots_btn, _inspector_tab == "slots", ThemeFactory.ACCENT, 14)
+	for c in _inspector_list.get_children():
+		c.queue_free()
+
+	if _inspector_tab == "layers":
+		_build_layers_list()
+	else:
+		_build_slots_list()
+
+func _build_layers_list() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	var add_b: Button = Button.new()
+	add_b.text = "+ Add Layer"
+	add_b.custom_minimum_size = Vector2(0, 42)
+	ThemeFactory.style_button(add_b, false, ThemeFactory.SUCCESS, 14)
+	add_b.pressed.connect(func() -> void: state.add_layer())
+	_inspector_list.add_child(add_b)
+
+	for i in range(layers.size()):
+		var ld: Dictionary = layers[i]
+		var is_act: bool = (i == state.active_layer_idx)
+		var row_panel: PanelContainer = PanelContainer.new()
+		ThemeFactory.style_panel(row_panel, ThemeFactory.BG_CARD if is_act else ThemeFactory.BG_ELEVATED, ThemeFactory.ACCENT if is_act else ThemeFactory.BORDER, 8, 6, 4)
+		_inspector_list.add_child(row_panel)
+
+		var hb: HBoxContainer = HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 4)
+		row_panel.add_child(hb)
+
+		var eye_b: Button = Button.new()
+		var vis: bool = bool(ld.get("visible", true))
+		eye_b.text = "👁" if vis else "— "
+		eye_b.custom_minimum_size = Vector2(40, 38)
+		ThemeFactory.style_button(eye_b, vis, ThemeFactory.ACCENT, 13, 2, 2)
+		eye_b.pressed.connect(func() -> void:
+			ld["visible"] = not bool(ld.get("visible", true))
+			state.save_to_disk()
+			_pixel_canvas.refresh_textures()
+			_refresh_preview_texture()
+			_rebuild_inspector()
+		)
+		hb.add_child(eye_b)
+
+		var sel_b: Button = Button.new()
+		sel_b.text = str(ld.get("name", "Layer %d" % (i + 1)))
+		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sel_b.custom_minimum_size = Vector2(0, 38)
+		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
+		sel_b.pressed.connect(func() -> void:
+			state.active_layer_idx = i
+			_rebuild_inspector()
+		)
+		hb.add_child(sel_b)
+
+		var up_b: Button = Button.new()
+		up_b.text = "▲"
+		up_b.disabled = (i == 0)
+		up_b.custom_minimum_size = Vector2(36, 38)
+		ThemeFactory.style_button(up_b, false, ThemeFactory.ACCENT, 11, 2, 2)
+		up_b.pressed.connect(func() -> void: state.move_layer(i, -1))
+		hb.add_child(up_b)
+
+		var dn_b: Button = Button.new()
+		dn_b.text = "▼"
+		dn_b.disabled = (i >= layers.size() - 1)
+		dn_b.custom_minimum_size = Vector2(36, 38)
+		ThemeFactory.style_button(dn_b, false, ThemeFactory.ACCENT, 11, 2, 2)
+		dn_b.pressed.connect(func() -> void: state.move_layer(i, 1))
+		hb.add_child(dn_b)
+
+		var more_b: Button = Button.new()
+		more_b.text = "⋯"
+		more_b.custom_minimum_size = Vector2(38, 38)
+		ThemeFactory.style_button(more_b, false, ThemeFactory.ACCENT, 15, 2, 2)
+		more_b.pressed.connect(func() -> void: _open_layer_menu(more_b, i))
+		hb.add_child(more_b)
+
+func _build_slots_list() -> void:
+	# Simplified single-tap Slot buttons: clicking directly opens the Slot Browser!
+	var grid_row: HBoxContainer = HBoxContainer.new()
+	grid_row.add_theme_constant_override("separation", 6)
+	_inspector_list.add_child(grid_row)
+
+	for st in ["thruster", "gun", "accessory"]:
+		var meta: Dictionary = Presets.SLOT_META[st]
+		var sb: Button = Button.new()
+		sb.text = str(meta["label"])
+		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sb.custom_minimum_size = Vector2(0, 48)
+		ThemeFactory.style_button(sb, false, ThemeFactory.ACCENT, 13, 4, 6)
+		_bind_btn(sb, "%s Slot" % str(meta["label"]), "Tap to browse premade/custom %ss and place or edit them." % str(meta["label"]).to_lower(), func() -> void:
+			slot_picker.open_browser(st)
+		)
+		grid_row.add_child(sb)
+
+	var asset: Dictionary = state.get_active_asset()
+	var placed: Array = asset.get("placed_slots", [])
+	var hdr: Label = ThemeFactory.make_label("PLACED ON CANVAS (%d)" % placed.size(), 11, ThemeFactory.TEXT_MUTED)
+	_inspector_list.add_child(hdr)
+
+	if placed.is_empty():
+		var hint: Label = ThemeFactory.make_label("Tap Thruster, Gun, or Accessory above to place parts.", 13, ThemeFactory.TEXT_DIM)
+		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_inspector_list.add_child(hint)
+		return
+
+	for s_idx in range(placed.size()):
+		var sd: Dictionary = placed[s_idx]
+		var pid: String = str(sd.get("id", ""))
+		var st: String = str(sd.get("slot_type", ""))
+		var iid: String = str(sd.get("item_id", ""))
+		var item: Dictionary = state.find_library_item(st, iid)
+		var is_sel: bool = (pid == str(state.selected_placed_id))
+
+		var card: PanelContainer = PanelContainer.new()
+		ThemeFactory.style_panel(card, ThemeFactory.BG_CARD if is_sel else ThemeFactory.BG_ELEVATED, ThemeFactory.WARN if is_sel else ThemeFactory.BORDER, 8, 6, 5)
+		_inspector_list.add_child(card)
+
+		var vb: VBoxContainer = VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		card.add_child(vb)
+
+		var hb: HBoxContainer = HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 6)
+		vb.add_child(hb)
+
+		var tr: TextureRect = TextureRect.new()
+		tr.custom_minimum_size = Vector2(30, 30)
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if not item.is_empty():
+			tr.texture = ImageTexture.create_from_image(state.render_asset_frame_image(item, 0, false))
+		hb.add_child(tr)
+
+		var sel_b: Button = Button.new()
+		sel_b.text = "%s (%d,%d)" % [str(item.get("name", iid)), int(sd.get("x", 0)), int(sd.get("y", 0))]
+		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		sel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sel_b.custom_minimum_size = Vector2(0, 34)
+		ThemeFactory.style_button(sel_b, is_sel, ThemeFactory.WARN, 12, 6, 2)
+		sel_b.pressed.connect(func() -> void:
+			state.selected_placed_id = pid
+			state.active_tool = "slot_move"
+			_sync_radials()
+			_pixel_canvas.queue_redraw()
+			_rebuild_inspector()
+			_show_toast("Drag on canvas or open ⋯ to nudge.")
+		)
+		hb.add_child(sel_b)
+
+		var more_b: Button = Button.new()
+		more_b.text = "⋯"
+		more_b.custom_minimum_size = Vector2(38, 34)
+		ThemeFactory.style_button(more_b, false, ThemeFactory.ACCENT, 15, 2, 2)
+		more_b.pressed.connect(func() -> void: _open_placed_slot_menu(more_b, s_idx))
+		hb.add_child(more_b)
+
+		if st == "gun":
+			var eff_bid: String = state.get_effective_bullet_id(sd)
+			var b_obj: Dictionary = state.find_library_item("bullet", eff_bid)
+			var is_ov: bool = not str(sd.get("bullet_override_id", "")).is_empty()
+			var b_chip: Button = Button.new()
+			b_chip.text = "Bullet: %s%s" % [str(b_obj.get("name", "Pulse Orb")), " (Override)" if is_ov else ""]
+			b_chip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b_chip.custom_minimum_size = Vector2(0, 30)
+			ThemeFactory.style_button(b_chip, is_ov, ThemeFactory.WARN, 11, 6, 2)
+			var on_link_override: Callable = func(new_bid: String) -> void:
+				sd["bullet_override_id"] = new_bid
+				state.save_to_disk()
+				_rebuild_inspector()
+			b_chip.pressed.connect(func() -> void: slot_picker.open_bullet_linker("Bullet Override", on_link_override))
+			vb.add_child(b_chip)
+
+# ---------- CONTEXT MENUS ----------
+func _open_profile_menu() -> void:
+	var entries: Array = [{"type": "header", "label": "Asset Profiles"}]
+	for pid in state.profile_order:
+		var p: Dictionary = state.profiles.get(str(pid), {})
+		var p_id_str: String = str(pid)
+		var cb_select_profile: Callable = func() -> void:
+			state.editing_slot = {}
+			state.active_profile_id = p_id_str
+			state.active_layer_idx = 0
+			state.active_frame_idx = 0
+			state.selected_placed_id = ""
+			state.save_to_disk()
+			_sync_all()
+		entries.append({
+			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
+			"active": (not state.is_editing_slot() and state.active_profile_id == p_id_str),
+			"callback": cb_select_profile,
+		})
+	entries.append({"type": "divider"})
+	entries.append({
+		"label": "+ New Custom Profile (32×32)",
+		"callback": func() -> void: state.add_custom_profile("", 32, 32)
+	})
+	entries.append({
+		"label": "+ New Bullet Library Item",
+		"callback": func() -> void: slot_picker.open_browser("bullet")
+	})
+	ctx_menu.open_menu(_profile_btn.get_global_rect().end, entries)
+
+func _open_top_menu() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var cb_sym_x: Callable = func() -> void:
+		state.sym_x = not state.sym_x
+		state.save_to_disk()
+		_sync_all()
+	var cb_sym_y: Callable = func() -> void:
+		state.sym_y = not state.sym_y
+		state.save_to_disk()
+		_sync_all()
+	var cb_grid: Callable = func() -> void:
+		state.show_grid = not state.show_grid
+		state.save_to_disk()
+		_pixel_canvas.queue_redraw()
+	var cb_preview: Callable = func() -> void:
+		_preview_open = not _preview_open
+		_preview_card.visible = _preview_open
+	var cb_resize: Callable = func(v: String) -> void:
+		var sz: int = int(v)
+		state.resize_active_asset(sz, sz)
+	var cb_layout: Callable = func(v: String) -> void:
+		state.layout_override = v
+		state.save_to_disk()
+		_sync_all()
+	var entries: Array = [
+		{"type": "header", "label": "Studio Tools"},
+		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
+		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
+		{"label": "Export / Import / Godot Code", "callback": func() -> void: io_modal.open_modal("export")},
+		{"type": "divider"},
+		{"type": "header", "label": "Canvas & View"},
+		{"type": "toggle", "label": "Mirror X Symmetry", "value": state.sym_x, "callback": cb_sym_x},
+		{"type": "toggle", "label": "Mirror Y Symmetry", "value": state.sym_y, "callback": cb_sym_y},
+		{"type": "toggle", "label": "Show Pixel Grid", "value": state.show_grid, "callback": cb_grid},
+		{"type": "toggle", "label": "Live Preview Card", "value": _preview_open, "callback": cb_preview},
+		{"label": "Reset Zoom / Pan", "callback": func() -> void: _pixel_canvas.fit_view()},
+		{"type": "divider"},
+		{"type": "header", "label": "Canvas Size (%dx%d)" % [int(asset.get("width", 32)), int(asset.get("height", 32))]},
+		{"type": "segment", "value": "%d" % int(asset.get("width", 32)), "options": [
+			{"label": "16", "value": "16"},
+			{"label": "32", "value": "32"},
+			{"label": "48", "value": "48"},
+			{"label": "64", "value": "64"},
+		], "callback": cb_resize},
+		{"type": "header", "label": "Android Layout"},
+		{"type": "segment", "value": state.layout_override, "options": [
+			{"label": "Auto", "value": "auto"},
+			{"label": "Port", "value": "portrait"},
+			{"label": "Land", "value": "landscape"},
+		], "callback": cb_layout},
+	]
+	ctx_menu.open_menu(_top_more_btn.get_global_rect().end, entries)
+
+func _open_frame_menu() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var fi: int = state.active_frame_idx
+	var cb_fps: Callable = func(d: int) -> void:
+		asset["fps"] = clampi(int(asset.get("fps", 8)) + d, 1, 24)
+		state.save_to_disk()
+		_show_toast("FPS: %d" % int(asset["fps"]))
+	var cb_onion: Callable = func() -> void:
+		state.onion_skin = not state.onion_skin
+		state.save_to_disk()
+		_sync_all()
+	var cb_copy: Callable = func() -> void:
+		state.clipboard_frame = state.get_active_frame_dict(asset).duplicate(true)
+		_show_toast("Frame copied.")
+	var cb_paste: Callable = func() -> void:
+		state.push_undo()
+		asset["frames"][fi] = state.clipboard_frame.duplicate(true)
+		state.ensure_frame_layers(asset)
+		state.save_to_disk()
+		state.state_changed.emit()
+	var entries: Array = [
+		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
+		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
+		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
+		{"type": "divider"},
+		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
+		{"label": "Copy Frame", "callback": cb_copy},
+		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
+		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
+		{"label": "Move Right ►", "disabled": fi >= frames.size() - 1, "callback": func() -> void: state.move_frame(fi, 1)},
+		{"type": "divider"},
+		{"type": "danger", "label": "Delete Frame", "disabled": frames.size() <= 1, "callback": func() -> void: state.delete_frame(fi)},
+	]
+	ctx_menu.open_menu(_frame_more_btn.get_global_rect().position, entries)
+
+func _open_layer_menu(anchor: Control, idx: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	state.active_layer_idx = idx
+	var entries: Array = [
+		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
+		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
+		{"label": "Merge Down", "disabled": idx >= layers.size() - 1, "callback": func() -> void: state.merge_layer_down(idx)},
+		{"label": "Flip Horizontal", "callback": func() -> void: state.flip_active_layer(true)},
+		{"label": "Flip Vertical", "callback": func() -> void: state.flip_active_layer(false)},
+		{"type": "header", "label": "Shift Layer 1px"},
+		{"type": "dpad", "callback": func(dv: Vector2i) -> void: state.shift_active_layer(dv.x, dv.y)},
+		{"type": "divider"},
+		{"type": "danger", "label": "Delete Layer", "disabled": layers.size() <= 1, "callback": func() -> void: state.delete_layer(idx)},
+	]
+	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
+
+func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var placed: Array = asset.get("placed_slots", [])
+	if s_idx < 0 or s_idx >= placed.size():
+		return
+	var sd: Dictionary = placed[s_idx]
+	var st: String = str(sd.get("slot_type", ""))
+	var iid: String = str(sd.get("item_id", ""))
+	var cb_nudge: Callable = func(dv: Vector2i) -> void:
+		var w: int = int(asset.get("width", 32))
+		var h: int = int(asset.get("height", 32))
+		sd["x"] = clampi(int(sd.get("x", 0)) + dv.x, 0, w - 1)
+		sd["y"] = clampi(int(sd.get("y", 0)) + dv.y, 0, h - 1)
+		state.save_to_disk()
+		_pixel_canvas.refresh_textures()
+		_refresh_preview_texture()
+		_rebuild_inspector()
+	var cb_mirror: Callable = func() -> void:
+		state.push_undo()
+		sd["mirror_x"] = not bool(sd.get("mirror_x", false))
+		state.save_to_disk()
+		_sync_all()
+	var cb_z: Callable = func(v: String) -> void:
+		state.push_undo()
+		sd["z_order"] = v
+		state.save_to_disk()
+		_sync_all()
+	var cb_remove: Callable = func() -> void:
+		state.push_undo()
+		placed.remove_at(s_idx)
+		state.selected_placed_id = ""
+		state.save_to_disk()
+		_sync_all()
+	var entries: Array = [
+		{"type": "header", "label": "Placed %s" % st.capitalize()},
+		{"type": "dpad", "callback": cb_nudge},
+		{"type": "toggle", "label": "Mirror X Pair", "value": bool(sd.get("mirror_x", false)), "callback": cb_mirror},
+		{"type": "segment", "value": str(sd.get("z_order", "front")), "options": [
+			{"label": "Back", "value": "back"},
+			{"label": "Front", "value": "front"},
+		], "callback": cb_z},
+		{"label": "Edit Sprite", "callback": func() -> void: state.begin_edit_library_item(st, iid)},
+		{"label": "Swap Part", "callback": func() -> void: slot_picker.open_browser(st)},
+		{"type": "divider"},
+		{"type": "danger", "label": "Remove Slot", "callback": cb_remove},
+	]
+	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
+
+func _open_canvas_context_menu(global_pos: Vector2) -> void:
+	var cb_grid: Callable = func() -> void:
+		state.show_grid = not state.show_grid
+		_pixel_canvas.queue_redraw()
+	var cb_sym_x: Callable = func() -> void:
+		state.sym_x = not state.sym_x
+		_pixel_canvas.queue_redraw()
+	var entries: Array = [
+		{"type": "header", "label": "Canvas Quick Actions"},
+		{"label": "Reset Zoom / Fit", "callback": func() -> void: _pixel_canvas.fit_view()},
+		{"type": "toggle", "label": "Grid", "value": state.show_grid, "callback": cb_grid},
+		{"type": "toggle", "label": "Mirror X", "value": state.sym_x, "callback": cb_sym_x},
+		{"label": "Open Radial Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
+	]
+	ctx_menu.open_menu(global_pos, entries)
+
+# ---------- ACTION CALLBACKS ----------
+func _on_undo() -> void:
+	if state.undo():
+		_show_toast("Undone")
+
+func _on_redo() -> void:
+	if state.redo():
+		_show_toast("Redone")
+
+func _on_pixels_modified() -> void:
+	_undo_btn.disabled = not state.can_undo()
+	_redo_btn.disabled = not state.can_redo()
+	_refresh_preview_texture()
+
+func _on_radial_tool_action(tool_id: String) -> void:
+	state.active_tool = tool_id
+	_radial_tools.set_active_id(tool_id)
+	_show_toast("Tool: %s" % tool_id.capitalize())
+
+func _on_radial_palette_action(hex_col: String) -> void:
+	state.active_color = hex_col
+	_radial_pal.set_active_id(hex_col)
+	_show_toast("Color: %s" % hex_col.to_upper())
+
+func _on_edit_slot_item(slot_type: String, item_id: String) -> void:
+	state.begin_edit_library_item(slot_type, item_id)
+
+func _on_place_slot_item(slot_type: String, item_id: String) -> void:
+	state.place_slot_on_active_asset(slot_type, item_id)
+	_inspector_tab = "slots"
+	_rebuild_inspector()
+	_show_toast("Placed %s! Drag or nudge in Slots." % slot_type.capitalize())
+
+func _on_pick_edit_gun_bullet() -> void:
+	var gun: Dictionary = state.get_active_asset()
+	slot_picker.open_bullet_linker("Link Bullet → %s" % str(gun.get("name", "Gun")), func(new_bid: String) -> void:
+		gun["bullet_id"] = new_bid
+		state.save_to_disk()
+		_sync_all()
+	)
+
+func _on_template_loaded() -> void:
+	_show_toast("Ship template loaded.")
+	_sync_all()
+
+func _toggle_anim_play() -> void:
+	_anim_playing = not _anim_playing
+	_rebuild_frame_strip()
+
+func _refresh_preview_texture() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var fi: int = posmod(_preview_frame if frames.size() > 1 else state.active_frame_idx, maxi(1, frames.size()))
+	var img: Image = state.render_asset_frame_image(asset, fi, true)
+	_preview_tex.texture = ImageTexture.create_from_image(img)
+
+func _show_toast(msg: String) -> void:
+	_toast_lbl.text = msg
+	_toast_panel.visible = true
+	_toast_timer = 1.9
