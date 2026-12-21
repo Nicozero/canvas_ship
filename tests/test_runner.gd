@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_unlink_independently",
 		"test_deleting_link_source_preserves_linked_cel",
+		"test_frame_exposure_defaults_clamps_and_undoes",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -242,5 +243,31 @@ func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
+	return true
+
+func test_frame_exposure_defaults_clamps_and_undoes() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	_expect(frames.size() >= 2, "default asset has multiple animation frames")
+	if frames.size() < 2:
+		return true
+	_expect(state.get_frame_exposure_ticks(frames[0]) == 1, "legacy/default frame exposure is one tick")
+	state.set_active_frame(0, false)
+	_expect(state.set_active_frame_exposure_ticks(3), "active frame exposure can be increased")
+	_expect(state.get_frame_exposure_ticks(frames[0]) == 3, "exposure change is stored on active frame")
+	_expect(not state.set_active_frame_exposure_ticks(3), "unchanged exposure does not create another edit")
+	_expect(state.undo(), "exposure change can be undone")
+	_expect(state.get_frame_exposure_ticks((state.get_active_asset().get("frames", []) as Array)[0]) == 1, "undo restores previous exposure")
+	_expect(state.redo(), "exposure change can be redone")
+	_expect(state.get_frame_exposure_ticks((state.get_active_asset().get("frames", []) as Array)[0]) == 3, "redo restores exposure")
+	state.set_active_frame_exposure_ticks(999)
+	_expect(state.get_frame_exposure_ticks((state.get_active_asset().get("frames", []) as Array)[0]) == 24, "exposure is clamped to a safe maximum")
+	state.set_active_frame(0, false)
+	state.add_frame(true)
+	var duplicated_frames: Array = state.get_active_asset().get("frames", [])
+	_expect(state.get_frame_exposure_ticks(duplicated_frames[1]) == 24, "duplicating a frame preserves its exposure")
 	state.init_defaults()
 	return true
