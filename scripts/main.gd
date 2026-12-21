@@ -977,6 +977,7 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 	var st: String = str(sd.get("slot_type", ""))
 	var iid: String = str(sd.get("item_id", ""))
 	var cb_nudge: Callable = func(dv: Vector2i) -> void:
+		state.push_undo()
 		var w: int = int(asset.get("width", 32))
 		var h: int = int(asset.get("height", 32))
 		sd["x"] = clampi(int(sd.get("x", 0)) + dv.x, 0, w - 1)
@@ -1007,6 +1008,22 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 			state.swap_placed_slot(s_idx, new_iid)
 			_show_toast("Swapped %s." % st.capitalize())
 		)
+	var cb_duplicate: Callable = func() -> void:
+		state.push_undo()
+		var copy: Dictionary = sd.duplicate(true)
+		copy["id"] = state.next_id("pl")
+		copy["x"] = clampi(int(copy.get("x", 0)) + 2, 0, int(asset.get("width", 32)) - 1)
+		placed.append(copy)
+		state.selected_placed_id = str(copy["id"])
+		state.save_to_disk()
+		_sync_all()
+	var cb_link_bullet: Callable = func() -> void:
+		slot_picker.open_bullet_linker("Link Bullet → %s" % str(state.find_library_item("gun", iid).get("name", "Gun")), func(new_bid: String) -> void:
+			state.push_undo()
+			sd["bullet_override_id"] = new_bid
+			state.save_to_disk()
+			_sync_all()
+		)
 	var entries: Array = [
 		{"type": "header", "label": "Placed %s" % st.capitalize()},
 		{"type": "dpad", "callback": cb_nudge},
@@ -1017,6 +1034,8 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		], "callback": cb_z},
 		{"label": "Edit Sprite", "callback": func() -> void: state.begin_edit_library_item(st, iid)},
 		{"label": "Swap Part", "callback": cb_swap},
+		{"label": "Duplicate Slot", "callback": cb_duplicate},
+		{"label": "Link Bullet", "disabled": st != "gun", "callback": cb_link_bullet},
 		{"type": "divider"},
 		{"type": "danger", "label": "Remove Slot", "callback": cb_remove},
 	]
