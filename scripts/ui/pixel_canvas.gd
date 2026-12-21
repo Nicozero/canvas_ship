@@ -92,17 +92,22 @@ func refresh_textures() -> void:
 	_front_slots_tex = _update_cached_texture(_front_slots_tex, front_img)
 
 	var frames: Array = asset.get("frames", [])
-	_onion_tex = null
-	_onion_next_tex = null
 	if state.onion_skin and frames.size() > 1:
 		# Keep onion ghosts inside the animation range; do not wrap the first
 		# and last frames together, which can make unrelated poses overlap.
 		if fi > 0:
 			var prev_img: Image = state.render_asset_frame_image(asset, fi - 1, false)
 			_onion_tex = _update_cached_texture(_onion_tex, prev_img)
+		else:
+			_onion_tex = null
 		if fi < frames.size() - 1:
 			var next_img: Image = state.render_asset_frame_image(asset, fi + 1, false)
 			_onion_next_tex = _update_cached_texture(_onion_next_tex, next_img)
+		else:
+			_onion_next_tex = null
+	else:
+		_onion_tex = null
+		_onion_next_tex = null
 
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
