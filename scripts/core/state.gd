@@ -56,6 +56,9 @@ func next_id(prefix: String) -> String:
 
 func init_defaults() -> void:
 	palette = Presets.DEFAULT_PALETTE.duplicate(true)
+	active_color = "#22d3ee"
+	last_active_color = "#f59e0b"
+	active_tool = "brush"
 	radial_config = Presets.get_default_radial_config()
 	libraries = {
 		"thruster": Presets.get_premade_thrusters(),
