@@ -20,6 +20,7 @@ func _initialize() -> void:
 		"test_linked_cels_share_pixels_and_unlink_independently",
 		"test_malformed_link_cycles_recover_local_pixels",
 		"test_duplicate_frame_ids_are_repaired_without_retargeting_links",
+		"test_malformed_animation_collections_are_normalized",
 		"test_deleting_link_source_preserves_linked_cel",
 		"test_frame_exposure_defaults_clamps_and_undoes",
 		"test_frame_reordering_preserves_selection_and_links",
@@ -210,6 +211,25 @@ func test_invalid_legacy_bundle_is_rejected() -> bool:
 	})
 	_expect(not malformed_optional_fields.is_empty(), "valid bundle survives malformed optional fields")
 	_expect((malformed_optional_fields.get("custom_templates", []) as Array).is_empty(), "malformed custom templates are ignored")
+	return true
+
+func test_malformed_animation_collections_are_normalized() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	asset["layers"] = "not an array"
+	asset["frames"] = {"not": "an array"}
+	asset["placed_slots"] = 42
+	state.ensure_frame_layers(asset)
+	_expect(typeof(asset.get("layers")) == TYPE_ARRAY and not (asset["layers"] as Array).is_empty(), "malformed layer collection falls back to a valid layer")
+	_expect(typeof(asset.get("frames")) == TYPE_ARRAY and not (asset["frames"] as Array).is_empty(), "malformed frame collection falls back to a valid frame")
+	_expect(typeof(asset.get("placed_slots")) == TYPE_ARRAY, "malformed placed-slot collection becomes an empty array")
+
+	asset["layers"] = [{"id": "kept_layer"}, "invalid layer"]
+	asset["frames"] = [{"id": "kept_frame", "layers": {}}, 17]
+	state.ensure_frame_layers(asset)
+	_expect((asset["layers"] as Array).size() == 1 and str((asset["layers"][0] as Dictionary).get("id", "")) == "kept_layer", "normalization retains valid layers and skips malformed entries")
+	_expect((asset["frames"] as Array).size() == 1 and str((asset["frames"][0] as Dictionary).get("id", "")) == "kept_frame", "normalization retains valid frames and skips malformed entries")
+	state.init_defaults()
 	return true
 
 func test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
