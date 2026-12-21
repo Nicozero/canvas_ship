@@ -179,6 +179,16 @@ func test_legacy_bundle_does_not_keep_old_custom_libraries() -> bool:
 func test_invalid_legacy_bundle_is_rejected() -> bool:
 	var invalid_bundle: Dictionary = state._migrate_v3_bundle({"profiles": {"invalid": 42}})
 	_expect(invalid_bundle.is_empty(), "legacy bundle with no valid profiles is rejected")
+	var legacy_result: String = state.import_json_text(JSON.stringify({
+		"schema": "starforge.bundle.v3",
+		"profiles": {"invalid": 42},
+	}))
+	var native_result: String = state.import_json_text(JSON.stringify({
+		"format": "starforge.bundle.v2",
+		"profiles": {},
+	}))
+	_expect(legacy_result.begins_with("ERROR:"), "legacy importer rejects bundles without valid profiles")
+	_expect(native_result.begins_with("ERROR:"), "native importer rejects bundles without profiles")
 
 	var active_asset: Dictionary = state.get_active_asset().duplicate(true)
 	var malformed_optional_fields: Dictionary = state._migrate_v3_bundle({
