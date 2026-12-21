@@ -913,7 +913,7 @@ func import_json_text(raw: String) -> String:
 		return "ERROR: Invalid JSON object."
 	var d: Dictionary = parsed
 	var schema: String = str(d.get("schema", ""))
-	if schema in ["starforge.bundle.v3", "starforge.bundle.v2"] and d.has("profiles"):
+	if schema in ["starforge.bundle.v3", "starforge.bundle.v2"] and d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty():
 		_apply_bundle(_migrate_v3_bundle(d))
 		save_to_disk()
 		state_changed.emit()
@@ -922,7 +922,15 @@ func import_json_text(raw: String) -> String:
 		d = _migrate_v3_asset(d)
 		push_undo()
 		var migrated_dest: Dictionary = get_active_asset()
-		migrated_dest.merge(d, true)
+		migrated_dest["name"] = str(d.get("name", migrated_dest.get("name", "Asset")))
+		migrated_dest["width"] = clampi(int(d.get("width", 32)), 8, 64)
+		migrated_dest["height"] = clampi(int(d.get("height", 32)), 8, 64)
+		migrated_dest["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
+		migrated_dest["layers"] = d.get("layers", [])
+		migrated_dest["frames"] = d.get("frames", [])
+		migrated_dest["placed_slots"] = d.get("placed_slots", [])
+		if d.has("bullet_id"):
+			migrated_dest["bullet_id"] = str(d["bullet_id"])
 		sym_x = bool(d.get("sym_x", false))
 		sym_y = bool(d.get("sym_y", false))
 		ensure_frame_layers(migrated_dest)
