@@ -375,7 +375,16 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		if typeof(placed_slots[slot_index]) != TYPE_DICTIONARY:
 			placed_slots.remove_at(slot_index)
 			continue
-		var slot_data: Dictionary = placed_slots[slot_index]
+	var seen_slot_ids: Dictionary = {}
+	for slot_variant in placed_slots:
+		var slot_data: Dictionary = slot_variant
+		var slot_id: String = str(slot_data.get("id", ""))
+		if slot_id.is_empty() or seen_slot_ids.has(slot_id):
+			slot_id = next_id("pl")
+			while seen_slot_ids.has(slot_id):
+				slot_id = next_id("pl")
+			slot_data["id"] = slot_id
+		seen_slot_ids[slot_id] = true
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
 	layers = asset["layers"]
