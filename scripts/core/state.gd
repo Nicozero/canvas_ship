@@ -1197,10 +1197,12 @@ func import_json_text(raw: String) -> String:
 		migrated_dest["frames"] = d.get("frames", [])
 		migrated_dest["placed_slots"] = d.get("placed_slots", [])
 		migrated_dest["frame_idx"] = int(d.get("frame_idx", 0))
-		if d.has("bullet_id"):
+		if d.has("bullet_id") and d["bullet_id"] != null:
 			migrated_dest["bullet_id"] = str(d["bullet_id"])
-		sym_x = bool(d.get("sym_x", false))
-		sym_y = bool(d.get("sym_y", false))
+		else:
+			migrated_dest.erase("bullet_id")
+		migrated_dest["sym_x"] = bool(d.get("sym_x", false))
+		migrated_dest["sym_y"] = bool(d.get("sym_y", false))
 		ensure_frame_layers(migrated_dest)
 		active_layer_idx = 0
 		active_frame_idx = int(migrated_dest.get("frame_idx", 0))
@@ -1225,10 +1227,16 @@ func import_json_text(raw: String) -> String:
 		dest["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
 		if d.has("bullet_id") and d["bullet_id"] != null:
 			dest["bullet_id"] = str(d["bullet_id"])
+		else:
+			dest.erase("bullet_id")
 		if d.has("sym_x"):
 			dest["sym_x"] = bool(d["sym_x"])
+		else:
+			dest.erase("sym_x")
 		if d.has("sym_y"):
 			dest["sym_y"] = bool(d["sym_y"])
+		else:
+			dest.erase("sym_y")
 		dest["layers"] = d.get("layers", [{"id": "layer_1", "name": "Layer 1", "visible": true}])
 		dest["frames"] = d.get("frames", [{"layers": {}}])
 		dest["placed_slots"] = d.get("placed_slots", [])
