@@ -1122,7 +1122,12 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 			migrated_profiles[str(profile_id)] = _migrate_v3_asset(source_profiles[profile_id])
 	if migrated_profiles.is_empty():
 		return {}
-	var migrated_libraries: Dictionary = libraries.duplicate(true)
+	var migrated_libraries: Dictionary = {
+		"thruster": Presets.get_premade_thrusters(),
+		"gun": Presets.get_premade_guns(),
+		"accessory": Presets.get_premade_accessories(),
+		"bullet": Presets.get_premade_bullets(),
+	}
 	var custom_slots: Dictionary = source.get("customSlots", {})
 	for slot_type in ["thruster", "gun", "accessory", "bullet"]:
 		var entries: Array = migrated_libraries.get(slot_type, []).duplicate(true)
