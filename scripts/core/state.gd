@@ -357,8 +357,8 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		var slot_data: Dictionary = slot_variant
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
-	var layers: Array = asset["layers"]
-	var frames: Array = asset["frames"]
+	layers = asset["layers"]
+	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
 	# Frame IDs are link targets, so imported duplicate IDs must be repaired.
 	# Keep the first occurrence stable; later duplicates receive fresh IDs.
