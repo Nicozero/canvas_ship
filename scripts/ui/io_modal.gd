@@ -78,6 +78,12 @@ func setup(studio_state: RefCounted) -> void:
 	state = studio_state
 
 func open_modal(initial_tab: String = "export") -> void:
+	if _status_lbl == null or _overlay == null:
+		return
+	if state == null:
+		_status_lbl.text = "Studio state is not initialized."
+		_overlay.visible = true
+		return
 	_tab = initial_tab
 	_status_lbl.text = ""
 	_overlay.visible = true
@@ -92,12 +98,21 @@ func _set_tab(t: String) -> void:
 	_rebuild()
 
 func _rebuild() -> void:
+	if _body == null or _status_lbl == null:
+		return
 	for k in _tab_btns.keys():
 		ThemeFactory.style_button(_tab_btns[k], k == _tab, ThemeFactory.ACCENT, 13, 6, 4)
 	for c in _body.get_children():
 		c.queue_free()
 
-	var asset: Dictionary = state.get_active_asset()
+	if state == null:
+		_body.add_child(ThemeFactory.make_label("Studio state is not initialized.", 14, ThemeFactory.DANGER))
+		return
+	var raw_asset: Variant = state.get_active_asset()
+	if not (raw_asset is Dictionary) or raw_asset.is_empty():
+		_body.add_child(ThemeFactory.make_label("No active asset is available.", 14, ThemeFactory.DANGER))
+		return
+	var asset: Dictionary = raw_asset
 	if _tab == "export":
 		var te: TextEdit = TextEdit.new()
 		te.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -114,6 +129,9 @@ func _rebuild() -> void:
 		copy_a.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(copy_a, true, ThemeFactory.ACCENT, 13)
 		copy_a.pressed.connect(func() -> void:
+			if not _has_clipboard():
+				_status_lbl.text = "Clipboard is unavailable on this platform."
+				return
 			DisplayServer.clipboard_set(te.text)
 			_status_lbl.text = "Copied active asset JSON to clipboard."
 		)
@@ -125,6 +143,9 @@ func _rebuild() -> void:
 		copy_b.pressed.connect(func() -> void:
 			var bj: String = state.export_bundle_json()
 			te.text = bj
+			if not _has_clipboard():
+				_status_lbl.text = "Bundle prepared; clipboard is unavailable on this platform."
+				return
 			DisplayServer.clipboard_set(bj)
 			_status_lbl.text = "Copied full project bundle JSON to clipboard."
 		)
@@ -133,15 +154,18 @@ func _rebuild() -> void:
 		save_f.custom_minimum_size = Vector2(88, 42)
 		ThemeFactory.style_button(save_f, false, ThemeFactory.SUCCESS, 13)
 		save_f.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(EXPORT_DIR)
+			var dir_err: Error = _ensure_export_dir()
+			if dir_err != OK:
+				_status_lbl.text = "Cannot create export folder: %s" % error_string(dir_err)
+				return
 			var fname: String = "%s/%s.json" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case()]
 			var f: FileAccess = FileAccess.open(fname, FileAccess.WRITE)
-			if f != null:
-				f.store_string(te.text)
-				f.close()
-				_status_lbl.text = "Saved to %s" % fname
-			else:
-				_status_lbl.text = "Could not write file."
+			if f == null:
+				_status_lbl.text = "Cannot open export file: %s" % error_string(FileAccess.get_open_error())
+				return
+			f.store_string(te.text)
+			f.close()
+			_status_lbl.text = "Saved to %s" % fname
 		)
 		row.add_child(copy_a)
 		row.add_child(copy_b)
@@ -163,6 +187,9 @@ func _rebuild() -> void:
 		paste_b.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(paste_b, false, ThemeFactory.ACCENT, 13)
 		paste_b.pressed.connect(func() -> void:
+			if not _has_clipboard():
+				_status_lbl.text = "Clipboard is unavailable on this platform."
+				return
 			te_in.text = DisplayServer.clipboard_get()
 		)
 		var apply_b: Button = Button.new()
@@ -171,10 +198,21 @@ func _rebuild() -> void:
 		apply_b.custom_minimum_size = Vector2(0, 42)
 		ThemeFactory.style_button(apply_b, true, ThemeFactory.SUCCESS, 13)
 		apply_b.pressed.connect(func() -> void:
-			var res: String = state.import_json_text(te_in.text)
+			var json_text: String = te_in.text.strip_edges()
+			if json_text.is_empty():
+				_status_lbl.text = "Paste JSON before importing."
+				return
+			var parsed: Variant = JSON.parse_string(json_text)
+			if not (parsed is Dictionary):
+				_status_lbl.text = "ERROR: Input must be a valid JSON object."
+				return
+			var res: String = state.import_json_text(json_text)
+			if res.begins_with("ERROR"):
+				_status_lbl.text = res
+				return
+			_rebuild()
 			_status_lbl.text = res
-			if not res.begins_with("ERROR"):
-				data_imported.emit(res)
+			data_imported.emit(res)
 		)
 		row2.add_child(paste_b)
 		row2.add_child(apply_b)
@@ -203,7 +241,10 @@ func _rebuild() -> void:
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var sheet_prev: Image = state.render_spritesheet_image(asset, 1)
-		preview.texture = ImageTexture.create_from_image(sheet_prev)
+		if sheet_prev != null and not sheet_prev.is_empty():
+			preview.texture = ImageTexture.create_from_image(sheet_prev)
+		else:
+			_status_lbl.text = "Preview is unavailable for this asset."
 		_body.add_child(preview)
 
 		var btn_row: HBoxContainer = HBoxContainer.new()
@@ -214,12 +255,21 @@ func _rebuild() -> void:
 		f_png.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(f_png, false, ThemeFactory.ACCENT, 13)
 		f_png.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(EXPORT_DIR)
+			var dir_err: Error = _ensure_export_dir()
+			if dir_err != OK:
+				_status_lbl.text = "Cannot create export folder: %s" % error_string(dir_err)
+				return
 			var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), true)
+			if img == null or img.is_empty():
+				_status_lbl.text = "ERROR: Frame image could not be rendered."
+				return
 			if _png_scale > 1:
 				img.resize(img.get_width() * _png_scale, img.get_height() * _png_scale, Image.INTERPOLATE_NEAREST)
 			var path: String = "%s/%s_f%d_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), int(state.active_frame_idx) + 1, _png_scale]
-			img.save_png(path)
+			var save_err: Error = img.save_png(path)
+			if save_err != OK:
+				_status_lbl.text = "PNG export failed: %s" % error_string(save_err)
+				return
 			_status_lbl.text = "Saved %s (%dx%d)" % [path, img.get_width(), img.get_height()]
 		)
 		var s_png: Button = Button.new()
@@ -228,13 +278,29 @@ func _rebuild() -> void:
 		s_png.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(s_png, true, ThemeFactory.SUCCESS, 13)
 		s_png.pressed.connect(func() -> void:
-			DirAccess.make_dir_recursive_absolute(EXPORT_DIR)
+			var dir_err: Error = _ensure_export_dir()
+			if dir_err != OK:
+				_status_lbl.text = "Cannot create export folder: %s" % error_string(dir_err)
+				return
 			var sheet: Image = state.render_spritesheet_image(asset, _png_scale)
+			if sheet == null or sheet.is_empty():
+				_status_lbl.text = "ERROR: Spritesheet could not be rendered."
+				return
 			var path2: String = "%s/%s_sheet_%dx.png" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case(), _png_scale]
-			sheet.save_png(path2)
+			var save_err: Error = sheet.save_png(path2)
+			if save_err != OK:
+				_status_lbl.text = "Spritesheet export failed: %s" % error_string(save_err)
+				return
 			_status_lbl.text = "Saved %s (%dx%d)" % [path2, sheet.get_width(), sheet.get_height()]
 		)
 		btn_row.add_child(f_png)
 		btn_row.add_child(s_png)
 		_body.add_child(btn_row)
 
+
+func _ensure_export_dir() -> Error:
+	var absolute_dir: String = ProjectSettings.globalize_path(EXPORT_DIR)
+	return DirAccess.make_dir_recursive_absolute(absolute_dir)
+
+func _has_clipboard() -> bool:
+	return DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
