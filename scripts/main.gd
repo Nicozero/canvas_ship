@@ -1037,7 +1037,7 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		{"label": "Swap Part", "callback": cb_swap},
 		{"label": "Duplicate Slot", "callback": cb_duplicate},
 		{"label": "Link Bullet", "disabled": st != "gun", "callback": cb_link_bullet},
-		{"label": "Bake to Active Layer", "callback": func() -> void: state.bake_placed_slot(pid)},
+		{"label": "Bake to Active Layer", "callback": func() -> void: state.bake_placed_slot(str(sd.get("id", "")))},
 		{"type": "divider"},
 		{"type": "danger", "label": "Remove Slot", "callback": cb_remove},
 	]
