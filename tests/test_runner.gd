@@ -21,6 +21,7 @@ func _initialize() -> void:
 		"test_deleting_link_source_preserves_linked_cel",
 		"test_frame_exposure_defaults_clamps_and_undoes",
 		"test_frame_reordering_preserves_selection_and_links",
+		"test_layer_operations_materialize_linked_cels",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -244,6 +245,34 @@ func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.is_cel_linked(asset, 0, layer_id), "deleted source link is materialized")
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#abcdef", "linked pixels survive source frame deletion")
+	state.init_defaults()
+	return true
+
+func test_layer_operations_materialize_linked_cels() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layers: Array = asset.get("layers", [])
+	var base_layer: Dictionary = layers[0]
+	var base_id: String = str(base_layer.get("id", ""))
+	state.get_active_pixel_map(asset)["1,1"] = "#AABBCC"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "layer test links second-frame cel to first")
+	state.duplicate_layer(0)
+	var duplicated_layer: Dictionary = asset["layers"][0]
+	var duplicated_id: String = str(duplicated_layer.get("id", ""))
+	_expect(duplicated_id != base_id, "duplicated layer gets a new stable ID")
+	_expect(str(state._resolve_cel_map(asset, 1, duplicated_id).get("1,1", "")) == "#AABBCC", "duplicated linked layer contains resolved pixels")
+	_expect(not state.is_cel_linked(asset, 1, duplicated_id), "duplicated layer is independent")
+	state.merge_layer_down(0)
+	_expect(asset["layers"].size() == 1, "merge removes the upper layer")
+	_expect(str(state._resolve_cel_map(asset, 1, base_id).get("1,1", "")) == "#AABBCC", "merge preserves linked pixels")
+	_expect(not state.is_cel_linked(asset, 1, base_id), "merge materializes the destination cel")
+	_expect(state.undo(), "layer merge can be undone")
+	_expect(state.undo(), "layer duplication can be undone")
+	var layer_count_before: int = (asset.get("layers", []) as Array).size()
+	state.move_layer(-1, 1)
+	_expect((asset.get("layers", []) as Array).size() == layer_count_before, "invalid layer move is ignored")
 	state.init_defaults()
 	return true
 
