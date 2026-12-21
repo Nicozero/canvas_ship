@@ -506,6 +506,25 @@ func _apply_layout_orientation() -> void:
 		_side_panel.size_flags_stretch_ratio = 0.0
 	_pixel_canvas.call_deferred("fit_view")
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event is InputEventKey:
+		return
+	var key_event: InputEventKey = event
+	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
+		return
+	# Let the playtest overlay own Escape while it is active.
+	if playtest != null and playtest._running:
+		return
+	ctx_menu.close_menu()
+	radial_tools.close_fan()
+	radial_pal.close_fan()
+	slot_picker.close_modal()
+	tpl_modal.close_modal()
+	radial_modal.close_modal()
+	io_modal.close_modal()
+	studio_dialog.close_dialog()
+	get_viewport().set_input_as_handled()
+
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
