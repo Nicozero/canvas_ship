@@ -208,6 +208,7 @@ func _reset_run() -> void:
 	_score = 0
 	_wave = 1
 	_ship_hp = 3
+	_ship_death_timer = 0.0
 	_fps_frames = 0
 	_fps_timer = 0.0
 	var vp: Vector2 = get_viewport().get_visible_rect().size
