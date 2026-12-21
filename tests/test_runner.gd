@@ -24,6 +24,7 @@ func _initialize() -> void:
 		"test_layer_operations_materialize_linked_cels",
 		"test_deletion_preserves_selected_frame_and_layer",
 		"test_snapshot_restore_clamps_selection_indices",
+		"test_animation_metadata_survives_asset_json_roundtrip",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -372,5 +373,30 @@ func test_frame_exposure_defaults_clamps_and_undoes() -> bool:
 	state.add_frame(true)
 	var duplicated_frames: Array = state.get_active_asset().get("frames", [])
 	_expect(state.get_frame_exposure_ticks(duplicated_frames[1]) == 24, "duplicating a frame preserves its exposure")
+	state.init_defaults()
+	return true
+
+func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["3,4"] = "#c0ffee"
+	_expect(state.set_active_frame_exposure_ticks(5), "source frame exposure is set before export")
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "second frame links before asset export")
+	var exported: String = state.export_asset_json(asset)
+
+	state.init_defaults()
+	var import_result: String = state.import_json_text(exported)
+	_expect(import_result == "Imported asset (v2).", "animation asset JSON imports successfully")
+	var restored_asset: Dictionary = state.get_active_asset()
+	var restored_frames: Array = restored_asset.get("frames", [])
+	_expect(state.get_frame_exposure_ticks(restored_frames[0]) == 5, "frame exposure survives asset JSON roundtrip")
+	_expect(state.is_cel_linked(restored_asset, 1, layer_id), "linked cel relationship survives asset JSON roundtrip")
+	state.set_active_frame(1, false)
+	_expect(str(state.get_active_pixel_map(restored_asset).get("3,4", "")) == "#c0ffee", "linked pixel data resolves after asset JSON roundtrip")
 	state.init_defaults()
 	return true
