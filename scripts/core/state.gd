@@ -368,10 +368,14 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 	var raw_slots: Variant = asset.get("placed_slots", [])
 	if typeof(raw_slots) != TYPE_ARRAY or not asset.has("placed_slots"):
 		asset["placed_slots"] = []
-	for slot_variant in asset["placed_slots"]:
-		if typeof(slot_variant) != TYPE_DICTIONARY:
+	var placed_slots: Array = asset["placed_slots"]
+	# Slot consumers use typed Dictionaries, so discard malformed entries here
+	# while preserving the original Array instance for existing references.
+	for slot_index in range(placed_slots.size() - 1, -1, -1):
+		if typeof(placed_slots[slot_index]) != TYPE_DICTIONARY:
+			placed_slots.remove_at(slot_index)
 			continue
-		var slot_data: Dictionary = slot_variant
+		var slot_data: Dictionary = placed_slots[slot_index]
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
 	layers = asset["layers"]
