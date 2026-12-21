@@ -193,6 +193,10 @@ func _rebuild() -> void:
 		choices = TOOL_OPTIONS
 	else:
 		choices = state.palette.duplicate()
+		for direction in DIRS:
+			var saved_value: String = str(cfg.get(direction, ""))
+			if saved_value.begins_with("#") and not choices.has(saved_value):
+				choices.append(saved_value)
 		choices.append_array(PALETTE_ACTION_OPTIONS)
 	for d in DIRS:
 		var row: HBoxContainer = HBoxContainer.new()
