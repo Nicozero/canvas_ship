@@ -956,6 +956,7 @@ func export_asset_json(asset: Dictionary) -> String:
 func export_bundle_json() -> String:
 	var payload: Dictionary = {
 		"format": "starforge.bundle.v2",
+		"active_profile_id": active_profile_id,
 		"profiles": profiles,
 		"profile_order": profile_order,
 		"libraries": libraries,
