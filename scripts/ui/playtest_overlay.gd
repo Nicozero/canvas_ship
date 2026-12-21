@@ -509,7 +509,7 @@ func _draw_arena(c: Control) -> void:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
 		var sz: float = float(sd["sz"])
-		c.draw_rect(Rect2(p.x, p.y, sz, sz), Color(0.75, 0.88, 1.0, 0.45))
+		c.draw_rect(Rect2(p.x, p.y, sz, sz), Color("#475569"))
 
 	# Enemies (pixel silhouette + hit flash)
 	for en in _enemies:
@@ -517,19 +517,15 @@ func _draw_arena(c: Control) -> void:
 		var ep: Vector2 = ed["pos"]
 		var r: float = float(ed["r"])
 		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
-		var col: Color = Color.WHITE if flashing else (ThemeFactory.WARN if bool(ed["dummy"]) else ThemeFactory.DANGER)
+		var col: Color = Color.WHITE if flashing else Color("#ef4444")
 		c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
 		c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
-		if _show_hitboxes:
-			c.draw_arc(ep, r + 4.0, 0.0, TAU, 12, Color.GREEN, 1.0)
-
+	
 	# Enemy bullets
 	for eb in _enemy_bullets:
 		var ebp: Vector2 = (eb as Dictionary)["pos"]
 		c.draw_rect(Rect2(ebp.x - 2.0, ebp.y - 3.0, 5.0, 6.0), Color("#f59e0b"))
-		if _show_hitboxes:
-			c.draw_arc(ebp, 5.0, 0.0, TAU, 8, Color.YELLOW, 1.0)
-
+	
 	# Player Bullets (each gun fires its linked bullet frames!)
 	for b in _bullets:
 		var bd: Dictionary = b
@@ -544,9 +540,7 @@ func _draw_arena(c: Control) -> void:
 			c.draw_texture_rect(tex, Rect2(bp - sz * 0.5, sz), false)
 		else:
 			c.draw_rect(Rect2(bp.x - 2.0, bp.y - 6.0, 4.0, 12.0), Color("#22d3ee"))
-		if _show_hitboxes:
-			c.draw_circle(bp, 6.0, Color(0, 1, 0, 0.5))
-
+	
 	# Player Ship
 	if (_invincible or _ship_hp > 0) and not _ship_frames.is_empty():
 		var sfi: int = int(_anim_t * _ship_fps) % _ship_frames.size()
@@ -554,7 +548,7 @@ func _draw_arena(c: Control) -> void:
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)
 		c.draw_texture_rect(s_tex, Rect2(_ship_pos - s_sz * 0.5, s_sz), false)
 	if _show_hitboxes:
-		c.draw_rect(Rect2(_ship_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color.CYAN, false, 1.5)
+		c.draw_rect(Rect2(_ship_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#22c55e"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
