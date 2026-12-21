@@ -1128,25 +1128,32 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 		"accessory": Presets.get_premade_accessories(),
 		"bullet": Presets.get_premade_bullets(),
 	}
-	var custom_slots: Dictionary = source.get("customSlots", {})
+	var custom_slots: Dictionary = {}
+	var raw_custom_slots: Variant = source.get("customSlots", {})
+	if typeof(raw_custom_slots) == TYPE_DICTIONARY:
+		custom_slots = raw_custom_slots
 	for slot_type in ["thruster", "gun", "accessory", "bullet"]:
 		var entries: Array = migrated_libraries.get(slot_type, []).duplicate(true)
-		for raw_item in custom_slots.get(slot_type, []):
-			if typeof(raw_item) != TYPE_DICTIONARY:
-				continue
-			var item: Dictionary = _migrate_v3_asset(raw_item, slot_type)
-			var exists: bool = false
-			for existing in entries:
-				if str((existing as Dictionary).get("id", "")) == str(item.get("id", "")):
-					exists = true
-					break
-			if not exists:
-				entries.append(item)
+		var raw_entries: Variant = custom_slots.get(slot_type, [])
+		if typeof(raw_entries) == TYPE_ARRAY:
+			for raw_item in raw_entries:
+				if typeof(raw_item) != TYPE_DICTIONARY:
+					continue
+				var item: Dictionary = _migrate_v3_asset(raw_item, slot_type)
+				var exists: bool = false
+				for existing in entries:
+					if str((existing as Dictionary).get("id", "")) == str(item.get("id", "")):
+						exists = true
+						break
+				if not exists:
+					entries.append(item)
 		migrated_libraries[slot_type] = entries
 	var migrated_templates: Array = []
-	for raw_template in source.get("customTemplates", []):
-		if typeof(raw_template) == TYPE_DICTIONARY:
-			migrated_templates.append(_migrate_v3_asset(raw_template))
+	var raw_templates: Variant = source.get("customTemplates", [])
+	if typeof(raw_templates) == TYPE_ARRAY:
+		for raw_template in raw_templates:
+			if typeof(raw_template) == TYPE_DICTIONARY:
+				migrated_templates.append(_migrate_v3_asset(raw_template))
 	var active_id: String = str(source.get("activeProfile", "ship"))
 	if not migrated_profiles.has(active_id):
 		active_id = "ship" if migrated_profiles.has("ship") else str(migrated_profiles.keys()[0])
