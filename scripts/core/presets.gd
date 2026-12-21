@@ -249,10 +249,10 @@ static func get_premade_bullets() -> Array:
 	], 16, 16, true, 5)
 
 	return [
-		_wrap_item("pulse_orb", "Pulse Orb", "bullet", 16, 16, 10, [pulse_f1, pulse_f2]),
-		_wrap_item("rail_slug", "Rail Slug", "bullet", 16, 16, 12, [rail_f1, rail_f2]),
-		_wrap_item("plasma_bolt", "Plasma Bolt", "bullet", 16, 16, 10, [plasma_f1, plasma_f2]),
-		_wrap_item("void_shard", "Void Shard", "bullet", 16, 16, 11, [void_f1, void_f2]),
+		_wrap_item("pulse_orb", "Pulse Orb", "bullet", 16, 16, 10, [pulse_f1, pulse_f2], {"speed": 390.0, "damage": 1}),
+		_wrap_item("rail_slug", "Rail Slug", "bullet", 16, 16, 12, [rail_f1, rail_f2], {"speed": 560.0, "damage": 2}),
+		_wrap_item("plasma_bolt", "Plasma Bolt", "bullet", 16, 16, 10, [plasma_f1, plasma_f2], {"speed": 320.0, "damage": 2}),
+		_wrap_item("void_shard", "Void Shard", "bullet", 16, 16, 11, [void_f1, void_f2], {"speed": 440.0, "damage": 1}),
 	]
 
 # ---------------- PREMADE GUNS (16x16, 2 frames, linked to bullets) ----------------
@@ -563,7 +563,7 @@ static func get_default_radial_config() -> Dictionary:
 		},
 	}
 
-static func _wrap_item(id: String, name: String, slot_type: String, w: int, h: int, fps: int, frames_px: Array) -> Dictionary:
+static func _wrap_item(id: String, name: String, slot_type: String, w: int, h: int, fps: int, frames_px: Array, extra: Dictionary = {}) -> Dictionary:
 	var frame_maps: Array = []
 	for px in frames_px:
 		frame_maps.append({"layer_1": px})
@@ -572,6 +572,8 @@ static func _wrap_item(id: String, name: String, slot_type: String, w: int, h: i
 	data["name"] = name
 	data["slot_type"] = slot_type
 	data["premade"] = true
+	for key in extra.keys():
+		data[key] = extra[key]
 	return data
 
 static func _make_ship(id: String, name: String, rows1: Array, rows2: Array, offset_y: int, slots: Array) -> Dictionary:
