@@ -598,8 +598,11 @@ func _rebuild_frame_strip() -> void:
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
 	for i in range(frames.size()):
 		var fb: Button = Button.new()
-		fb.text = "F%d" % (i + 1)
-		fb.custom_minimum_size = Vector2(46, 40)
+		var active_layer: Dictionary = state.get_active_layer_dict(asset)
+		var active_layer_id: String = str(active_layer.get("id", ""))
+		var linked_mark: String = " ↗" if state.is_cel_linked(asset, i, active_layer_id) else ""
+		fb.text = "F%d%s" % [i + 1, linked_mark]
+		fb.custom_minimum_size = Vector2(54, 40)
 		var is_act: bool = (i == state.active_frame_idx)
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		fb.pressed.connect(func() -> void:
@@ -933,13 +936,18 @@ func _open_frame_menu() -> void:
 		state.save_to_disk()
 		_sync_all()
 	var cb_copy: Callable = func() -> void:
-		var source_frame: Dictionary = state.get_active_frame_dict(asset)
-		state.clipboard_frame = {"layers": (source_frame.get("layers", {}) as Dictionary).duplicate(true)}
+		var copied_layers: Dictionary = {}
+		for layer_variant in asset.get("layers", []):
+			var layer: Dictionary = layer_variant
+			var layer_id: String = str(layer.get("id", ""))
+			copied_layers[layer_id] = state._resolve_cel_map(asset, fi, layer_id).duplicate(true)
+		state.clipboard_frame = {"layers": copied_layers}
 		_show_toast("Frame copied.")
 	var cb_paste: Callable = func() -> void:
 		state.push_undo()
 		var target_frame: Dictionary = asset["frames"][fi]
 		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
+		target_frame["links"] = {}
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
@@ -949,6 +957,16 @@ func _open_frame_menu() -> void:
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
+		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": func() -> void:
+			if state.link_active_cel_to_frame(fi - 1):
+				_show_toast("Layer cel linked to previous frame.")
+			else:
+				_show_toast("Could not link this cel.")
+		},
+		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": func() -> void:
+			if state.unlink_active_cel():
+				_show_toast("Cel is now independent.")
+		},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
