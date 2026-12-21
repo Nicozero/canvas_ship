@@ -454,10 +454,8 @@ func toggle_active_symmetry(axis: String) -> void:
 	var asset: Dictionary = get_active_asset()
 	if axis == "x":
 		asset["sym_x"] = not get_asset_symmetry(asset, "x")
-		sym_x = bool(asset["sym_x"])
 	elif axis == "y":
 		asset["sym_y"] = not get_asset_symmetry(asset, "y")
-		sym_y = bool(asset["sym_y"])
 	else:
 		return
 	save_to_disk()
