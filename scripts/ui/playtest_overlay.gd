@@ -246,7 +246,7 @@ func _bake_assets() -> void:
 		for bfi in range(maxi(1, b_frames.size())):
 			var bi: Image = state.render_asset_frame_image(bd, bfi, false)
 			b_texs.append(ImageTexture.create_from_image(bi))
-		_bullet_cache[bid] = {"frames": b_texs, "fps": float(bd.get("fps", 10))}
+		_bullet_cache[bid] = {"frames": b_texs, "fps": float(bd.get("fps", 10)), "speed": maxf(1.0, float(bd.get("speed", 400.0))), "damage": maxi(1, int(bd.get("damage", 1)))}
 
 	for c in _guns_hud.get_children():
 		c.queue_free()
@@ -409,10 +409,15 @@ func _process(raw_dt: float) -> void:
 			var md: Dictionary = mz
 			var m_pos: Vector2 = md["pos"]
 			var offset: Vector2 = (m_pos - half_ship) * float(_sprite_scale)
+			var bid: String = str(md.get("bullet_id", "pulse_orb"))
+			var bullet_data: Dictionary = _bullet_cache.get(bid, _bullet_cache.get("pulse_orb", {"speed": 400.0, "damage": 1}))
+			var bullet_speed: float = maxf(1.0, float(bullet_data.get("speed", 400.0)))
+			var bullet_damage: int = maxi(1, int(bullet_data.get("damage", 1)))
 			_bullets.append({
 				"pos": _ship_pos + offset,
-				"vel": Vector2(0, -560.0),
-				"bid": str(md.get("bullet_id", "pulse_orb")),
+				"vel": Vector2(0, -bullet_speed),
+				"bid": bid,
+				"damage": bullet_damage,
 			})
 
 	# Update player bullets
@@ -431,7 +436,7 @@ func _process(raw_dt: float) -> void:
 				en["fl"] = 0.08
 				_spawn_sparks(bp, ThemeFactory.ACCENT)
 				if not bool(en["dummy"]):
-					en["hp"] = int(en["hp"]) - 1
+					en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
 					if int(en["hp"]) <= 0:
 						_score += 100
 						_spawn_sparks(en["pos"], ThemeFactory.WARN)
