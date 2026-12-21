@@ -1217,3 +1217,4 @@ func _apply_bundle(d: Dictionary) -> void:
 		radial_config = d["radial_config"]
 	for pid in profiles.keys():
 		ensure_frame_layers(profiles[pid])
+	_restore_active_frame_index()
