@@ -812,50 +812,69 @@ func add_layer() -> void:
 
 func move_layer(idx: int, delta: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	var target: int = idx + delta
-	if target < 0 or target >= layers.size():
+	if delta == 0 or idx < 0 or idx >= layers.size() or target < 0 or target >= layers.size():
 		return
 	push_undo()
-	var tmp: Dictionary = layers[idx]
-	layers[idx] = layers[target]
-	layers[target] = tmp
-	active_layer_idx = target
+	var moved_layer: Dictionary = layers[idx]
+	layers.remove_at(idx)
+	layers.insert(target, moved_layer)
+	if active_layer_idx == idx:
+		active_layer_idx = target
+	elif idx < active_layer_idx and target >= active_layer_idx:
+		active_layer_idx -= 1
+	elif idx > active_layer_idx and target <= active_layer_idx:
+		active_layer_idx += 1
 	save_to_disk()
 	state_changed.emit()
 
 func duplicate_layer(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	if idx < 0 or idx >= layers.size():
 		return
 	push_undo()
 	var src: Dictionary = layers[idx]
-	var src_id: String = str(src["id"])
+	var src_id: String = str(src.get("id", ""))
 	var new_id: String = next_id("layer")
-	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src["name"]), "visible": true})
-	for f in (asset["frames"] as Array):
-		var fl: Dictionary = (f as Dictionary)["layers"]
-		fl[new_id] = (fl.get(src_id, {}) as Dictionary).duplicate(true)
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true})
+	for frame_idx in range((asset.get("frames", []) as Array).size()):
+		var frame: Dictionary = asset["frames"][frame_idx]
+		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
+		var frame_layers: Dictionary = frame.get("layers", {})
+		frame_layers[new_id] = resolved_pixels
+		frame["layers"] = frame_layers
+		var frame_links: Dictionary = frame.get("links", {})
+		frame_links.erase(new_id)
+		frame["links"] = frame_links
 	active_layer_idx = idx
 	save_to_disk()
 	state_changed.emit()
 
 func merge_layer_down(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	if idx < 0 or idx >= layers.size() - 1:
 		return
 	push_undo()
-	var top_id: String = str((layers[idx] as Dictionary)["id"])
-	var bot_id: String = str((layers[idx + 1] as Dictionary)["id"])
-	for f in (asset["frames"] as Array):
-		var fl: Dictionary = (f as Dictionary)["layers"]
-		var top_map: Dictionary = fl.get(top_id, {})
-		var bot_map: Dictionary = fl.get(bot_id, {})
-		for k in top_map.keys():
-			bot_map[k] = top_map[k]
-		fl.erase(top_id)
+	var top_id: String = str((layers[idx] as Dictionary).get("id", ""))
+	var bot_id: String = str((layers[idx + 1] as Dictionary).get("id", ""))
+	var frames: Array = asset.get("frames", [])
+	for frame_idx in range(frames.size()):
+		var frame: Dictionary = frames[frame_idx]
+		var frame_layers: Dictionary = frame.get("layers", {})
+		var bottom_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, bot_id).duplicate(true)
+		var top_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, top_id)
+		for pixel_key in top_pixels.keys():
+			bottom_pixels[pixel_key] = top_pixels[pixel_key]
+		frame_layers[bot_id] = bottom_pixels
+		frame_layers.erase(top_id)
+		frame["layers"] = frame_layers
+		var frame_links: Dictionary = frame.get("links", {})
+		frame_links.erase(top_id)
+		frame_links.erase(bot_id)
+		frame["links"] = frame_links
 	layers.remove_at(idx)
 	active_layer_idx = clampi(idx, 0, layers.size() - 1)
 	save_to_disk()
