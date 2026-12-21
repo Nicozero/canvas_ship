@@ -224,11 +224,13 @@ func close_playtest() -> void:
 func _bake_assets() -> void:
 	_ship_frames.clear()
 	_bullet_cache.clear()
-	var ship_asset: Dictionary = state.profiles.get("ship", state.get_active_asset())
+	var ship_asset: Dictionary
 	if state.is_editing_slot():
-		ship_asset = state.profiles.get(str(state.editing_slot.get("return_profile", "ship")), state.get_active_asset())
-	elif str(state.get_active_asset().get("type", "")) == "ship":
-		ship_asset = state.get_active_asset()
+		ship_asset = state.profiles.get(str(state.editing_slot.get("return_profile", state.active_profile_id)), state.profiles.get(state.active_profile_id, {}))
+	else:
+		ship_asset = state.profiles.get(state.active_profile_id, state.get_active_asset())
+	if ship_asset.is_empty():
+		ship_asset = state.profiles.get("ship", state.get_active_asset())
 	state.ensure_frame_layers(ship_asset)
 	_ship_base_size = Vector2(int(ship_asset.get("width", 32)), int(ship_asset.get("height", 32)))
 	_ship_fps = float(ship_asset.get("fps", 8))
