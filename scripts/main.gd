@@ -872,7 +872,7 @@ func _open_top_menu() -> void:
 		{"type": "header", "label": "Studio Tools"},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
 		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
-		{"label": "Export / Import / Godot Code", "callback": func() -> void: io_modal.open_modal("export")},
+		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
 		{"type": "divider"},
 		{"type": "header", "label": "Canvas & View"},
 		{"type": "toggle", "label": "Mirror X Symmetry", "value": state.get_asset_symmetry(asset, "x"), "callback": cb_sym_x},
