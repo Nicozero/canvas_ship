@@ -536,6 +536,11 @@ func _process(delta: float) -> void:
 	var fps: float = maxf(1.0, float(asset.get("fps", 8)))
 	var step_s: float = 1.0 / fps
 
+	if frames.is_empty():
+		_preview_frame = 0
+	else:
+		_preview_frame = posmod(_preview_frame, frames.size())
+
 	if _preview_open and frames.size() > 1:
 		_preview_accum += delta
 		var preview_advanced: bool = false
@@ -613,9 +618,10 @@ func _rebuild_frame_strip() -> void:
 		var linked_mark: String = " ↗" if state.is_cel_linked(asset, i, active_layer_id) else ""
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frames[i])
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
-		fb.text = "F%d%s%s" % [i + 1, exposure_mark, linked_mark]
-		fb.custom_minimum_size = Vector2(68, 40)
 		var is_act: bool = (i == state.active_frame_idx)
+		fb.text = "%sF%d%s%s" % ["▶ " if is_act else "", i + 1, exposure_mark, linked_mark]
+		fb.tooltip_text = "Selected frame" if is_act else "Select frame %d" % (i + 1)
+		fb.custom_minimum_size = Vector2(68, 40)
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		fb.pressed.connect(func() -> void:
 			_anim_playing = false
