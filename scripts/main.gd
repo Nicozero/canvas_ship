@@ -1131,8 +1131,6 @@ func _cycle_active_color(delta: int) -> void:
 	if state.palette.is_empty():
 		return
 	var current_idx: int = state.palette.find(state.active_color)
-	if current_idx < 0:
-		current_idx = 0
 	var next_idx: int = posmod(current_idx + delta, state.palette.size())
 	var next_color: String = str(state.palette[next_idx])
 	state.set_active_color(next_color)
