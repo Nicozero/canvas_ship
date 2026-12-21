@@ -805,11 +805,132 @@ func export_bundle_json() -> String:
 	}
 	return JSON.stringify(payload, "  ")
 
+func _legacy_item_id(old_id: String) -> String:
+	var aliases: Dictionary = {
+		"pre_ion_twin": "ion_twin",
+		"pre_afterburner": "afterburner",
+		"pre_void_pulse": "void_pulse",
+		"pre_pulse_rep": "pulse_repeater",
+		"pre_rail_lance": "rail_lance",
+		"pre_plasma_pod": "plasma_pod",
+		"pre_holo_shield": "holo_shield",
+		"pre_orbital_drone": "orbital_drone",
+		"pre_radar_crest": "radar_crest",
+		"pre_wing_fin": "wing_fin",
+		"pre_b_orb": "pulse_orb",
+		"pre_b_rail": "rail_slug",
+		"pre_b_plasma": "plasma_bolt",
+		"pre_b_void": "void_shard",
+	}
+	return str(aliases.get(old_id, old_id))
+
+func _migrate_v3_asset(source: Dictionary, slot_type: String = "") -> Dictionary:
+	var migrated: Dictionary = source.duplicate(true)
+	if migrated.has("id"):
+		migrated["id"] = _legacy_item_id(str(migrated["id"]))
+	if not slot_type.is_empty():
+		migrated["slot_type"] = slot_type
+	if migrated.has("bulletId"):
+		migrated["bullet_id"] = _legacy_item_id(str(migrated["bulletId"]))
+	migrated.erase("bulletId")
+	migrated["sym_x"] = bool(source.get("symX", false))
+	migrated["sym_y"] = bool(source.get("symY", false))
+	migrated.erase("symX")
+	migrated.erase("symY")
+	var placed: Array = []
+	var attachments: Array = source.get("attachments", [])
+	for raw_attachment in attachments:
+		if typeof(raw_attachment) != TYPE_DICTIONARY:
+			continue
+		var att: Dictionary = raw_attachment
+		if not bool(att.get("visible", true)):
+			continue
+		var st: String = str(att.get("slotType", ""))
+		var item_id: String = _legacy_item_id(str(att.get("assetId", "")))
+		if st.is_empty() or item_id.is_empty():
+			continue
+		placed.append({
+			"id": str(att.get("id", next_id("pl"))),
+			"slot_type": st,
+			"item_id": item_id,
+			"x": int(att.get("x", 0)),
+			"y": int(att.get("y", 0)),
+			"mirror_x": bool(att.get("mirrorX", false)),
+			"z_order": "back" if str(att.get("zOrder", "front")) in ["behind", "back"] else "front",
+			"bullet_override_id": "",
+		})
+	migrated["placed_slots"] = placed
+	migrated.erase("attachments")
+	migrated.erase("frameIdx")
+	return migrated
+
+func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
+	var migrated_profiles: Dictionary = {}
+	var source_profiles: Dictionary = source.get("profiles", {})
+	for profile_id in source_profiles.keys():
+		if typeof(source_profiles[profile_id]) == TYPE_DICTIONARY:
+			migrated_profiles[str(profile_id)] = _migrate_v3_asset(source_profiles[profile_id])
+	var migrated_libraries: Dictionary = libraries.duplicate(true)
+	var custom_slots: Dictionary = source.get("customSlots", {})
+	for slot_type in ["thruster", "gun", "accessory", "bullet"]:
+		var entries: Array = migrated_libraries.get(slot_type, []).duplicate(true)
+		for raw_item in custom_slots.get(slot_type, []):
+			if typeof(raw_item) != TYPE_DICTIONARY:
+				continue
+			var item: Dictionary = _migrate_v3_asset(raw_item, slot_type)
+			var exists: bool = false
+			for existing in entries:
+				if str((existing as Dictionary).get("id", "")) == str(item.get("id", "")):
+					exists = true
+					break
+			if not exists:
+				entries.append(item)
+		migrated_libraries[slot_type] = entries
+	var migrated_templates: Array = []
+	for raw_template in source.get("customTemplates", []):
+		if typeof(raw_template) == TYPE_DICTIONARY:
+			migrated_templates.append(_migrate_v3_asset(raw_template))
+	var active_id: String = str(source.get("activeProfile", "ship"))
+	if not migrated_profiles.has(active_id):
+		active_id = "ship" if migrated_profiles.has("ship") else str(migrated_profiles.keys()[0])
+	var active_asset: Dictionary = migrated_profiles.get(active_id, {})
+	return {
+		"format": "starforge.bundle.v2",
+		"profiles": migrated_profiles,
+		"profile_order": migrated_profiles.keys(),
+		"active_profile_id": active_id,
+		"libraries": migrated_libraries,
+		"custom_templates": migrated_templates,
+		"palette": palette.duplicate(true),
+		"radial_config": radial_config.duplicate(true),
+		"sym_x": bool(active_asset.get("sym_x", false)),
+		"sym_y": bool(active_asset.get("sym_y", false)),
+	}
+
 func import_json_text(raw: String) -> String:
 	var parsed: Variant = JSON.parse_string(raw)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return "ERROR: Invalid JSON object."
 	var d: Dictionary = parsed
+	var schema: String = str(d.get("schema", ""))
+	if schema in ["starforge.bundle.v3", "starforge.bundle.v2"] and d.has("profiles"):
+		_apply_bundle(_migrate_v3_bundle(d))
+		save_to_disk()
+		state_changed.emit()
+		return "Imported legacy HTML project bundle."
+	if schema == "starforge.asset.v3":
+		d = _migrate_v3_asset(d)
+		push_undo()
+		var migrated_dest: Dictionary = get_active_asset()
+		migrated_dest.merge(d, true)
+		sym_x = bool(d.get("sym_x", false))
+		sym_y = bool(d.get("sym_y", false))
+		ensure_frame_layers(migrated_dest)
+		active_layer_idx = 0
+		active_frame_idx = 0
+		save_to_disk()
+		state_changed.emit()
+		return "Imported legacy HTML asset."
 	var fmt: String = str(d.get("format", ""))
 	if fmt == "starforge.bundle.v2":
 		_apply_bundle(d)
@@ -832,7 +953,6 @@ func import_json_text(raw: String) -> String:
 		state_changed.emit()
 		return "Imported asset (v2)."
 	if d.has("layers") and typeof(d["layers"]) == TYPE_DICTIONARY:
-		# Upgrade legacy v1 single-frame sparse JSON
 		push_undo()
 		var legacy_layers: Dictionary = d["layers"]
 		var new_layers: Array = []
