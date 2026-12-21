@@ -516,8 +516,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if playtest != null and playtest._running:
 		return
 	ctx_menu.close_menu()
-	radial_tools.close_fan()
-	radial_pal.close_fan()
+	_radial_tools.close_fan()
+	_radial_pal.close_fan()
 	slot_picker.close_modal()
 	tpl_modal.close_modal()
 	radial_modal.close_modal()
