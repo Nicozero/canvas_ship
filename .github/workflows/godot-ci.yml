@@ -65,14 +65,7 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' touch.log; then
             exit 1
           fi
-          grep -Eq '^Touch smoke: 0 failed      - name: Smoke test main scene
-        run: |
-          set -euo pipefail
-          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
-            exit 1
-          fi
- touch.log
+          grep -Eq '^Touch smoke: 0 failed$' touch.log
 
       - name: Smoke test Playtest overlay
         run: |
@@ -81,14 +74,7 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' playtest.log; then
             exit 1
           fi
-          grep -Eq '^Playtest smoke: 0 failed      - name: Smoke test main scene
-        run: |
-          set -euo pipefail
-          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
-            exit 1
-          fi
- playtest.log
+          grep -Eq '^Playtest smoke: 0 failed$' playtest.log
 
       - name: Smoke test main scene
         run: |
