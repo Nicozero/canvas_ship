@@ -210,7 +210,7 @@ func _reset_run() -> void:
 	_stars.clear()
 	for i in range(42):
 		_stars.append({
-			"pos": Vector2(randf() * vp.x, randf() * vp.y),
+			"pos": Vector2(randf(), randf()),
 			"spd": randf_range(0.28, 0.83),
 			"sz": 2.0 if randf() < 0.3 else 1.0,
 		})
@@ -398,10 +398,7 @@ func _process(raw_dt: float) -> void:
 	for st in _stars:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
-		p.y += vp.y * 0.25 * _bg_speed * float(sd["spd"]) * dt
-		if p.y > vp.y:
-			p.y = -4.0
-			p.x = randf() * vp.x
+		p.y = fposmod(p.y + 0.25 * _bg_speed * float(sd["spd"]) * dt, 1.0)
 		sd["pos"] = p
 
 	# Firing from each gun muzzle using its own linked bullet!
@@ -508,7 +505,8 @@ func _draw_arena(c: Control) -> void:
 		var sd: Dictionary = st
 		var p: Vector2 = sd["pos"]
 		var sz: float = float(sd["sz"])
-		c.draw_rect(Rect2(p.x, p.y, sz, sz), Color("#475569"))
+		var screen_pos: Vector2 = Vector2(p.x * c.size.x, p.y * c.size.y)
+		c.draw_rect(Rect2(screen_pos.x, screen_pos.y, sz, sz), Color("#475569"))
 
 	# Enemies (pixel silhouette + hit flash)
 	for en in _enemies:
