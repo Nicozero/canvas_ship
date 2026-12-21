@@ -338,10 +338,18 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 	var layers: Array = asset["layers"]
 	var frames: Array = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
+	# Frame IDs are link targets, so imported duplicate IDs must be repaired.
+	# Keep the first occurrence stable; later duplicates receive fresh IDs.
+	var seen_frame_ids: Dictionary = {}
 	for frame_index in range(frames.size()):
 		var fd: Dictionary = frames[frame_index]
-		if not fd.has("id") or str(fd.get("id", "")).is_empty():
-			fd["id"] = next_id("frame")
+		var frame_id: String = str(fd.get("id", ""))
+		if frame_id.is_empty() or seen_frame_ids.has(frame_id):
+			frame_id = next_id("frame")
+			while seen_frame_ids.has(frame_id):
+				frame_id = next_id("frame")
+			fd["id"] = frame_id
+		seen_frame_ids[frame_id] = true
 		if not fd.has("links") or typeof(fd["links"]) != TYPE_DICTIONARY:
 			fd["links"] = {}
 		fd["duration_ticks"] = clampi(int(fd.get("duration_ticks", 1)), 1, 24)
