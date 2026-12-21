@@ -1326,12 +1326,14 @@ func _apply_bundle(d: Dictionary) -> void:
 		undo_stack.clear()
 		redo_stack.clear()
 		clipboard_frame.clear()
-	if d.has("profile_order") and typeof(d["profile_order"]) == TYPE_ARRAY:
+	var raw_profile_order: Variant = d.get("profile_order", [])
+	if replaces_profiles or typeof(raw_profile_order) == TYPE_ARRAY:
 		profile_order = []
-		for raw_id in d["profile_order"]:
-			var profile_id: String = str(raw_id)
-			if profiles.has(profile_id) and not profile_order.has(profile_id):
-				profile_order.append(profile_id)
+		if typeof(raw_profile_order) == TYPE_ARRAY:
+			for raw_id in raw_profile_order:
+				var profile_id: String = str(raw_id)
+				if profiles.has(profile_id) and not profile_order.has(profile_id):
+					profile_order.append(profile_id)
 	if replaces_profiles:
 		for profile_id in profiles.keys():
 			var normalized_id: String = str(profile_id)
