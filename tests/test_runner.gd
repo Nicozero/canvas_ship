@@ -383,19 +383,23 @@ func test_linked_cels_can_reference_any_frame_without_cycles() -> bool:
 	state.get_active_pixel_map(asset)["5,6"] = "#abcdef"
 	state.add_frame(false)
 	state.add_frame(false)
-	state.set_active_frame(1, false)
 	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(2, false)
+	state.get_active_pixel_map(asset)["5,6"] = "#abcdef"
+	state.set_active_frame(1, false)
 	_expect(state.link_active_cel_to_frame(2), "middle frame can link directly to a later source frame")
+	asset = state.get_active_asset()
 	_expect(state.is_cel_linked(asset, 1, layer_id), "later-frame link is stored")
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("5,6", "")) == "#abcdef", "later-frame link resolves the source pixels")
 	state.set_active_frame(2, false)
 	_expect(not state.link_active_cel_to_frame(1), "reverse link is rejected because it would create a cycle")
 	_expect(state.undo(), "arbitrary source-frame link can be undone")
-	state.set_active_frame(1, false)
+	asset = state.get_active_asset()
 	_expect(not state.is_cel_linked(asset, 1, layer_id), "undo removes the arbitrary source-frame link")
 	state.init_defaults()
 	return true
+
 
 func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.init_defaults()
