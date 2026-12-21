@@ -956,8 +956,17 @@ func add_frame(duplicate_current: bool = false) -> void:
 	var frames: Array = asset["frames"]
 	var new_f: Dictionary = {"id": next_id("frame"), "layers": {}, "links": {}}
 	if duplicate_current and active_frame_idx < frames.size():
-		new_f = (frames[active_frame_idx] as Dictionary).duplicate(true)
+		var source_frame_idx: int = active_frame_idx
+		new_f = (frames[source_frame_idx] as Dictionary).duplicate(true)
 		new_f["id"] = next_id("frame")
+		# A duplicated frame is an independent copy, not another linked exposure.
+		var copied_layers: Dictionary = {}
+		for layer_variant in (asset.get("layers", []) as Array):
+			var layer_id: String = str((layer_variant as Dictionary).get("id", ""))
+			if not layer_id.is_empty():
+				copied_layers[layer_id] = _resolve_cel_map(asset, source_frame_idx, layer_id).duplicate(true)
+		new_f["layers"] = copied_layers
+		new_f["links"] = {}
 	frames.insert(active_frame_idx + 1, new_f)
 	ensure_frame_layers(asset)
 	set_active_frame(active_frame_idx + 1, false)
