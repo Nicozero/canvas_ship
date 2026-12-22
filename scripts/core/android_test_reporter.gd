@@ -294,11 +294,11 @@ func _write_report() -> void:
 		]
 		for phase_name in phase_order:
 			if _editor_startup_phases.has(phase_name):
-				report += "| %s | %.1f ms |\\n" % [
+				report += "| %s | %.1f ms |\n" % [
 					phase_name.replace("_", " ").capitalize(),
 					float(_editor_startup_phases[phase_name])
 				]
-		report += "\\n"
+		report += "\n"
 
 	report += "## Runtime performance\\n\\n"
 	report += "- **Frames observed:** %d\n" % _frame_count
