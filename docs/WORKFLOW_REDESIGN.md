@@ -122,7 +122,9 @@ The redesign must retain:
 - [x] Add cel actions for Copy, Paste as independent artwork, sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.
 - [x] Highlight all frames that share the selected cel content.
 - [x] Keep the selected frame/cel visible by automatically scrolling the frame strip and timeline during navigation and playback.
-- [ ] Validate horizontal/vertical scrolling and touch target sizing on device and desktop.
+- [x] Increase timeline frame/cel controls to 44 px wide and 40 px high, with wider layer labels and taller frame headers for more reliable touch interaction.
+- [x] Auto-scroll the selected mounted-component exposure into view when navigating attachment tracks.
+- [ ] Validate horizontal/vertical scrolling and touch target sizing on physical Android devices and desktop; code-level sizing is not a substitute for device testing.
 
 ### Phase 3 — Integrated component editing
 - [x] Add mounted-instance tracks to the ship timeline.
