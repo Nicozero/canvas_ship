@@ -1,4 +1,4 @@
-# STARFORGE Asset Studio (Godot 4.8)
+# DANKYANZ — Shmup Asset Studio (Godot 4.8)
 
 Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
 
