@@ -43,6 +43,8 @@ var _layer_buttons: Dictionary = {}
 var _frame_signature: String = ""
 var _layer_signature: String = ""
 var _last_render_key: String = ""
+var _pending_frame_start_usec: int = 0
+var _last_input_to_frame_post_draw_usec: int = -1
 var _session_changed_callable: Callable
 
 
@@ -108,7 +110,9 @@ func get_canvas_control() -> TextureRect:
 
 
 func get_canvas_input_metrics() -> Dictionary:
-	return _canvas_input.get_metrics()
+	var metrics: Dictionary = _canvas_input.get_metrics()
+	metrics["input_to_frame_post_draw_usec"] = _last_input_to_frame_post_draw_usec
+	return metrics
 
 
 func get_side_panel() -> PanelContainer:
@@ -457,7 +461,20 @@ func _on_canvas_gui_input(event: InputEvent) -> void:
 
 func _on_canvas_stroke_committed(_pixel_count: int, _input_callback_usec: int, _command_usec: int) -> void:
 	_refresh_ui(true)
+	var input_metrics: Dictionary = _canvas_input.get_metrics()
+	_pending_frame_start_usec = int(input_metrics.get("stroke_started_usec", 0))
+	if _pending_frame_start_usec > 0 and not RenderingServer.frame_post_draw.is_connected(_on_canvas_frame_post_draw):
+		RenderingServer.frame_post_draw.connect(_on_canvas_frame_post_draw, CONNECT_ONE_SHOT)
 	document_changed.emit()
+
+
+## Measures from pointer-down through the first completed render frame after the canvas refresh.
+## This is a renderer completion proxy, not physical display scan-out/presentation latency.
+func _on_canvas_frame_post_draw() -> void:
+	if _pending_frame_start_usec <= 0:
+		return
+	_last_input_to_frame_post_draw_usec = Time.get_ticks_usec() - _pending_frame_start_usec
+	_pending_frame_start_usec = 0
 
 
 ## Global release handling keeps a stroke from remaining active when the pointer leaves the canvas.
