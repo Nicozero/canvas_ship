@@ -487,5 +487,5 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-Finish the remaining Phase 0 release guardrails: add a GDScript lint step and complete a targeted Godot 4.8 compatibility audit. Then implement automated Android debug APK export and run the documented narrow-phone, standard-phone, and desktop acceptance matrix. Keep feature expansion frozen until the reference ship passes on real devices and the v0.1.0-alpha artifacts are reproducible.
+The pinned gdtoolkit 4.8.0 lint gate and targeted Godot 4.8 compatibility audit passed in CI run #1483. The initial lint baseline's unused locals/argument and trailing whitespace were fixed; only legacy line-length and class-order style rules remain deferred in `.gdlintrc`. Next, implement automated Android debug APK export and run the documented narrow-phone, standard-phone, and desktop acceptance matrix. Keep feature expansion frozen until the reference ship passes on real devices and the v0.1.0-alpha artifacts are reproducible.
 

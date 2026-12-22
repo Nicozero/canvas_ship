@@ -27,6 +27,13 @@ The workflow specification records the inspected baseline, target timeline/cel b
 
 Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
 
+Install and run the pinned static GDScript linter:
+
+```sh
+python -m pip install gdtoolkit==4.8.0
+gdlint scripts editor_v2 tests
+```
+
 ```sh
 godot --headless --path . --import
 godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd

@@ -1108,7 +1108,6 @@ func test_component_animation_frame_mapping_modes() -> bool:
 	_expect(state.get_placed_component_frame_index(reverse_slot, 0, 3) == 1, "reverse mode begins at its configured offset")
 	_expect(state.get_placed_component_frame_index(reverse_slot, 2, 3) == 2, "reverse mode plays against ship frame progression")
 	_expect(state.get_placed_component_frame_index({}, 2, 3) == 2, "legacy instances default to synchronized playback")
-	var ship: Dictionary = state.get_active_asset()
 	var gun: Dictionary = state.libraries["gun"][0]
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
 	_expect(str(placed.get("animation_mode", "")) == "sync" and int(placed.get("frame_offset", -1)) == 0, "newly mounted components default to follow-ship animation")
@@ -1823,8 +1822,6 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 func test_timeline_pixel_refresh_preserves_existing_controls() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
-	var layer: Dictionary = state.get_active_layer_dict(asset)
-	var layer_id: String = str(layer.get("id", ""))
 	var timeline: ScrollContainer = TimelineViewScript.new()
 	root.add_child(timeline)
 	timeline.setup(state, Callable(), Callable(), Callable(), Callable(), Callable())
@@ -1902,8 +1899,6 @@ func test_layer_opacity_compositing_and_merge_safety() -> bool:
 			var existing_id: String = str(existing_layer.get("id", ""))
 			state._resolve_cel_map(asset, frame_idx, existing_id).clear()
 			existing_layer["opacity"] = 1.0
-	var bottom_layer: Dictionary = state.get_active_layer_dict(asset)
-	var bottom_id: String = str(bottom_layer.get("id", ""))
 	state.get_active_pixel_map(asset)["2,2"] = "#0000ff"
 	var original_layer_count: int = original_layers.size()
 	state.add_layer()

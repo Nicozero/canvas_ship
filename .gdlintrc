@@ -1,0 +1,12 @@
+# GDScript lint limits tuned for the existing modular Godot project.
+# Keep parser, naming, correctness, whitespace, and anti-pattern checks enabled.
+# The current legacy baseline has >200 lines over 140 chars (including one
+# multiline performance-overlay label) and 31 ordering-only findings; those
+# presentation rules are deferred rather than mass-reformatting unrelated code.
+max-file-lines: 2500
+max-public-methods: 100
+max-returns: 20
+function-arguments-number: 12
+disable:
+  - class-definitions-order
+  - max-line-length
