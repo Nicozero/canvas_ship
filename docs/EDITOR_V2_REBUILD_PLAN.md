@@ -287,4 +287,15 @@ Every batch must:
 
 ## Immediate next task
 
-Run the complete Godot 4.8 CI suite for the canvas input batch and resolve any compile/runtime failures. Then add pointer cancellation/out-of-bounds coverage and measure rendered-frame completion separately from callback/command time. The production editor remains untouched; physical Android touch and presentation-latency validation is still required.
+The canvas input batch passed the full Godot 4.8 workflow (run #815): import, all-script compilation, workspace and canvas-input smoke tests, persistence/compositor/command tests, legacy fixtures, regression tests, touch tests, responsive layout, and main-scene smoke all succeeded.
+
+## Progress update — Gesture safety and render timing
+
+- Added global pointer-release handling so a stroke can finish when the pointer leaves the canvas before release.
+- Canceled touch gestures discard pending edits and release the session gesture owner; pointer-downs outside the rendered artwork are rejected without leaving a stuck gesture.
+- Added pointer-down-to-RenderingServer.frame_post_draw timing after the refreshed canvas is submitted for a completed render frame. This is a renderer completion proxy, not physical display scan-out or Android presentation latency.
+- Extended the canvas input smoke test for canceled/out-of-bounds gestures and the new timing metric.
+
+## Immediate next task
+
+Run the full Godot 4.8 CI suite for gesture safety and render timing. If it passes, move to the next Phase 2 vertical-slice requirement: integrate frame/layer timeline commands into the workspace UI and verify add/select/save/reload without breaking shared-cel identity. Physical Android touch and display-presentation latency remain separate manual gates.
