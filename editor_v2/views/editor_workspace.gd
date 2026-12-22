@@ -672,7 +672,7 @@ func _build_workspace() -> void:
 	var z_order_row: HBoxContainer = HBoxContainer.new()
 	z_order_row.add_theme_constant_override("separation", 6)
 	_mounted_component_inspector.add_child(z_order_row)
-	var z_order_label: Label = ThemeFactory.make_label("DRAW ORDER", 10, ThemeFactory.TEXT_MUTED)
+	var z_order_label: Label = ThemeFactory.make_label("ORDER", 10, ThemeFactory.TEXT_MUTED)
 	z_order_label.custom_minimum_size = Vector2(56, 44)
 	z_order_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	z_order_row.add_child(z_order_label)
@@ -712,7 +712,7 @@ func _build_workspace() -> void:
 	var offset_row: HBoxContainer = HBoxContainer.new()
 	offset_row.add_theme_constant_override("separation", 6)
 	_mounted_component_inspector.add_child(offset_row)
-	var offset_label: Label = ThemeFactory.make_label("FRAME OFFSET", 10, ThemeFactory.TEXT_MUTED)
+	var offset_label: Label = ThemeFactory.make_label("OFFSET", 10, ThemeFactory.TEXT_MUTED)
 	offset_label.custom_minimum_size = Vector2(56, 44)
 	offset_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	offset_row.add_child(offset_label)
