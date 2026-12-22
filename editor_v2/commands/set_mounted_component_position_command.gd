@@ -1,5 +1,5 @@
 extends "res://editor_v2/commands/editor_command.gd"
-## Reversible placement-origin edit addressed by a mounted instance's stable ID.
+## Reversible ship-local anchor-position edit addressed by a mounted instance's stable ID.
 
 var instance_id: String = ""
 var requested_position: Vector2i = Vector2i.ZERO
