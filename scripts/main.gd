@@ -18,6 +18,16 @@ const StudioDialog = preload("res://scripts/ui/studio_dialog.gd")
 const TimelineView = preload("res://scripts/ui/timeline_view.gd")
 const FrameStripView = preload("res://scripts/ui/frame_strip_view.gd")
 
+const SYNC_HEADER := StudioState.UI_HEADER
+const SYNC_RADIALS := StudioState.UI_RADIALS
+const SYNC_OBJECT_BAR := StudioState.UI_OBJECT_BAR
+const SYNC_FRAME_STRIP := StudioState.UI_FRAME_STRIP
+const SYNC_TIMELINE := StudioState.UI_TIMELINE
+const SYNC_INSPECTOR := StudioState.UI_INSPECTOR
+const SYNC_CANVAS := StudioState.UI_CANVAS
+const SYNC_PREVIEW := StudioState.UI_PREVIEW
+const SYNC_LAYOUT := StudioState.UI_LAYOUT
+
 const TOOL_ITEMS: Array = [
 	{"id": "brush", "label": "Draw"},
 	{"id": "erase", "label": "Erase"},
@@ -42,6 +52,8 @@ var studio_dialog: StudioDialog
 
 # Collapse multiple state notifications into one expensive UI synchronization pass.
 var _sync_all_pending: bool = false
+var _sync_domains_pending: int = 0
+var _sync_domains_queued: bool = false
 
 # Restarted on each save request; one JSON write occurs after edits settle.
 var _save_timer: Timer
@@ -122,6 +134,7 @@ func _ready() -> void:
 	add_child(_save_timer)
 	state.set_save_scheduler(Callable(self, "_queue_project_save"))
 	state.state_changed.connect(_queue_sync_all)
+	state.ui_invalidated.connect(_queue_sync_domains)
 	state.status_message.connect(_show_toast)
 
 	var bg: ColorRect = ColorRect.new()
@@ -688,34 +701,75 @@ func _queue_sync_all() -> void:
 	if _sync_all_pending:
 		return
 	_sync_all_pending = true
+	_sync_domains_pending = 0
+	_sync_domains_queued = false
 	call_deferred("_flush_queued_sync_all")
 
 func _flush_queued_sync_all() -> void:
 	_sync_all_pending = false
+	_sync_domains_pending = 0
+	_sync_domains_queued = false
 	if is_inside_tree():
 		_sync_all()
 
-func _sync_all() -> void:
+func _queue_sync_domains(domains: int) -> void:
+	if _sync_all_pending or domains == 0:
+		return
+	_sync_domains_pending |= domains
+	if _sync_domains_queued:
+		return
+	_sync_domains_queued = true
+	call_deferred("_flush_queued_sync_domains")
+
+func _flush_queued_sync_domains() -> void:
+	_sync_domains_queued = false
+	if _sync_all_pending:
+		_sync_domains_pending = 0
+		return
+	var domains: int = _sync_domains_pending
+	_sync_domains_pending = 0
+	if not is_inside_tree():
+		return
+	if (domains & SYNC_HEADER) != 0:
+		_sync_header()
+	if (domains & SYNC_RADIALS) != 0:
+		_sync_radials()
+	if (domains & SYNC_OBJECT_BAR) != 0:
+		_sync_obj_bar()
+	if (domains & SYNC_FRAME_STRIP) != 0:
+		_rebuild_frame_strip()
+	if (domains & SYNC_TIMELINE) != 0:
+		_rebuild_timeline()
+	if (domains & SYNC_INSPECTOR) != 0:
+		_rebuild_inspector()
+	if (domains & SYNC_CANVAS) != 0:
+		_pixel_canvas.refresh_textures()
+	if (domains & SYNC_PREVIEW) != 0:
+		_refresh_preview_texture()
+	if (domains & SYNC_LAYOUT) != 0:
+		_apply_layout_orientation()
+
+func _sync_header() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
 	_profile_btn.text = "%s ▾" % str(asset.get("name", "Ship"))
-
 	var non_def: bool = (state.get_asset_symmetry(asset, "x") or state.get_asset_symmetry(asset, "y") or state.layout_override != "auto")
 	_top_more_btn.text = "⋯•" if non_def else "⋯"
 	_frame_more_btn.text = "⋯•" if state.onion_skin else "⋯"
-
 	_edit_banner.visible = state.is_editing_slot()
 	if state.is_editing_slot():
 		_edit_name_input.text = str(asset.get("name", ""))
 		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "LIBRARY"
-		var st: String = str(state.editing_slot.get("slot_type", ""))
-		_edit_bullet_chip.visible = (st == "gun")
-		if st == "gun":
-			var bid: String = str(asset.get("bullet_id", "pulse_orb"))
-			var b_item: Dictionary = state.find_library_item("bullet", bid)
-			_edit_bullet_chip.text = "Bullet: %s" % str(b_item.get("name", "Pulse"))
+		var slot_type: String = str(state.editing_slot.get("slot_type", ""))
+		_edit_bullet_chip.visible = slot_type == "gun"
+		if slot_type == "gun":
+			var bullet_id: String = str(asset.get("bullet_id", "pulse_orb"))
+			var bullet_item: Dictionary = state.find_library_item("bullet", bullet_id)
+			_edit_bullet_chip.text = "Bullet: %s" % str(bullet_item.get("name", "Pulse"))
 
+func _sync_all() -> void:
+	_sync_header()
 	_sync_radials()
 	_sync_obj_bar()
 	_rebuild_frame_strip()
