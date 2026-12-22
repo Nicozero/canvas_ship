@@ -359,4 +359,16 @@ The Make Unique batch passed the full Godot 4.8 workflow (run #917), including a
 
 ## Immediate next task
 
-Add reversible layer visibility and lock controls to the layer panel. Visibility must affect the compositor without changing cel references; lock must prevent brush/fill edits but still permit selection and color picking. Add responsive/touch tests and ensure layer changes invalidate only the required preview state. The production editor remains untouched; physical device validation remains separate.
+The layer visibility/lock batch passed the full Godot 4.8 workflow (run #924), including all Editor v2, legacy regression, touch, responsive-layout, and main-scene smoke gates.
+
+## Progress update — Layer visibility and lock
+
+- Added validated AssetDocument accessors and reversible SetLayerFlagCommand for visibility and lock state.
+- Each layer row now has touch-sized visibility and lock controls; their pressed state is synchronized after edits and undo/redo.
+- Visibility changes recompose the canvas; lock changes update controls without forcing a pixel recomposition.
+- Brush and Fill reject hidden or locked layers; Pick remains available and samples the visible composite.
+- Added smoke coverage for compositor visibility, stable cel references, undo/redo, edit blocking, and color picking while locked.
+
+## Immediate next task
+
+Add reversible frame/layer ordering and removal actions to the timeline. Preserve stable frame/layer IDs, clean up only orphaned cel payloads, and reconcile session selection after removal or reorder. Test command undo/redo and save/reload identity before exposing the controls. The production editor remains untouched; physical device validation remains separate.
