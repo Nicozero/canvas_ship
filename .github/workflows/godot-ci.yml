@@ -127,6 +127,16 @@ jobs:
           grep -Fq 'Editor v2 timeline structure smoke: ' editor-v2-timeline-structure.log
           grep -Fq ', 0 failed' editor-v2-timeline-structure.log
 
+      - name: Verify Editor v2 keyboard shortcuts and text focus
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_keyboard_shortcuts_smoke.gd 2>&1 | tee editor-v2-keyboard-shortcuts.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-keyboard-shortcuts.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 keyboard shortcuts smoke: ' editor-v2-keyboard-shortcuts.log
+          grep -Fq ', 0 failed' editor-v2-keyboard-shortcuts.log
+
       - name: Verify Editor v2 zoom pan and pixel grid viewport
         run: |
           set -euo pipefail
