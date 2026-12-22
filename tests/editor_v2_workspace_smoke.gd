@@ -75,6 +75,10 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 		_expect(not (workspace.get("_profile_label") as Control).visible, "profile label hides below 340px to protect narrow header width")
 	var side_scroll: ScrollContainer = workspace.call("get_side_scroll") as ScrollContainer
 	_expect(side_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "side inspector can scroll when its content exceeds the viewport")
+	var toolbar_scroll: ScrollContainer = workspace.call("get_toolbar_scroll") as ScrollContainer
+	_expect(toolbar_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "toolbar scrolls horizontally when compact actions overflow")
+	if compact_portrait or compact_landscape:
+		_expect(toolbar_scroll.get_h_scroll_bar().max_value > toolbar_scroll.get_h_scroll_bar().page, "compact toolbar exposes a horizontal scroll range")
 	if compact_portrait or compact_landscape:
 		_expect(side_scroll.get_v_scroll_bar().max_value > side_scroll.get_v_scroll_bar().page, "compact side inspector exposes a vertical scroll range")
 	var timeline_heading: Control = workspace.call("get_timeline_heading") as Control
@@ -88,7 +92,7 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 			workspace.get("_play_button"),
 			workspace.get("_add_frame_button"),
 		]:
-			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact landscape moves timeline actions into the scrollable toolbar")
+			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact screens move timeline actions into the scrollable toolbar")
 		_expect(frame_scroll.size.y >= 44.0, "compact screens preserve touch-sized frame buttons")
 	if compact_landscape:
 		_expect(not (workspace.call("get_header_panel") as Control).visible, "compact landscape hides the separate header panel")
