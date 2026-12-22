@@ -29,8 +29,10 @@ func _capture_startup_scene() -> void:
 		_request_scene_capture(startup_scene)
 
 
-func _on_scene_changed(scene: Node) -> void:
-	_request_scene_capture(scene)
+func _on_scene_changed() -> void:
+	var current_scene: Node = get_tree().current_scene
+	if current_scene != null:
+		_request_scene_capture(current_scene)
 
 
 func _request_scene_capture(scene: Node) -> void:
