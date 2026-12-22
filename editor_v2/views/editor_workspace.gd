@@ -11,6 +11,7 @@ const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_
 const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
 const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
+const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_flag_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -53,6 +54,8 @@ var _id_sequence: int = 0
 var _tool_buttons: Dictionary = {}
 var _frame_buttons: Dictionary = {}
 var _layer_buttons: Dictionary = {}
+var _layer_visibility_buttons: Dictionary = {}
+var _layer_lock_buttons: Dictionary = {}
 var _frame_signature: String = ""
 var _layer_signature: String = ""
 var _last_render_key: String = ""
@@ -180,6 +183,14 @@ func get_frame_button(frame_id: String) -> Button:
 
 func get_layer_button(layer_id: String) -> Button:
 	return _layer_buttons.get(layer_id) as Button
+
+
+func get_layer_visibility_button(layer_id: String) -> Button:
+	return _layer_visibility_buttons.get(layer_id) as Button
+
+
+func get_layer_lock_button(layer_id: String) -> Button:
+	return _layer_lock_buttons.get(layer_id) as Button
 
 
 func get_workspace() -> BoxContainer:
@@ -456,7 +467,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_profile_label.text = "DANKYANZ" if size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
-	_update_button_selection()
+	_update_button_selection(asset)
 	var active_frame_index: int = int(session.call("get_active_frame_index"))
 	var active_layer_id: String = str(session.get("active_layer_id"))
 	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
@@ -514,17 +525,35 @@ func _ensure_layer_buttons(asset: RefCounted) -> void:
 	for child in _layer_list.get_children():
 		child.queue_free()
 	_layer_buttons.clear()
+	_layer_visibility_buttons.clear()
+	_layer_lock_buttons.clear()
 	for layer in layers:
 		var layer_id: String = str((layer as Object).get("id"))
+		var layer_row: HBoxContainer = HBoxContainer.new()
+		layer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		layer_row.add_theme_constant_override("separation", 4)
+		_layer_list.add_child(layer_row)
 		var button: Button = _make_button(str((layer as Object).get("name")), Vector2(0, 44))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.pressed.connect(_on_layer_pressed.bind(layer_id))
-		_layer_list.add_child(button)
+		layer_row.add_child(button)
 		_layer_buttons[layer_id] = button
+		var visibility_button: Button = _make_button("Vis", Vector2(44, 44))
+		visibility_button.toggle_mode = true
+		visibility_button.tooltip_text = "Toggle layer visibility"
+		visibility_button.pressed.connect(_on_layer_flag_pressed.bind(layer_id, "visible"))
+		layer_row.add_child(visibility_button)
+		_layer_visibility_buttons[layer_id] = visibility_button
+		var lock_button: Button = _make_button("Edit", Vector2(48, 44))
+		lock_button.toggle_mode = true
+		lock_button.tooltip_text = "Toggle layer edit lock"
+		lock_button.pressed.connect(_on_layer_flag_pressed.bind(layer_id, "locked"))
+		layer_row.add_child(lock_button)
+		_layer_lock_buttons[layer_id] = lock_button
 
 
-func _update_button_selection() -> void:
+func _update_button_selection(asset: RefCounted) -> void:
 	for frame_id in _frame_buttons.keys():
 		var button: Button = _frame_buttons[frame_id] as Button
 		var selected: bool = str(session.get("active_frame_id")) == str(frame_id)
@@ -539,6 +568,20 @@ func _update_button_selection() -> void:
 			button.button_pressed = selected
 			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
 			button.focus_mode = Control.FOCUS_ALL
+	for layer in (asset.get("layers") as Array):
+		var layer_id: String = str((layer as Object).get("id"))
+		var visibility_button: Button = _layer_visibility_buttons.get(layer_id) as Button
+		var is_visible: bool = bool((layer as Object).get("visible"))
+		if visibility_button != null:
+			visibility_button.button_pressed = is_visible
+			visibility_button.text = "Vis" if is_visible else "Off"
+			ThemeFactory.style_button(visibility_button, is_visible, ThemeFactory.ACCENT, 11, 6, 4)
+		var lock_button: Button = _layer_lock_buttons.get(layer_id) as Button
+		var is_locked: bool = bool((layer as Object).get("locked"))
+		if lock_button != null:
+			lock_button.button_pressed = is_locked
+			lock_button.text = "Lock" if is_locked else "Edit"
+			ThemeFactory.style_button(lock_button, is_locked, ThemeFactory.ACCENT, 11, 6, 4)
 	for tool_id in _tool_buttons.keys():
 		var button: Button = _tool_buttons[tool_id] as Button
 		var selected: bool = str(session.get("active_tool")) == str(tool_id)
@@ -821,4 +864,21 @@ func _on_make_unique_pressed() -> void:
 		return
 	if bool(history.call("execute", command, asset)):
 		_refresh_ui(true)
+		document_changed.emit()
+
+
+
+## Layer flags are document commands; visibility refreshes pixels, lock only refreshes controls.
+func _on_layer_flag_pressed(layer_id: String, flag_name: String) -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var next_value: bool = not bool(asset.call("get_layer_flag", layer_id, flag_name))
+	var command: RefCounted = SetLayerFlagCommandScript.new()
+	if not bool(command.call("configure", layer_id, flag_name, next_value)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(flag_name == "visible")
 		document_changed.emit()
