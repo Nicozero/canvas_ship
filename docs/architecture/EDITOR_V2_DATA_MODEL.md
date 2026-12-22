@@ -145,3 +145,19 @@ The vertical slice is a headless foundation test, not a replacement editor UI or
 `editor_v2/services/project_compositor.gd` renders mounted instances in two passes: back components, the profile's pixel layers, then front components. It resolves instance overrides before shared library assets, maps component frames using sync/hold/reverse modes, and applies the production rotation, horizontal mirror, anchor, clipping, and alpha-blend behavior.
 
 Nested component attachments are not recursive in this first pass. The compositor's parity test uses the production renderer as an oracle for mounted components, including an edited instance override and multiple transforms/z-orders.
+
+
+## First workspace view — ship artwork
+
+The isolated workspace lives at `editor_v2/views/editor_workspace.tscn`. It is a deliberately narrow, read-only first view:
+
+- `canvas_view/` renders the active ship asset through `AssetCompositor`, with nearest-neighbor scaling and a small pixel grid at high zoom.
+- `timeline_view/` creates stable-ID frame buttons and rebuilds only when frame identity/duration structure changes.
+- `layer_panel/` creates stable-ID layer buttons and rebuilds only when layer structure changes.
+- The workspace owns the `EditorSession` binding, back navigation signal, and zoom controls.
+
+This slice is ship-artwork-only. It does not expose other profile categories, mounted-component editing, drawing gestures, or persistence controls. It is not connected to the production main menu and does not replace the current editor.
+
+The canvas preview caches its `ImageTexture` by asset/frame identity. Selection-only session changes do not rerender the image; zoom/pan changes request a redraw; frame changes regenerate the image. A public invalidation method is provided for future drawing commands.
+
+`tests/editor_v2_workspace_smoke.gd` instantiates the real workspace scene in portrait, landscape, and compact desktop SubViewports. It checks visible bounds, preview creation, separate timeline/layer scroll axes, and actual frame/layer/back/zoom button signals. CI also runs the repository scene/resource reference checker before Godot compilation.
