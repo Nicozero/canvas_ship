@@ -719,6 +719,9 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		if str(slot_data.get("animation_mode", "sync")) not in ["sync", "hold", "reverse"]:
 			slot_data["animation_mode"] = "sync"
 		slot_data["frame_offset"] = int(slot_data.get("frame_offset", 0))
+		var override_variant: Variant = slot_data.get("asset_override", {})
+		if typeof(override_variant) == TYPE_DICTIONARY and not (override_variant as Dictionary).is_empty():
+			ensure_frame_layers(override_variant)
 	layers = asset["layers"]
 	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
