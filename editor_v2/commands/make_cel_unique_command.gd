@@ -26,21 +26,20 @@ func apply(document: RefCounted) -> bool:
 	if document == null or _is_applied:
 		return false
 	var current_content_id: String = str(document.call("get_cel_content_id", frame_index, layer_id))
-	if not _captured_original:
+	var first_execution: bool = not _captured_original
+	if first_execution:
 		if current_content_id.is_empty() or int(document.call("get_cel_reference_count", frame_index, layer_id)) <= 1:
 			return false
 		if (document.get("cel_contents") as Dictionary).has(new_content_id):
 			return false
-		original_content_id = current_content_id
-		_captured_original = true
 	elif current_content_id != original_content_id:
 		return false
 
 	if not bool(document.call("make_cel_unique", frame_index, layer_id, new_content_id)):
-		if not _is_applied and document.call("get_cel_content_id", frame_index, layer_id) != original_content_id:
-			_captured_original = false
-			original_content_id = ""
 		return false
+	if first_execution:
+		original_content_id = current_content_id
+		_captured_original = true
 	_is_applied = true
 	return true
 
