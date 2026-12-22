@@ -138,6 +138,7 @@ var _anim_accum: float = 0.0
 var _preview_accum: float = 0.0
 var _preview_frame: int = 0
 var _preview_direction: int = 1
+var _preview_asset_key: String = ""
 var _preview_finished: bool = false
 var _anim_direction: int = 1
 var _layout_initialized: bool = false
@@ -814,41 +815,48 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0:
 			_toast_panel.visible = false
 
-	var asset: Dictionary = state.get_active_asset()
-	var frames: Array = asset.get("frames", [])
-	var fps: float = maxf(1.0, float(asset.get("fps", 8)))
-	var step_s: float = 1.0 / fps
-
-	if frames.is_empty():
+	# The live preview has its own clock and playhead, independent of the
+	# editable canvas. In component-edit mode it previews the assembled ship.
+	var preview_asset: Dictionary = _ensure_preview_asset_context()
+	var preview_frames: Array = preview_asset.get("frames", [])
+	var preview_fps: float = maxf(1.0, float(preview_asset.get("fps", 8)))
+	if preview_frames.is_empty():
 		_preview_frame = 0
 	else:
-		_preview_frame = posmod(_preview_frame, frames.size())
+		_preview_frame = posmod(_preview_frame, preview_frames.size())
 
-	if _preview_open and not _preview_finished and frames.size() > 1:
+	if _preview_open and preview_frames.size() > 1:
 		_preview_accum += delta
 		var preview_advanced: bool = false
 		var preview_guard: int = 0
-		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512 and not _preview_finished:
-			_preview_accum -= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame]))
-			# The live preview is an always-running loop, independent of the
-			# editor canvas playback mode (Once / Ping-Pong / Loop).
-			var preview_step: Dictionary = state.advance_animation_frame(_preview_frame, frames.size(), _preview_direction, "loop")
+		while preview_guard < 512:
+			var preview_duration: float = (1.0 / preview_fps) * float(state.get_frame_exposure_ticks(preview_frames[_preview_frame]))
+			if _preview_accum < preview_duration:
+				break
+			_preview_accum -= preview_duration
+			var preview_step: Dictionary = state.advance_animation_frame(_preview_frame, preview_frames.size(), 1, "loop")
 			_preview_frame = int(preview_step.get("frame", _preview_frame))
-			_preview_direction = int(preview_step.get("direction", _preview_direction))
-			_preview_finished = false
 			preview_advanced = true
 			preview_guard += 1
 		if preview_advanced:
 			_refresh_preview_texture()
 
-	if _anim_playing and frames.size() > 1:
+	# Main-editor playback advances the actual editable canvas frame.
+	var canvas_asset: Dictionary = state.get_active_asset()
+	var canvas_frames: Array = canvas_asset.get("frames", [])
+	var canvas_fps: float = maxf(1.0, float(canvas_asset.get("fps", 8)))
+	if _anim_playing and canvas_frames.size() > 1:
+		state.active_frame_idx = clampi(state.active_frame_idx, 0, canvas_frames.size() - 1)
 		_anim_accum += delta
 		var animation_advanced: bool = false
 		var animation_finished: bool = false
 		var animation_guard: int = 0
-		while _anim_accum >= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx])) and animation_guard < 512 and _anim_playing:
-			_anim_accum -= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx]))
-			var animation_step: Dictionary = state.advance_animation_frame(state.active_frame_idx, frames.size(), _anim_direction, state.animation_playback_mode)
+		while _anim_playing and animation_guard < 512:
+			var canvas_duration: float = (1.0 / canvas_fps) * float(state.get_frame_exposure_ticks(canvas_frames[state.active_frame_idx]))
+			if _anim_accum < canvas_duration:
+				break
+			_anim_accum -= canvas_duration
+			var animation_step: Dictionary = state.advance_animation_frame(state.active_frame_idx, canvas_frames.size(), _anim_direction, state.animation_playback_mode)
 			var next_frame: int = int(animation_step.get("frame", state.active_frame_idx))
 			_anim_direction = int(animation_step.get("direction", _anim_direction))
 			animation_finished = bool(animation_step.get("finished", false))
@@ -1160,8 +1168,7 @@ func _open_profile_menu() -> void:
 			if state.activate_profile(p_id_str):
 				_anim_playing = false
 				_anim_accum = 0.0
-				_preview_frame = state.active_frame_idx
-				_preview_accum = 0.0
+				_preview_asset_key = ""
 				_queue_sync_all()
 		entries.append({
 			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
@@ -1766,10 +1773,8 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	_anim_playing = false
 	_anim_accum = 0.0
 	_update_frame_strip_playback_button()
-	_preview_frame = selected_index
-	_preview_accum = 0.0
-	_preview_direction = 1
-	_preview_finished = false
+	# Selecting a canvas frame stops canvas playback but never rewinds the
+	# independent live preview.
 	state.set_active_frame(selected_index)
 	_rebuild_inspector()
 	_pixel_canvas.refresh_textures()
@@ -1841,27 +1846,40 @@ func _nudge_selected_slot(dv: Vector2i) -> void:
 	_sync_obj_bar()
 	_rebuild_inspector()
 
-func _refresh_preview_texture() -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var preview_asset: Dictionary = asset
-	var preview_frame: int = state.active_frame_idx
-	var show_ship_context: bool = false
+func _get_preview_asset() -> Dictionary:
 	if state.is_editing_slot() and state.editing_slot.has("placed_id"):
 		var return_profile: String = str(state.editing_slot.get("return_profile", "ship"))
 		var ship_asset: Dictionary = state.profiles.get(return_profile, {})
 		if not ship_asset.is_empty():
-			preview_asset = ship_asset
-			preview_frame = int(ship_asset.get("frame_idx", 0))
-			show_ship_context = true
+			return ship_asset
+	return state.get_active_asset()
+
+func _get_preview_asset_key(asset: Dictionary) -> String:
+	if state.is_editing_slot() and state.editing_slot.has("placed_id"):
+		return "ship:%s" % str(state.editing_slot.get("return_profile", "ship"))
+	return "asset:%s" % str(asset.get("id", state.active_profile_id))
+
+func _ensure_preview_asset_context() -> Dictionary:
+	var asset: Dictionary = _get_preview_asset()
+	var next_key: String = _get_preview_asset_key(asset)
+	if next_key != _preview_asset_key:
+		_preview_asset_key = next_key
+		var frames: Array = asset.get("frames", [])
+		_preview_frame = clampi(int(asset.get("frame_idx", state.active_frame_idx)), 0, maxi(0, frames.size() - 1))
+		_preview_accum = 0.0
+	return asset
+
+func _refresh_preview_texture() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var preview_asset: Dictionary = _ensure_preview_asset_context()
+	var show_ship_context: bool = preview_asset != asset
 	if _preview_toggle_btn != null:
 		var arrow: String = "▸" if _preview_collapsed else "▾"
 		_preview_toggle_btn.text = ("SHIP " + arrow) if show_ship_context else "%dx%d %s" % [int(asset.get("width", 32)), int(asset.get("height", 32)), arrow]
 	if _preview_collapsed:
 		return
 	var frames: Array = preview_asset.get("frames", [])
-	var fi: int = posmod(preview_frame, maxi(1, frames.size()))
-	if not show_ship_context and frames.size() > 1:
-		fi = posmod(_preview_frame, frames.size())
+	var fi: int = posmod(_preview_frame, maxi(1, frames.size()))
 	_preview_tex.texture = _get_cached_asset_thumbnail(preview_asset, fi, true)
 
 func _show_toast(msg: String) -> void:
