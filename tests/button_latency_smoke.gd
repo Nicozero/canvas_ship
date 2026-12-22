@@ -1,5 +1,5 @@
 extends SceneTree
-## Checks that editor and context-menu pointer latency instrumentation records callbacks.
+## Checks pointer-latency instrumentation and confirms the editor has no tooltip hooks.
 ## Run with: godot --headless --path . --script res://tests/button_latency_smoke.gd
 
 const EDITOR_SCENE: PackedScene = preload("res://scenes/main.tscn")
@@ -31,18 +31,15 @@ func _initialize() -> void:
 	_expect(int(metrics.get("input_to_callback_count", 0)) == 1, "toolbar input-to-callback event is counted")
 	_expect(float(metrics.get("last_input_to_callback_ms", -1.0)) >= 0.0, "toolbar input-to-callback duration is recorded")
 	_expect(undo_button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "toolbar action is configured for pointer-down")
+	_expect(editor.get("tooltips") == null, "editor no longer creates a tooltip manager")
+	_expect(_count_tooltip_text_controls(editor) == 0, "editor controls do not register built-in tooltip text")
 
-	# A completed long-press tooltip must not swallow the next tap on that button.
-	var tooltip_button: Button = Button.new()
-	root.add_child(tooltip_button)
-	var tooltip_manager: Node = editor.get("tooltips") as Node
-	editor.call("_bind_btn", tooltip_button, "Test", "Long-press help", Callable(self, "_record_test_button_action"))
-	tooltip_manager.call("_start_hold", tooltip_button, "Test", "Long-press help", Vector2.ZERO)
-	tooltip_manager.call("_process", 0.5)
-	tooltip_manager.call("_release_hold", tooltip_button)
-	tooltip_button.press()
-	_expect(_test_button_action_count == 1, "tap after long-press tooltip still invokes its action")
-	tooltip_button.queue_free()
+	var action_button: Button = Button.new()
+	root.add_child(action_button)
+	editor.call("_bind_btn", action_button, Callable(self, "_record_test_button_action"))
+	action_button.press()
+	_expect(_test_button_action_count == 1, "toolbar binder invokes the action without tooltip hooks")
+	action_button.queue_free()
 
 	var menu: Node = editor.get("ctx_menu") as Node
 	menu.call("_input", touch)
@@ -57,6 +54,14 @@ func _initialize() -> void:
 	quit(1 if failed > 0 else 0)
 
 var _test_button_action_count: int = 0
+
+func _count_tooltip_text_controls(node: Node) -> int:
+	var count: int = 0
+	if node is Control and not (node as Control).tooltip_text.is_empty():
+		count += 1
+	for child in node.get_children():
+		count += _count_tooltip_text_controls(child)
+	return count
 
 func _record_test_button_action() -> void:
 	_test_button_action_count += 1
