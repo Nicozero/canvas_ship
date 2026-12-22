@@ -1504,6 +1504,24 @@ func _toggle_anim_play() -> void:
 		state.save_to_disk()
 	_rebuild_frame_strip()
 
+func _open_selected_component_edit_menu(anchor: Control) -> void:
+	var placed_id: String = str(state.selected_placed_id)
+	if placed_id.is_empty():
+		return
+	var menu: PopupMenu = PopupMenu.new()
+	add_child(menu)
+	menu.add_item("Edit shared component", 0)
+	menu.add_item("Make unique and edit this instance", 1)
+	menu.id_pressed.connect(func(choice: int) -> void:
+		var edited: Dictionary = state.begin_edit_placed_slot(placed_id, choice == 1)
+		if edited.is_empty():
+			_show_toast("Could not open this component for editing.")
+		else:
+			_show_toast("Editing %s in ship context." % str(edited.get("name", "component")))
+		menu.queue_free()
+	)
+	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
+
 func _sync_obj_bar() -> void:
 	if _obj_bar == null:
 		return
