@@ -1298,6 +1298,12 @@ func add_frame(duplicate_current: bool = false) -> void:
 	var frames: Array = asset["frames"]
 	var source_frame_idx: int = active_frame_idx
 	var new_frame: Dictionary = {"id": next_id("frame"), "layers": {}, "cels": {}}
+	if duplicate_current and source_frame_idx >= 0 and source_frame_idx < frames.size():
+		new_frame = (frames[source_frame_idx] as Dictionary).duplicate(true)
+		new_frame["id"] = next_id("frame")
+		new_frame["layers"] = {}
+		new_frame["cels"] = {}
+		new_frame.erase("links")
 	frames.insert(active_frame_idx + 1, new_frame)
 	if duplicate_current and source_frame_idx >= 0 and source_frame_idx < frames.size() - 1:
 		for layer_variant in (asset.get("layers", []) as Array):
@@ -1490,6 +1496,7 @@ func export_asset_json(asset: Dictionary) -> String:
 		"sym_y": get_asset_symmetry(asset, "y"),
 		"layers": asset.get("layers", []),
 		"frames": asset.get("frames", []),
+		"cel_contents": asset.get("cel_contents", {}),
 		"placed_slots": asset.get("placed_slots", []),
 	}
 	if asset.has("bullet_id"):
@@ -1752,6 +1759,10 @@ func import_json_text(raw: String) -> String:
 			dest.erase("sym_y")
 		dest["layers"] = d.get("layers", [{"id": "layer_1", "name": "Layer 1", "visible": true}])
 		dest["frames"] = d.get("frames", [{"layers": {}}])
+		if typeof(d.get("cel_contents", null)) == TYPE_DICTIONARY:
+			dest["cel_contents"] = d["cel_contents"]
+		else:
+			dest.erase("cel_contents")
 		dest["placed_slots"] = d.get("placed_slots", [])
 		dest["frame_idx"] = int(d.get("frame_idx", 0))
 		ensure_frame_layers(dest)
