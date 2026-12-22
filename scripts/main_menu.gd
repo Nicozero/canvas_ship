@@ -289,6 +289,7 @@ func _open_editor() -> void:
 func _fail_editor_transition(message: String) -> void:
 	push_error(message)
 	_editor_load_in_progress = false
+	_editor_preload_requested = false
 	_loading_overlay.visible = false
 	if _editor_button != null:
 		_editor_button.disabled = false
