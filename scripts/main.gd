@@ -845,7 +845,6 @@ func _rebuild_timeline() -> void:
 	_timeline_layer_buttons.clear()
 	_timeline_cell_buttons.clear()
 	_timeline_component_buttons.clear()
-	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	var layers: Array = asset.get("layers", [])
 
