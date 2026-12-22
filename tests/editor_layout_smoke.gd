@@ -79,6 +79,8 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 
 	var frame_strip: Control = editor.get("_frame_strip_view") as Control
 	var timeline_view: Control = editor.get("_timeline_view") as Control
+	if viewport_size.y < 400:
+		_expect(is_equal_approx(timeline_view.custom_minimum_size.y, 82.0), "compact landscape reduces the timeline viewport height")
 	_expect(frame_strip.size.x <= side_rect.size.x + 1.0, "frame strip scrolls within the inspector width at %s" % viewport_size)
 	_expect(timeline_view.size.x <= side_rect.size.x + 1.0, "timeline scrolls within the inspector width at %s" % viewport_size)
 
