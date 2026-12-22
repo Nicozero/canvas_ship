@@ -685,6 +685,7 @@ func _apply_responsive_layout() -> void:
 	var compact_header: bool = size.x < 520.0
 	var compact_portrait: bool = portrait and size.x < 520.0
 	var compact_landscape: bool = not portrait and size.y < 400.0
+	_profile_label.visible = size.x >= 340.0
 	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
 	_status_label.visible = not compact_header
 	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
