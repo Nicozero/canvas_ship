@@ -549,6 +549,9 @@ func _process(raw_dt: float) -> void:
 	_ship_pos.x = clampf(_ship_pos.x, 24.0, vp.x - 24.0)
 	_ship_pos.y = clampf(_ship_pos.y, 96.0, vp.y - 84.0)
 
+	if _mode == "stage" and not _game_over and not _stage_cleared:
+		_update_stage(dt, vp)
+
 	# Stars
 	for st in _stars:
 		var sd: Dictionary = st
@@ -588,14 +591,18 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if _point_inside_hitbox(bp, en["pos"], ENEMY_HALF_HITBOX):
+			var is_boss: bool = bool(en.get("boss", false))
+			var half_extents: Vector2 = BOSS_HALF_HITBOX if is_boss else ENEMY_HALF_HITBOX
+			if _point_inside_hitbox(bp, en["pos"], half_extents):
 				hit = true
 				en["fl"] = 0.08
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
 				if int(en["hp"]) <= 0:
-					_score += 100
-					_spawn_sparks(en["pos"], Color("#fde047"))
+					_score += 2500 if is_boss else 100
+					_spawn_sparks(en["pos"], Color("#67e8f9") if is_boss else Color("#fde047"))
 					_enemies.remove_at(ei)
+					if is_boss and _mode == "stage":
+						_finish_stage()
 				break
 		if hit:
 			_bullets.remove_at(i)
@@ -603,23 +610,36 @@ func _process(raw_dt: float) -> void:
 	# Update enemies (formation sway + firing in Waves mode)
 	for i in range(_enemies.size() - 1, -1, -1):
 		var en: Dictionary = _enemies[i]
-		var ph: float = float(en["ph"]) + dt * 2.0
+		var is_boss: bool = bool(en.get("boss", false))
+		var ph: float = float(en["ph"]) + dt * (0.9 if is_boss else 2.0)
 		en["ph"] = ph
 		var ep: Vector2 = en["pos"]
-		ep.x = clampf(float(en["base_x"]) + sin(ph) * 24.0, 28.0, vp.x - 28.0)
+		if is_boss:
+			ep.x = clampf(vp.x * 0.5 + sin(ph) * vp.x * 0.27, 58.0, vp.x - 58.0)
+		else:
+			ep.x = clampf(float(en["base_x"]) + sin(ph) * (34.0 if str(en.get("move", "")) == "wide" else 24.0), 28.0, vp.x - 28.0)
 		en["pos"] = ep
 		if float(en["fl"]) > 0.0:
 			en["fl"] = maxf(0.0, float(en["fl"]) - dt)
-		if _mode == "waves" and not bool(en["dummy"]) and not _game_over:
+		if (_mode == "waves" or _mode == "stage") and not bool(en["dummy"]) and not _game_over:
 			en["cd"] = float(en["cd"]) - dt
 			if float(en["cd"]) <= 0.0:
-				en["cd"] = randf_range(1.6, 2.6)
-				_enemy_bullets.append({
-					"pos": ep + Vector2(0.0, 10.0),
-					"vel": Vector2(0.0, 120.0 + float(_wave) * 10.0),
-				})
+				if is_boss:
+					var hp_ratio: float = float(en.get("hp", 1)) / float(maxi(1, int(en.get("max_hp", 1))))
+					var next_phase: int = 3 if hp_ratio <= 0.30 else (2 if hp_ratio <= 0.60 else 1)
+					if next_phase != int(en.get("boss_phase", 1)):
+						en["boss_phase"] = next_phase
+						en["fl"] = 0.22
+					var spread: Array = [-0.42, -0.21, 0.0, 0.21, 0.42] if next_phase >= 2 else [-0.28, 0.0, 0.28]
+					en["cd"] = 0.82 if next_phase == 3 else (0.95 if next_phase == 2 else 1.15)
+					for shot_angle in spread:
+						_enemy_bullets.append({"pos": ep + Vector2(0.0, 20.0), "vel": Vector2(sin(shot_angle), cos(shot_angle)) * (175.0 if next_phase == 3 else 145.0)})
+				else:
+					en["cd"] = randf_range(1.6, 2.6)
+					var aim: Vector2 = (_ship_pos - ep).normalized()
+					_enemy_bullets.append({"pos": ep + Vector2(0.0, 10.0), "vel": aim * (120.0 + float(_wave) * 10.0)})
 
-	if _mode != "free" and _enemies.is_empty():
+	if _mode == "waves" and _enemies.is_empty():
 		_wave += 1
 		_spawn_wave(vp)
 
@@ -646,7 +666,11 @@ func _process(raw_dt: float) -> void:
 			_sparks.remove_at(i)
 
 	var hp_txt: String = "∞" if _invincible else str(_ship_hp)
-	_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
+	if _mode == "stage":
+		var stage_clock: int = int(maxf(0.0, 62.0 - _stage_elapsed))
+		_hud_lbl.text = "FIRST CONTACT  %02d:%02d  SCORE %d  HP %s  %d FPS" % [int(stage_clock / 60), stage_clock % 60, _score, hp_txt, _fps_val]
+	else:
+		_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
 	_arena.queue_redraw()
 
 func _spawn_sparks(pos: Vector2, col: Color) -> void:
@@ -663,14 +687,22 @@ func _draw_arena(c: Control) -> void:
 		var screen_pos: Vector2 = Vector2(p.x * c.size.x, p.y * c.size.y)
 		c.draw_rect(Rect2(screen_pos.x, screen_pos.y, sz, sz), Color("#475569"))
 
-	# Enemies (pixel silhouette + hit flash)
+	# Enemies and boss use distinct silhouettes.
 	for en in _enemies:
 		var ed: Dictionary = en
 		var ep: Vector2 = ed["pos"]
 		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
-		var col: Color = Color.WHITE if flashing else Color("#ef4444")
-		c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
-		c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
+		if bool(ed.get("boss", false)):
+			var boss_col: Color = Color.WHITE if flashing else Color("#a855f7")
+			c.draw_colored_polygon(PackedVector2Array([ep + Vector2(0, -34), ep + Vector2(42, -10), ep + Vector2(30, 25), ep + Vector2(-30, 25), ep + Vector2(-42, -10)]), boss_col)
+			c.draw_rect(Rect2(ep.x - 13.0, ep.y - 8.0, 26.0, 18.0), Color("#f0abfc"))
+			var boss_hp_ratio: float = clampf(float(ed.get("hp", 1)) / float(ed.get("max_hp", 1)), 0.0, 1.0)
+			c.draw_rect(Rect2(ep.x - 42.0, ep.y - 43.0, 84.0, 4.0), Color("#334155"))
+			c.draw_rect(Rect2(ep.x - 42.0, ep.y - 43.0, 84.0 * boss_hp_ratio, 4.0), Color("#e879f9"))
+		else:
+			var col: Color = Color.WHITE if flashing else Color("#ef4444")
+			c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
+			c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
 	
 	# Enemy bullets
 	for eb in _enemy_bullets:
@@ -701,8 +733,10 @@ func _draw_arena(c: Control) -> void:
 	if _show_hitboxes:
 		c.draw_rect(Rect2(_ship_pos - PLAYER_HALF_HITBOX, PLAYER_HALF_HITBOX * 2.0), Color("#22c55e"), false, 1.0)
 		for en in _enemies:
-			var enemy_pos: Vector2 = (en as Dictionary)["pos"]
-			c.draw_rect(Rect2(enemy_pos - ENEMY_HALF_HITBOX, ENEMY_HALF_HITBOX * 2.0), Color("#f97316"), false, 1.0)
+			var enemy_data: Dictionary = en
+			var enemy_pos: Vector2 = enemy_data["pos"]
+			var enemy_half: Vector2 = BOSS_HALF_HITBOX if bool(enemy_data.get("boss", false)) else ENEMY_HALF_HITBOX
+			c.draw_rect(Rect2(enemy_pos - enemy_half, enemy_half * 2.0), Color("#f97316"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
