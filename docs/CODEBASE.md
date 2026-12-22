@@ -29,8 +29,10 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input and renderer configuration. |
-| scenes/main_menu.tscn | Main menu scene root. |\n| scenes/play_mode.tscn | Standalone Play entry scene; hosts the existing playtest sandbox without constructing the editor UI. |
-| scripts/main_menu.gd | Builds the Play / R&D Editor / Settings menu, persists fullscreen and master-volume preferences, and preloads the editor scene in the background before switching. |\n| scripts/play_mode.gd | Loads the saved StudioState and opens the existing playtest sandbox as a standalone scene; returns to the main menu when the sandbox exits. |
+| scenes/main_menu.tscn | Main menu scene root. |
+| scenes/play_mode.tscn | Standalone Play entry scene; hosts the existing playtest sandbox without constructing the editor UI. |
+| scripts/main_menu.gd | Builds the Play / R&D Editor / Settings menu, persists fullscreen and master-volume preferences, and preloads the editor scene in the background before switching. |
+| scripts/play_mode.gd | Loads the saved StudioState and opens the existing playtest sandbox as a standalone scene; returns to the main menu when the sandbox exits. |
 | scenes/main.tscn | Asset Studio scene root. |
 | scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its startup displays a loading overlay before loading the saved project, then stages frame-strip, timeline, inspector, and canvas initialization across process frames. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
@@ -43,7 +45,8 @@ project.godot
 | scripts/ui/timeline_view.gd | Layer-by-frame timeline controls, cel/component indicators, in-place pixel-status refresh, selection styling, and timeline scrolling. |
 | scripts/ui/frame_strip_view.gd | Animation frame strip controls, selection/shared-exposure styling, thumbnail caching, and horizontal scrolling. |
 | scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
-| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
+| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |
+| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
 | scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
@@ -52,13 +55,15 @@ project.godot
 | scripts/ui/radial_button.gd | Floating radial tool/palette control. |
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
-| tests/test_runner.gd | Main headless regression runner. |\n| tests/main_menu_smoke.gd | Verifies the Play, R&D Editor, Settings and Quit entries plus settings panel visibility. |
+| tests/test_runner.gd | Main headless regression runner. |
+| tests/main_menu_smoke.gd | Verifies the Play, R&D Editor, Settings and Quit entries plus settings panel visibility. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
 | tests/animation_playback_smoke.gd | Verifies that canvas playback advances the editable frame while the independent live preview keeps its own playhead and timing. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
-| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
+| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |
+| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
 
@@ -111,7 +116,8 @@ Run from the repository root with Godot 4.8 installed:
 ```sh
 godot --headless --path . --import
 godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
-godot --headless --path . --script res://tests/main_menu_smoke.gd\ngodot --headless --path . --script res://tests/test_runner.gd
+godot --headless --path . --script res://tests/main_menu_smoke.gd
+godot --headless --path . --script res://tests/test_runner.gd
 godot --headless --path . --script res://tests/touch_smoke.gd
 godot --headless --path . --script res://tests/radial_touch_smoke.gd
 godot --headless --path . --script res://tests/playtest_smoke.gd
