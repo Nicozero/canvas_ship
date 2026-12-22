@@ -24,6 +24,8 @@ func _run() -> void:
 		var timeline_rows: VBoxContainer = timeline_view.get_child(0)
 		_expect(timeline_rows.get_child_count() >= 2, "TimelineView builds its frame header and layer rows")
 
+	var frame_view: Control = main.get("_frame_strip_view")
+	_expect(frame_view != null, "editor uses the extracted FrameStripView module")
 	var studio_state: RefCounted = main.get("state")
 	var asset: Dictionary = studio_state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
@@ -48,10 +50,10 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
-	var frame_buttons: Array = main.get("_frame_buttons")
-	var active_marks: Array = main.get("_frame_active_marks")
-	var panel_styles: Array = main.get("_frame_panel_styles")
-	var thumbnails: Array = main.get("_frame_thumbnails")
+	var frame_buttons: Array = frame_view.get("frame_buttons")
+	var active_marks: Array = frame_view.get("active_marks")
+	var panel_styles: Array = frame_view.get("panel_styles")
+	var thumbnails: Array = frame_view.get("thumbnails")
 	_expect(frame_buttons.size() == frames.size(), "frame strip control count matches the current frame count")
 	_expect(active_marks.size() == frame_buttons.size(), "each frame has one active marker")
 	_expect(panel_styles.size() == frame_buttons.size(), "each frame has one shared-cel border style")
@@ -69,25 +71,25 @@ func _run() -> void:
 	if layer_count > 1:
 		main.call("_on_timeline_layer_selected", 1)
 		await process_frame
-		var after_layer_buttons: Array = main.get("_frame_buttons")
-		var after_layer_styles: Array = main.get("_frame_panel_styles")
+		var after_layer_buttons: Array = frame_view.get("frame_buttons")
+		var after_layer_styles: Array = frame_view.get("panel_styles")
 		_expect((after_layer_buttons[0] as Button).get_instance_id() == initial_frame_button_id, "changing active layer reuses frame-strip controls")
 		_expect((after_layer_styles[0] as StyleBoxFlat).border_width_left == 0, "shared-cel border follows the newly selected layer")
 		main.call("_on_timeline_layer_selected", 0)
 		await process_frame
-		var restored_styles: Array = main.get("_frame_panel_styles")
+		var restored_styles: Array = frame_view.get("panel_styles")
 		_expect((restored_styles[0] as StyleBoxFlat).border_width_left == 2, "shared-cel border returns when selecting its layer")
 	var slots_tab: Button = main.get("_tab_slots_btn")
 	slots_tab.emit_signal("pressed")
 	await process_frame
-	var after_tab_buttons: Array = main.get("_frame_buttons")
-	var after_tab_styles: Array = main.get("_frame_panel_styles")
+	var after_tab_buttons: Array = frame_view.get("frame_buttons")
+	var after_tab_styles: Array = frame_view.get("panel_styles")
 	_expect((after_tab_buttons[0] as Button).get_instance_id() == initial_frame_button_id, "switching inspector tabs reuses frame-strip controls")
 	_expect((after_tab_styles[0] as StyleBoxFlat).border_width_left == 0, "shared-cel border is hidden outside the layers tab")
 	var layers_tab: Button = main.get("_tab_layers_btn")
 	layers_tab.emit_signal("pressed")
 	await process_frame
-	var after_return_styles: Array = main.get("_frame_panel_styles")
+	var after_return_styles: Array = frame_view.get("panel_styles")
 	_expect((after_return_styles[0] as StyleBoxFlat).border_width_left == 2, "shared-cel border returns on the layers tab")
 
 	var inspector_list: VBoxContainer = main.get("_inspector_list")
@@ -118,7 +120,7 @@ func _run() -> void:
 	var inspector_after_pixels: int = inspector_list.get_child(0).get_instance_id()
 	var radial_tools_signature_before: String = str(main.get("_radial_tools_signature"))
 	var radial_palette_signature_before: String = str(main.get("_radial_palette_signature"))
-	var frame_buttons_before_symmetry: Array = main.get("_frame_buttons")
+	var frame_buttons_before_symmetry: Array = frame_view.get("frame_buttons")
 	var frame_button_id_before_symmetry: int = (frame_buttons_before_symmetry[0] as Button).get_instance_id()
 	studio_state.toggle_active_symmetry("x")
 	await process_frame
@@ -126,14 +128,14 @@ func _run() -> void:
 	_expect(inspector_list.get_child(0).get_instance_id() == inspector_after_pixels, "unrelated symmetry changes do not rebuild the inspector")
 	_expect(str(main.get("_radial_tools_signature")) == radial_tools_signature_before, "unrelated changes do not reconfigure the tool radial")
 	_expect(str(main.get("_radial_palette_signature")) == radial_palette_signature_before, "unrelated changes do not reconfigure the palette radial")
-	var frame_buttons_after_symmetry: Array = main.get("_frame_buttons")
+	var frame_buttons_after_symmetry: Array = frame_view.get("frame_buttons")
 	_expect((frame_buttons_after_symmetry[0] as Button).get_instance_id() == frame_button_id_before_symmetry, "unrelated symmetry changes reuse frame-strip controls")
 
 	var inspector_after_symmetry: int = inspector_list.get_child(0).get_instance_id()
 	studio_state.set_layer_opacity(layer_id, 0.9)
 	await process_frame
 	await process_frame
-	var frame_buttons_after_opacity: Array = main.get("_frame_buttons")
+	var frame_buttons_after_opacity: Array = frame_view.get("frame_buttons")
 	_expect((frame_buttons_after_opacity[0] as Button).get_instance_id() != frame_button_id_before_symmetry, "render-affecting layer changes rebuild frame thumbnails")
 	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_symmetry, "layer opacity changes rebuild the inspector")
 
