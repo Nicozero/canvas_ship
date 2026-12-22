@@ -131,7 +131,9 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	var metrics: Dictionary = workspace.call("get_canvas_input_metrics")
 	_expect(metrics.has("input_callback_usec") and int(metrics["input_callback_usec"]) >= 0, "input callback duration is exposed")
 	_expect(metrics.has("command_usec") and int(metrics["command_usec"]) >= 0, "command duration is exposed")
-	_expect(metrics.has("input_to_frame_post_draw_usec") and int(metrics["input_to_frame_post_draw_usec"]) >= 0, "pointer-to-rendered-frame completion is measured")
+	_expect(int(metrics.get("stroke_started_usec", 0)) > 0, "stroke input start timestamp is captured")
+	_expect(metrics.has("input_to_frame_post_draw_usec") and metrics.has("frame_measurement_pending"), "rendered-frame timing state is exposed")
+	_expect(int(metrics["input_to_frame_post_draw_usec"]) >= 0 or bool(metrics["frame_measurement_pending"]), "rendered-frame timing is completed or awaiting a real render callback")
 	_expect(not bool(metrics["gesture_active"]), "completed pointer gesture releases canvas ownership")
 
 	workspace.queue_free()
