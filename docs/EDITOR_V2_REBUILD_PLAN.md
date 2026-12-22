@@ -272,4 +272,6 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 asset foundation is CI-verified: typed asset graph, six-fixture DTO adapter, transactional draw/timeline commands, bounded undo/redo, repository backup recovery, pixel compositor parity, and create/draw/timeline/undo/redo/save/reload/PNG export. Project-level profiles, libraries, and mounted-instance overrides are now represented in the domain graph. The current batch adds project compositor parity for transforms, animation mapping, z-order, mirroring, and instance overrides. Next, implement transient EditorSession ownership and project-level repository persistence before building the first workspace view. The production UI and state model remain untouched.
+The Editor v2 domain and rendering foundation now includes typed asset/project graphs, production DTO adapters, reversible drawing and frame/layer creation commands, bounded undo/redo, asset and project persistence prototypes, asset and project compositors, and headless vertical-slice coverage. The current batch adds a versioned project-graph DTO/repository path and a transient EditorSession with per-document command histories. Its CI result is pending until GitHub Actions completes. The production UI and state model remain untouched.
+
+Next gate: build the first small Editor v2 workspace view around EditorSession, starting with profile/document selection, canvas projection, and a minimal timeline. Keep it isolated from the production editor until real viewport, input-routing, and latency tests pass.
