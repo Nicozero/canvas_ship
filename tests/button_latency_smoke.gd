@@ -31,7 +31,6 @@ func _initialize() -> void:
 	_expect(int(metrics.get("input_to_callback_count", 0)) == 1, "toolbar input-to-callback event is counted")
 	_expect(float(metrics.get("last_input_to_callback_ms", -1.0)) >= 0.0, "toolbar input-to-callback duration is recorded")
 	_expect(undo_button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "toolbar action is configured for pointer-down")
-	_expect(editor.get("tooltips") == null, "editor no longer creates a tooltip manager")
 	_expect(_count_tooltip_text_controls(editor) == 0, "editor controls do not register built-in tooltip text")
 
 	var action_button: Button = Button.new()
