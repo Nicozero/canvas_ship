@@ -913,22 +913,7 @@ func _pointer_move(pos: Vector2) -> void:
 
 	var px: Vector2i = _screen_to_pixel(pos)
 	if _dragging_slot:
-		if px.x >= 0:
-			var asset: Dictionary = state.get_canvas_display_asset()
-			var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
-			if not sd.is_empty():
-				var w: int = int(asset.get("width", 32))
-				var h: int = int(asset.get("height", 32))
-				var nx: int = clampi(_slot_orig_pos.x + (px.x - _slot_drag_start_px.x), 0, w - 1)
-				var ny: int = clampi(_slot_orig_pos.y + (px.y - _slot_drag_start_px.y), 0, h - 1)
-				var current_x: int = int(sd.get("x", 0))
-				var current_y: int = int(sd.get("y", 0))
-				if nx == current_x and ny == current_y:
-					return
-				sd["x"] = nx
-				sd["y"] = ny
-				_queue_slot_drag_preview_refresh()
-				slot_moved.emit(str(sd["id"]), nx, ny)
+		_update_slot_drag(px)
 		return
 
 	if not _drawing:
@@ -957,6 +942,31 @@ func _pointer_move(pos: Vector2) -> void:
 			_stamp_line(_last_px, px, col)
 		_last_px = px
 		_refresh_active_layer_texture()
+
+## Applies a slot drag only when both mapped coordinates are inside the canvas.
+## Keeping this guard separate makes each axis independently testable.
+func _update_slot_drag(pixel: Vector2i) -> void:
+	if pixel.x < 0 or pixel.y < 0:
+		return
+	var asset: Dictionary = state.get_canvas_display_asset()
+	var width: int = int(asset.get("width", 32))
+	var height: int = int(asset.get("height", 32))
+	if pixel.x >= width or pixel.y >= height:
+		return
+	var placed_slot: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
+	if placed_slot.is_empty():
+		return
+	var next_x: int = clampi(_slot_orig_pos.x + (pixel.x - _slot_drag_start_px.x), 0, width - 1)
+	var next_y: int = clampi(_slot_orig_pos.y + (pixel.y - _slot_drag_start_px.y), 0, height - 1)
+	var current_x: int = int(placed_slot.get("x", 0))
+	var current_y: int = int(placed_slot.get("y", 0))
+	if next_x == current_x and next_y == current_y:
+		return
+	placed_slot["x"] = next_x
+	placed_slot["y"] = next_y
+	_queue_slot_drag_preview_refresh()
+	slot_moved.emit(str(placed_slot["id"]), next_x, next_y)
+
 
 func _queue_slot_drag_preview_refresh() -> void:
 	# Input can deliver several drag events in one frame. Coalesce their expensive
