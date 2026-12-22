@@ -61,6 +61,12 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 
 **Recommendation:** profile the canvas on target Android hardware before extracting gesture state or rewriting its rendering path.
 
+### P2 — Pixel-edit invalidation scope
+
+**Status: improved.** The pixel-modified callback previously invalidated the timeline structure and rebuilt its controls after every completed drawing gesture, even though pixel edits do not change frame/layer/cel relationships. It also cleared thumbnail caches globally. The callback now updates cel-population indicators in existing timeline controls, refreshes only the edited frame and linked exposures, and skips preview invalidation while the preview is collapsed. This follows the dirty-region/view-invalidation model observed in Aseprite's `ToolLoopManager`.
+
+**Remaining work:** the canvas still recomposes the active frame image for visual refresh. Add dirty-rectangle compositing only after measuring CPU composition versus texture upload on the target device. See [Aseprite Drawing Pipeline](ASEPRITE_DRAWING_PIPELINE.md) for the source-reference map and porting boundary.
+
 ## Startup synchronization follow-up
 
 The first full editor-view synchronization now waits two process frames after building the workspace. Godot Containers queue child sorting, so this avoids rebuilding the frame strip, timeline, and inspector against pre-layout geometry. Previously, loading a template caused a later full sync after the workspace had settled, which may have masked the startup ordering issue. The headless button-latency smoke test verifies that exactly one initial full sync has completed after the layout settling window. This is a targeted lifecycle correction, not proof that every cold-start or canvas render delay is eliminated.

@@ -225,6 +225,11 @@ func refresh_thumbnail(frame_index: int) -> void:
 	if frame_index < 0 or frame_index >= frames.size() or frame_index >= thumbnails.size():
 		return
 	var frame_data: Dictionary = frames[frame_index]
+	# Pixel dictionaries mutate in place, so the structural cache key is stable.
+	# Evict only this frame's thumbnail instead of clearing every frame's cache.
+	var cache_key: String = str(get_thumbnail_cache_key.call(asset, frame_data, true)) if get_thumbnail_cache_key.is_valid() else ""
+	if not cache_key.is_empty():
+		_thumbnail_cache.erase(cache_key)
 	var thumbnail: Texture2D = _get_cached_frame_thumbnail(asset, frame_data, frame_index)
 	if thumbnail != null:
 		thumbnails[frame_index].texture = thumbnail
