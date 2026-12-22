@@ -135,7 +135,7 @@ func _init_overlays() -> void:
 	slot_picker = SlotPickerModal.new()
 	add_child(slot_picker)
 	slot_picker.setup(state)
-	slot_picker.library_changed.connect(_sync_all)
+	slot_picker.library_changed.connect(_queue_sync_all)
 	slot_picker.edit_requested.connect(_on_edit_slot_item)
 	slot_picker.place_requested.connect(_on_place_slot_item)
 
@@ -154,7 +154,7 @@ func _init_overlays() -> void:
 	io_modal.setup(state)
 	io_modal.data_imported.connect(func(msg: String) -> void:
 		_show_toast(msg)
-		_sync_all()
+		_queue_sync_all()
 	)
 
 	playtest = PlaytestOverlay.new()
@@ -1244,7 +1244,7 @@ func _open_profile_menu() -> void:
 				_anim_accum = 0.0
 				_preview_frame = state.active_frame_idx
 				_preview_accum = 0.0
-				_sync_all()
+				_queue_sync_all()
 		entries.append({
 			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
 			"active": (not state.is_editing_slot() and state.active_profile_id == p_id_str),
@@ -1308,7 +1308,7 @@ func _open_top_menu() -> void:
 	var cb_layout: Callable = func(v: String) -> void:
 		state.layout_override = v
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
@@ -1358,23 +1358,23 @@ func _open_frame_menu() -> void:
 		_preview_finished = false
 		_anim_accum = 0.0
 		_preview_accum = 0.0
-		_sync_all()
+		_queue_sync_all()
 	var cb_onion: Callable = func() -> void:
 		state.onion_skin = not state.onion_skin
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_onion_prev: Callable = func(d: int) -> void:
 		state.onion_skin_prev_frames = clampi(state.onion_skin_prev_frames + d, 0, 4)
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_onion_next: Callable = func(d: int) -> void:
 		state.onion_skin_next_frames = clampi(state.onion_skin_next_frames + d, 0, 4)
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_onion_opacity: Callable = func(d: int) -> void:
 		state.onion_skin_opacity = clampf(state.onion_skin_opacity + float(d) * 0.05, 0.05, 0.8)
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_exposure: Callable = func(d: int) -> void:
 		var current_ticks: int = state.get_frame_exposure_ticks(frames[fi])
 		if state.set_active_frame_exposure_ticks(current_ticks + d):
@@ -1523,40 +1523,40 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		state.push_undo()
 		sd["mirror_x"] = not bool(sd.get("mirror_x", false))
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_z: Callable = func(v: String) -> void:
 		state.push_undo()
 		sd["z_order"] = v
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_rotation: Callable = func(v: String) -> void:
 		state.push_undo()
 		sd["rotation"] = posmod(int(v), 4)
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_animation_mode: Callable = func(v: String) -> void:
 		state.push_undo()
 		sd["animation_mode"] = v
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_frame_offset: Callable = func(d: int) -> void:
 		var component_asset: Dictionary = state.get_placed_slot_asset(asset, sd)
 		var component_frame_count: int = maxi(1, (component_asset.get("frames", []) as Array).size())
 		state.push_undo()
 		sd["frame_offset"] = posmod(int(sd.get("frame_offset", 0)) + d, component_frame_count)
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_visible: Callable = func() -> void:
 		state.push_undo()
 		sd["visible"] = not bool(sd.get("visible", true))
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_remove: Callable = func() -> void:
 		state.push_undo()
 		placed.remove_at(s_idx)
 		state.selected_placed_id = ""
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_swap: Callable = func() -> void:
 		slot_picker.open_swap_browser(st, func(new_iid: String) -> void:
 			state.swap_placed_slot(s_idx, new_iid)
@@ -1570,13 +1570,13 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		placed.append(copy)
 		state.selected_placed_id = str(copy["id"])
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	var cb_link_bullet: Callable = func() -> void:
 		slot_picker.open_bullet_linker("Link Bullet → %s" % str(state.find_library_item("gun", iid).get("name", "Gun")), func(new_bid: String) -> void:
 			state.push_undo()
 			sd["bullet_override_id"] = new_bid
 			state.save_to_disk()
-			_sync_all()
+			_queue_sync_all()
 		)
 	var entries: Array = [
 		{"type": "header", "label": "Placed %s" % st.capitalize()},
@@ -1723,12 +1723,12 @@ func _on_pick_edit_gun_bullet() -> void:
 	slot_picker.open_bullet_linker("Link Bullet → %s" % str(gun.get("name", "Gun")), func(new_bid: String) -> void:
 		gun["bullet_id"] = new_bid
 		state.save_to_disk()
-		_sync_all()
+		_queue_sync_all()
 	)
 
 func _on_template_loaded() -> void:
 	_show_toast("Ship template loaded.")
-	_sync_all()
+	_queue_sync_all()
 
 func _on_frame_strip_pressed(frame_index: int) -> void:
 	_select_frame_for_edit(frame_index)
