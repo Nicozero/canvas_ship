@@ -171,6 +171,7 @@ func init_defaults() -> void:
 	editing_slot = {}
 	undo_stack.clear()
 	redo_stack.clear()
+	_pixel_undo_active = false
 	for profile_variant in profiles.values():
 		if typeof(profile_variant) == TYPE_DICTIONARY:
 			_normalize_asset_tree(profile_variant)
@@ -804,6 +805,7 @@ func can_redo() -> bool:
 ## Starts a sparse undo record for a pixel-edit gesture.
 ## Unlike push_undo(), this stores only pixels that the gesture actually changes.
 func push_undo_cel() -> void:
+	_pixel_undo_active = false
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
 	var layer: Dictionary = get_active_layer_dict(asset)
@@ -2097,6 +2099,7 @@ func _apply_bundle(d: Dictionary) -> void:
 		profiles = d["profiles"]
 		undo_stack.clear()
 		redo_stack.clear()
+		_pixel_undo_active = false
 		clipboard_frame.clear()
 	var raw_profile_order: Variant = d.get("profile_order", [])
 	if replaces_profiles or typeof(raw_profile_order) == TYPE_ARRAY:
