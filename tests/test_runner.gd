@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"test_default_editor_palette_and_radial",
 		"test_asset_browser_search_matches_name_and_id",
 		"test_library_usage_protects_mounted_and_referenced_assets",
+		"test_premade_template_clone_is_independent_and_custom",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
@@ -1142,4 +1143,19 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 	state.init_defaults()
 	return true
 
+
+
+func test_premade_template_clone_is_independent_and_custom() -> bool:
+	state.init_defaults()
+	var premade: Dictionary = state.libraries["gun"][0]
+	var source_layer_id: String = str((premade["layers"][0] as Dictionary).get("id", ""))
+	state._resolve_cel_map(premade, 0, source_layer_id)["2,2"] = "#abcdef"
+	var clone: Dictionary = state.clone_item_to_custom("gun", str(premade.get("id", "")))
+	_expect(not clone.is_empty(), "premade asset can be used as a template")
+	_expect(str(clone.get("id", "")) != str(premade.get("id", "")) and not bool(clone.get("premade", true)), "template creates a new custom asset identity")
+	_expect(str(state._resolve_cel_map(clone, 0, source_layer_id).get("2,2", "")) == "#abcdef", "template copy preserves the source artwork")
+	state._resolve_cel_map(clone, 0, source_layer_id)["3,3"] = "#123456"
+	_expect(not state._resolve_cel_map(premade, 0, source_layer_id).has("3,3"), "editing the custom template copy does not modify the premade source")
+	state.init_defaults()
+	return true
 
