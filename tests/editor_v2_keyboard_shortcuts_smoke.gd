@@ -118,7 +118,7 @@ func _verify_keyboard_shortcuts() -> void:
 	var duration_spinbox: SpinBox = workspace.call("get_frame_duration_spinbox") as SpinBox
 	duration_spinbox.grab_focus()
 	await process_frame
-	_expect(bool(workspace.call("_has_text_input_focus")), "SpinBox editing is recognized as text input focus")
+	_expect(bool(workspace.call("has_text_input_focus")), "SpinBox editing is recognized as text input focus")
 	_send_key(workspace, KEY_RIGHT)
 	_expect(str(session.get("active_frame_id")) == selected_frame_before_focus, "frame shortcuts do not intercept SpinBox editing")
 
@@ -138,7 +138,7 @@ func _send_key(workspace: Control, keycode: Key, command: bool = false, shift: b
 	event.ctrl_pressed = command
 	event.shift_pressed = shift
 	event.echo = echo
-	workspace.call("_shortcut_input", event)
+	workspace.call("handle_shortcut", event)
 
 
 func _session_pan(session: RefCounted) -> Vector2:
