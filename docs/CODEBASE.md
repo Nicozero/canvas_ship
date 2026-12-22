@@ -134,6 +134,14 @@ The main editor switches between a horizontal canvas/inspector arrangement in la
 The Editor v2 workspace exposes layer name, opacity, and blend mode through a dedicated inspector row. Edits are issued as stable-layer-ID commands; name-only edits refresh metadata without recomposing the canvas, while opacity/blend edits invalidate rendered frame caches. The project repository serializes these properties as part of the layer DTO.
 
 
+## Editor v2 mounted component inspector
+
+The Editor v2 mounted-component inspector selects placed instances by stable instance ID and edits ship-local anchor coordinates, quarter-turn rotation, mirror-pair state, front/behind draw order, and component animation mapping. The mirror-pair flag preserves the original mounted instance and adds its horizontally mirrored counterpart across the ship's X centerline. Animation mapping supports Follow (ship-frame sync), Hold, and Reverse, with a signed frame offset.
+
+Placement, transform, playback, and shared-versus-instance override changes are reversible commands. CommandHistory retains the exact AssetDocument or ProjectDocument target for each command so mixed-target undo/redo remains correct when the active view changes; history trimming and redo-branch truncation keep target references aligned with commands. The workspace renders through ProjectCompositor so the inspector's instance overrides and transforms are visible in the ship preview.
+
+The dedicated mounted-component inspector smoke test covers stable-ID selection, anchor edits, transform and playback controls, mirrored counterpart placement, z-order composition, frame mapping, mixed-target history, instance pixel isolation, and project save/reload. Godot 4.8 CI run #1440 passed. Physical Android touch accuracy and visual acceptance remain release gates.
+
 ## Editor v2 compact workspace behavior
 
 The Editor v2 workspace derives breakpoints from the actual viewport rectangle. Its side inspector uses one vertical scroll region so long layer lists and property controls do not force the canvas outside the screen. On compact portrait screens the inspector scrolls below the canvas; on compact landscape screens header and timeline actions move into the horizontally scrolling toolbar while the frame strip remains visible. Touch targets remain at least 44 px.
