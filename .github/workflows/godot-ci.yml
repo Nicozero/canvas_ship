@@ -127,6 +127,16 @@ jobs:
           grep -Fq 'Editor v2 timeline structure smoke: ' editor-v2-timeline-structure.log
           grep -Fq ', 0 failed' editor-v2-timeline-structure.log
 
+      - name: Verify Editor v2 zoom pan and pixel grid viewport
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_canvas_viewport_smoke.gd 2>&1 | tee editor-v2-canvas-viewport.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-canvas-viewport.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 canvas viewport smoke: ' editor-v2-canvas-viewport.log
+          grep -Fq ', 0 failed' editor-v2-canvas-viewport.log
+
       - name: Verify Editor v2 animation playback and onion skin
         run: |
           set -euo pipefail
