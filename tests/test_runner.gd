@@ -27,6 +27,7 @@ func _initialize() -> void:
 		"test_frame_clipboard_state_api",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
+		"test_pixel_stroke_uses_sparse_undo_history",
 		"test_profile_switch_is_undoable",
 		"test_state_queries_do_not_mutate_editor_selection",
 		"test_state_snapshot_rejects_malformed_payloads",
@@ -175,6 +176,75 @@ func test_default_editor_palette_and_radial() -> bool:
 	_expect(is_equal_approx(float(radial.get("swipe_distance", 0.0)), 28.0), "default radial sensitivity is 28")
 	_expect(str(tools.get("right", "")) == "erase", "default right tool shortcut is erase")
 	_expect(str(shortcuts.get("right", "")) == "action:erase", "default right palette shortcut is erase")
+	return true
+
+func test_pixel_stroke_uses_sparse_undo_history() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	var pixel_map: Dictionary = state.get_active_pixel_map(asset)
+	pixel_map["1,1"] = "#112233"
+	state.push_undo_cel()
+	state.record_undo_pixel("2,2", pixel_map)
+	pixel_map["2,2"] = "#abcdef"
+	state.record_undo_pixel("1,1", pixel_map)
+	pixel_map.erase("1,1")
+	state.commit_pixel_undo()
+	var snapshot: Dictionary = state.undo_stack.back()
+	var changes: Dictionary = snapshot.get("changes", {})
+	_expect(str(snapshot.get("kind", "")) == "cel_patch", "pixel gesture stores a sparse cel patch")
+	_expect(not snapshot.has("data"), "pixel gesture does not deep-copy the complete asset")
+	_expect(changes.size() == 2, "pixel history stores only the touched coordinates")
+	_expect(state.undo(), "sparse pixel patch can be undone")
+	asset = state.get_active_asset()
+	pixel_map = state.get_active_pixel_map(asset)
+	_expect(not pixel_map.has("2,2"), "undo removes a pixel that did not exist before the stroke")
+	_expect(str(pixel_map.get("1,1", "")) == "#112233", "undo restores the original value of an erased pixel")
+	_expect(state.redo(), "sparse pixel patch can be redone")
+	asset = state.get_active_asset()
+	pixel_map = state.get_active_pixel_map(asset)
+	_expect(str(pixel_map.get("2,2", "")) == "#abcdef", "redo reapplies a newly drawn pixel")
+	_expect(not pixel_map.has("1,1"), "redo reapplies an erase operation")
+
+	# Shared exposures point at the same stable cel content ID. Sparse undo must
+	# mutate that content in place so every linked exposure observes the restore.
+	state.init_defaults()
+	asset = state.get_active_asset()
+	layer = state.get_active_layer_dict(asset)
+	layer_id = str(layer.get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["3,3"] = "#334455"
+	state.add_frame(false)
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "second exposure links to the source cel")
+	state.undo_stack.clear()
+	state.redo_stack.clear()
+	pixel_map = state.get_active_pixel_map(asset)
+	state.push_undo_cel()
+	state.record_undo_pixel("4,4", pixel_map)
+	pixel_map["4,4"] = "#fedcba"
+	state.commit_pixel_undo()
+	_expect(state.undo(), "sparse patch on a linked cel can be undone")
+	asset = state.get_active_asset()
+	_expect(not state._resolve_cel_map(asset, 0, layer_id).has("4,4"), "undo restores shared content for the source exposure")
+	_expect(not state._resolve_cel_map(asset, 1, layer_id).has("4,4"), "undo restores shared content for the linked exposure")
+	_expect(state.redo(), "sparse patch on a linked cel can be redone")
+	asset = state.get_active_asset()
+	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("4,4", "")) == "#fedcba", "redo restores shared pixel content")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("4,4", "")) == "#fedcba", "redo keeps linked exposure content synchronized")
+
+	# A tap that writes the same color must not retain an empty history entry.
+	state.undo_stack.clear()
+	state.redo_stack.clear()
+	pixel_map = state.get_active_pixel_map(asset)
+	state.push_undo_cel()
+	state.record_undo_pixel("4,4", pixel_map)
+	state.record_undo_pixel("4,4", pixel_map)
+	state.commit_pixel_undo()
+	_expect(state.undo_stack.is_empty(), "no-op pixel gesture does not grow undo history")
+	state.init_defaults()
 	return true
 
 func test_legacy_asset_migration() -> bool:
