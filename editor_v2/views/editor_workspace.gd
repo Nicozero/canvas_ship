@@ -8,6 +8,8 @@ signal document_changed
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
 const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
+const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
+const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -35,7 +37,10 @@ var _frame_row: HBoxContainer
 var _layer_list: VBoxContainer
 var _undo_button: Button
 var _redo_button: Button
+var _add_frame_button: Button
+var _add_layer_button: Button
 var _profile_label: Label
+var _id_sequence: int = 0
 
 var _tool_buttons: Dictionary = {}
 var _frame_buttons: Dictionary = {}
@@ -82,6 +87,14 @@ func get_undo_button() -> Button:
 
 func get_redo_button() -> Button:
 	return _redo_button
+
+
+func get_add_frame_button() -> Button:
+	return _add_frame_button
+
+
+func get_add_layer_button() -> Button:
+	return _add_layer_button
 
 
 func get_tool_button(tool_id: String) -> Button:
@@ -241,8 +254,15 @@ func _build_workspace() -> void:
 	var side_column: VBoxContainer = VBoxContainer.new()
 	side_column.add_theme_constant_override("separation", 6)
 	_side_panel.add_child(side_column)
+	var layer_heading: HBoxContainer = HBoxContainer.new()
+	layer_heading.add_theme_constant_override("separation", 4)
+	side_column.add_child(layer_heading)
 	var side_title: Label = ThemeFactory.make_label("LAYERS", 12, ThemeFactory.TEXT_DIM)
-	side_column.add_child(side_title)
+	side_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_heading.add_child(side_title)
+	_add_layer_button = _make_button("+ Layer", Vector2(88, 44))
+	_add_layer_button.pressed.connect(_on_add_layer_pressed)
+	layer_heading.add_child(_add_layer_button)
 	var layer_scroll: ScrollContainer = ScrollContainer.new()
 	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -271,6 +291,9 @@ func _build_timeline() -> void:
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	heading.add_child(_status_label)
+	_add_frame_button = _make_button("+ Frame", Vector2(92, 44))
+	_add_frame_button.pressed.connect(_on_add_frame_pressed)
+	heading.add_child(_add_frame_button)
 
 	var frame_scroll: ScrollContainer = ScrollContainer.new()
 	frame_scroll.custom_minimum_size = Vector2(0, 92)
@@ -491,3 +514,84 @@ func _input(event: InputEvent) -> void:
 		is_pointer_release = not screen_touch.pressed and screen_touch.index >= 0
 	if is_pointer_release and _canvas_input.handle_input(event, _canvas_texture):
 		get_viewport().set_input_as_handled()
+
+
+
+## Creates a blank exposure with independent cel IDs, then selects it as one undoable action.
+func _on_add_frame_pressed() -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var layers: Array = asset.get("layers")
+	if layers.is_empty():
+		return
+	var frame_id: String = _make_document_id(asset, "frame")
+	var content_ids_by_layer: Dictionary = {}
+	for layer in layers:
+		var layer_id: String = str((layer as Object).get("id"))
+		content_ids_by_layer[layer_id] = _make_document_id(asset, "cel")
+	var command: RefCounted = AddFrameCommandScript.new()
+	if not bool(command.call("configure", frame_id, content_ids_by_layer, -1, 1)):
+		return
+	if bool(history.call("execute", command, asset)):
+		session.call("select_frame", frame_id)
+		_refresh_ui(true)
+		document_changed.emit()
+
+
+## Adds one persistent layer and creates a separate empty cel for every existing frame.
+func _on_add_layer_pressed() -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var frames: Array = asset.get("frames")
+	var layers: Array = asset.get("layers")
+	if frames.is_empty() or layers.is_empty():
+		return
+	var layer_id: String = _make_document_id(asset, "layer")
+	var content_ids_by_frame: Array[String] = []
+	for _frame in frames:
+		content_ids_by_frame.append(_make_document_id(asset, "cel"))
+	var layer_dto: Dictionary = {
+		"id": layer_id,
+		"name": "Layer %d" % (layers.size() + 1),
+		"visible": true,
+		"locked": false,
+		"opacity": 1.0,
+		"blend_mode": "normal",
+	}
+	var command: RefCounted = AddLayerCommandScript.new()
+	if not bool(command.call("configure", layer_dto, content_ids_by_frame, -1)):
+		return
+	if bool(history.call("execute", command, asset)):
+		session.call("select_layer", layer_id)
+		_refresh_ui(true)
+		document_changed.emit()
+
+
+## IDs are stable after creation and unique within the relevant document collection.
+func _make_document_id(asset: RefCounted, prefix: String) -> String:
+	var candidate: String = ""
+	var collision: bool = true
+	while collision:
+		_id_sequence += 1
+		candidate = "%s_%d_%d" % [prefix, Time.get_ticks_usec(), _id_sequence]
+		collision = false
+		match prefix:
+			"frame":
+				for frame in (asset.get("frames") as Array):
+					if str((frame as Object).get("id")) == candidate:
+						collision = true
+						break
+			"layer":
+				for layer in (asset.get("layers") as Array):
+					if str((layer as Object).get("id")) == candidate:
+						collision = true
+						break
+			"cel":
+				collision = (asset.get("cel_contents") as Dictionary).has(candidate)
+	return candidate
