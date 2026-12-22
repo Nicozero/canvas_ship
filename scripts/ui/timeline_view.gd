@@ -147,7 +147,6 @@ func rebuild() -> void:
 			var populated: bool = state.has_cel_pixels(asset, frame_index, layer_id)
 			var cell: Button = Button.new()
 			cell.text = "↗" if linked else ("●" if populated else "·")
-			cell.tooltip_text = ("Shared cel" if linked else ("Cel" if populated else "Empty cel")) + " · Layer %d · Frame %d" % [layer_index + 1, frame_index + 1]
 			cell.custom_minimum_size = Vector2(44, 40)
 			ThemeFactory.style_button(cell, frame_index == state.active_frame_idx and layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 12, 1, 1)
 			cell.pressed.connect(func() -> void:
@@ -183,7 +182,6 @@ func rebuild() -> void:
 			component_button.text = component_name
 			component_button.custom_minimum_size = Vector2(104, 40)
 			component_button.clip_text = true
-			component_button.tooltip_text = "Select %s mounted on this ship" % component_name
 			ThemeFactory.style_button(component_button, placed_id == state.selected_placed_id, ThemeFactory.WARN, 10, 2, 1)
 			component_button.pressed.connect(func() -> void:
 				if on_component_selected.is_valid():
@@ -198,7 +196,6 @@ func rebuild() -> void:
 				component_cell.custom_minimum_size = Vector2(44, 40)
 				var animation_mode: String = str(placed_slot.get("animation_mode", "sync"))
 				var frame_offset: int = int(placed_slot.get("frame_offset", 0))
-				component_cell.tooltip_text = "%s · ship frame %d → component frame %d · %s animation · offset %d" % [component_name, frame_index + 1, component_frame_index + 1, animation_mode.capitalize(), frame_offset]
 				ThemeFactory.style_button(component_cell, placed_id == state.selected_placed_id and frame_index == state.active_frame_idx, ThemeFactory.WARN, 11, 1, 1)
 				component_cell.pressed.connect(func() -> void:
 					if on_component_frame_selected.is_valid():
