@@ -199,6 +199,24 @@ func is_active_layer_locked(asset: Dictionary) -> bool:
 	var active_layer: Dictionary = get_active_layer_dict(asset)
 	return not active_layer.is_empty() and bool(active_layer.get("locked", false))
 
+func set_layer_blend_mode(layer_id: String, blend_mode: String) -> bool:
+	var allowed_modes: Array[String] = ["normal", "multiply", "screen", "add"]
+	if not allowed_modes.has(blend_mode):
+		return false
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	for layer_variant in (asset.get("layers", []) as Array):
+		var layer: Dictionary = layer_variant
+		if str(layer.get("id", "")) == layer_id:
+			if str(layer.get("blend_mode", "normal")) == blend_mode:
+				return false
+			push_undo()
+			layer["blend_mode"] = blend_mode
+			save_to_disk()
+			state_changed.emit()
+			return true
+	return false
+
 func set_layer_opacity(layer_id: String, opacity: float) -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
@@ -705,6 +723,8 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		layer_data["visible"] = bool(layer_data.get("visible", true))
 		layer_data["locked"] = bool(layer_data.get("locked", false))
 		layer_data["opacity"] = clampf(float(layer_data.get("opacity", 1.0)), 0.0, 1.0)
+		if str(layer_data.get("blend_mode", "normal")) not in ["normal", "multiply", "screen", "add"]:
+			layer_data["blend_mode"] = "normal"
 
 	var raw_frames: Variant = asset.get("frames", [])
 	var frames: Array = []
@@ -1295,6 +1315,59 @@ func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Im
 				img.set_pixel(px, py, Color(hex))
 	return img
 
+func _blend_layer_image(target: Image, source: Image, opacity: float, blend_mode: String) -> void:
+	var alpha_multiplier: float = clampf(opacity, 0.0, 1.0)
+	if alpha_multiplier <= 0.0:
+		return
+	if blend_mode == "normal":
+		var normal_source: Image = source
+		if alpha_multiplier < 0.999:
+			normal_source = source.duplicate()
+			for py in range(source.get_height()):
+				for px in range(source.get_width()):
+					var source_color: Color = normal_source.get_pixel(px, py)
+					source_color.a *= alpha_multiplier
+					normal_source.set_pixel(px, py, source_color)
+		target.blend_rect(normal_source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ZERO)
+		return
+	for py in range(source.get_height()):
+		for px in range(source.get_width()):
+			var source_color: Color = source.get_pixel(px, py)
+			var source_alpha: float = source_color.a * alpha_multiplier
+			if source_alpha <= 0.0:
+				continue
+			var destination_color: Color = target.get_pixel(px, py)
+			var destination_alpha: float = destination_color.a
+			var blended_rgb: Color = source_color
+		match blend_mode:
+			"multiply":
+				blended_rgb = Color(destination_color.r * source_color.r, destination_color.g * source_color.g, destination_color.b * source_color.b, 1.0)
+			"screen":
+				blended_rgb = Color(
+					1.0 - (1.0 - destination_color.r) * (1.0 - source_color.r),
+					1.0 - (1.0 - destination_color.g) * (1.0 - source_color.g),
+					1.0 - (1.0 - destination_color.b) * (1.0 - source_color.b),
+					1.0
+				)
+			"add":
+				blended_rgb = Color(
+					minf(1.0, destination_color.r + source_color.r),
+					minf(1.0, destination_color.g + source_color.g),
+					minf(1.0, destination_color.b + source_color.b),
+					1.0
+				)
+			_:
+				blended_rgb = source_color
+			var output_alpha: float = source_alpha + destination_alpha * (1.0 - source_alpha)
+			if output_alpha <= 0.0:
+				continue
+			var output_rgb: Color = (
+				destination_color * (destination_alpha * (1.0 - source_alpha)) +
+				source_color * (source_alpha * (1.0 - destination_alpha)) +
+				blended_rgb * (destination_alpha * source_alpha)
+			) / output_alpha
+			target.set_pixel(px, py, Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha))
+
 func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
 	ensure_frame_layers(asset)
 	var w: int = int(asset.get("width", 32))
@@ -1314,14 +1387,7 @@ func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: 
 			if layer_opacity <= 0.0:
 				continue
 			var l_img: Image = make_layer_image(asset, frame_idx, str(l.get("id", "")))
-			if layer_opacity < 0.999:
-				l_img = l_img.duplicate()
-				for py in range(h):
-					for px in range(w):
-						var layer_color: Color = l_img.get_pixel(px, py)
-						layer_color.a *= layer_opacity
-						l_img.set_pixel(px, py, layer_color)
-			out.blend_rect(l_img, Rect2i(0, 0, w, h), Vector2i.ZERO)
+			_blend_layer_image(out, l_img, layer_opacity, str(l.get("blend_mode", "normal")))
 
 	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "front"):
 		_blit_placed_slots(out, asset, frame_idx, "front", exclude_placed_id)
@@ -1418,7 +1484,7 @@ func add_layer() -> void:
 	while used.has("Layer %d" % n):
 		n += 1
 	var lid: String = next_id("layer")
-	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true, "locked": false, "opacity": 1.0})
+	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true, "locked": false, "opacity": 1.0, "blend_mode": "normal"})
 	ensure_frame_layers(asset)
 	active_layer_idx = 0
 	save_to_disk()
@@ -1452,7 +1518,7 @@ func duplicate_layer(idx: int) -> void:
 	var src: Dictionary = layers[idx]
 	var src_id: String = str(src.get("id", ""))
 	var new_id: String = next_id("layer")
-	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true, "locked": false, "opacity": clampf(float(src.get("opacity", 1.0)), 0.0, 1.0)})
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true, "locked": false, "opacity": clampf(float(src.get("opacity", 1.0)), 0.0, 1.0), "blend_mode": str(src.get("blend_mode", "normal"))})
 	for frame_idx in range((asset.get("frames", []) as Array).size()):
 		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
 		_set_cel_pixels(asset, frame_idx, new_id, resolved_pixels)
@@ -1470,6 +1536,9 @@ func merge_layer_down(idx: int) -> void:
 		return
 	if not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0):
 		status_message.emit("Set both layers to 100% opacity before merging.")
+		return
+	if str((layers[idx] as Dictionary).get("blend_mode", "normal")) != "normal" or str((layers[idx + 1] as Dictionary).get("blend_mode", "normal")) != "normal":
+		status_message.emit("Set both layers to Normal blend mode before merging.")
 		return
 	push_undo()
 	var top_id: String = str((layers[idx] as Dictionary).get("id", ""))
