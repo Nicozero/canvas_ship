@@ -683,22 +683,19 @@ func _rebuild_frame_strip() -> void:
 		var frame_data: Dictionary = frames[i]
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var is_act: bool = (i == state.active_frame_idx)
-		var linked_source_idx: int = -1
+		var shared_frame_indices: Array[int] = []
 		if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < (asset.get("layers", []) as Array).size():
 			var selected_layer_id: String = str(((asset.get("layers", []) as Array)[state.active_layer_idx] as Dictionary).get("id", ""))
-			var active_frame_data: Dictionary = frames[state.active_frame_idx]
-			var active_links: Dictionary = active_frame_data.get("links", {})
-			if active_links.has(selected_layer_id):
-				linked_source_idx = state._find_frame_index(asset, str(active_links[selected_layer_id]))
-		var is_link_source: bool = (i == linked_source_idx and linked_source_idx >= 0)
+			shared_frame_indices = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, selected_layer_id)
+		var is_shared_frame: bool = shared_frame_indices.has(i)
 
-		# Only the selected layer's linked source receives a colored edge.
+		# Every frame using this content resource is marked, not just a source frame.
 		var frame_panel: PanelContainer = PanelContainer.new()
 		frame_panel.custom_minimum_size = Vector2(76, 0)
 		var frame_style: StyleBoxFlat = StyleBoxFlat.new()
 		frame_style.bg_color = Color(0, 0, 0, 0)
-		frame_style.border_color = ThemeFactory.ACCENT if is_link_source else Color(0, 0, 0, 0)
-		frame_style.set_border_width_all(2 if is_link_source else 0)
+		frame_style.border_color = ThemeFactory.ACCENT if is_shared_frame else Color(0, 0, 0, 0)
+		frame_style.set_border_width_all(2 if is_shared_frame else 0)
 		frame_style.set_corner_radius_all(5)
 		frame_panel.add_theme_stylebox_override("panel", frame_style)
 		_frame_scroll_box.add_child(frame_panel)
@@ -1284,9 +1281,14 @@ func _open_frame_menu() -> void:
 		var target_index: int = clampi(fi, 0, current_frames.size() - 1)
 		state.push_undo()
 		var target_frame: Dictionary = current_frames[target_index]
-		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
-		target_frame["links"] = {}
+		var copied_layers: Dictionary = state.clipboard_frame.get("layers", {})
+		for layer_variant in asset.get("layers", []):
+			var layer_data: Dictionary = layer_variant
+			var layer_id: String = str(layer_data.get("id", ""))
+			if not layer_id.is_empty():
+				state._set_cel_pixels(asset, target_index, layer_id, copied_layers.get(layer_id, {}).duplicate(true))
 		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
+		state._prune_cel_contents(asset)
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
@@ -1305,8 +1307,8 @@ func _open_frame_menu() -> void:
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
-		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
-		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
+		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
+		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
