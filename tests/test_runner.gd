@@ -37,6 +37,7 @@ func _initialize() -> void:
 		"test_pixel_canvas_slot_drag_rejects_out_of_bounds_axes",
 		"test_layer_blend_modes_composite_and_persist",
 		"test_incremental_frame_pixel_composite_matches_full_render",
+		"test_pixel_canvas_rapid_taps_keep_incremental_composite_current",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
 		"test_pixel_canvas_rect_preview_bounds",
@@ -1754,6 +1755,42 @@ func test_incremental_frame_pixel_composite_matches_full_render() -> bool:
 				_expect(incremental.get_pixel(x, y).is_equal_approx(expected.get_pixel(x, y)), "%s incremental composite at %d,%d: got %s expected %s" % [blend_mode, x, y, str(incremental.get_pixel(x, y)), str(expected.get_pixel(x, y))])
 		top_pixels["3,3"] = "#80ff0000"
 		top_pixels["4,4"] = "#ffffffff"
+	state.init_defaults()
+	return true
+
+
+func test_pixel_canvas_rapid_taps_keep_incremental_composite_current() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	if frames.size() > 1:
+		state.set_active_frame(0, false)
+		var linked_frames: Array[int] = [1]
+		state.share_active_cel_with_frames(linked_frames)
+	asset = state.get_active_asset()
+	var canvas = PixelCanvasScript.new()
+	canvas.state = state
+	canvas._active_layers_image = state.render_asset_frame_image(asset, 0, false)
+	canvas._active_layers_tex = ImageTexture.create_from_image(canvas._active_layers_image)
+	var undo_count_before: int = state.undo_stack.size()
+	# Model separate quick tap gestures, each with its own sparse undo transaction.
+	for tap_index in range(12):
+		canvas._begin_stroke_context(asset)
+		state.push_undo_cel()
+		canvas._stamp_pixel(Vector2i(tap_index, tap_index), "#abcdef")
+		canvas._active_layer_refresh_pending = true
+		canvas._flush_active_layer_texture_refresh()
+		state.commit_pixel_undo()
+		canvas._clear_stroke_context()
+	_expect(state.undo_stack.size() == undo_count_before + 12, "rapid taps remain separate undo transactions")
+	var expected_active: Image = state.render_asset_frame_image(asset, 0, false)
+	var expected_shared: Image = state.render_asset_frame_image(asset, 1, false) if frames.size() > 1 else expected_active
+	for y in range(expected_active.get_height()):
+		for x in range(expected_active.get_width()):
+			_expect(canvas._active_layers_image.get_pixel(x, y).is_equal_approx(expected_active.get_pixel(x, y)), "rapid tap composite matches full render at %d,%d" % [x, y])
+			if frames.size() > 1:
+				_expect(expected_shared.get_pixel(x, y).is_equal_approx(expected_active.get_pixel(x, y)), "linked exposure reflects rapid tap at %d,%d" % [x, y])
+	canvas.free()
 	state.init_defaults()
 	return true
 
