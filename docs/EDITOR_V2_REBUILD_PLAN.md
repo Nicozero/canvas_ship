@@ -296,6 +296,8 @@ The canvas input batch passed the full Godot 4.8 workflow (run #815): import, al
 - Added pointer-down-to-RenderingServer.frame_post_draw timing after the refreshed canvas is submitted for a completed render frame. Headless CI captures the gesture start and verifies that the measurement is pending or completed; the headless renderer does not emit a completed draw callback, so actual frame-completion timing remains a desktop/device validation item. This metric is a renderer completion proxy, not physical display scan-out or Android presentation latency.
 - Extended the canvas input smoke test for canceled/out-of-bounds gestures, global release handling, and headless-aware frame-timing state.
 
+The gesture-safety and render-timing batch passed the full Godot 4.8 workflow (run #837), including the canvas input smoke at portrait and landscape sizes. CI confirms gesture cancellation, out-of-bounds rejection, global release routing, and timing instrumentation state. The dummy headless renderer leaves the post-draw measurement pending as expected; no physical presentation-latency claim is made.
+
 ## Immediate next task
 
-Run the full Godot 4.8 CI suite for gesture safety and render timing. If it passes, move to the next Phase 2 vertical-slice requirement: integrate frame/layer timeline commands into the workspace UI and verify add/select/save/reload without breaking shared-cel identity. Physical Android touch and display-presentation latency remain separate manual gates.
+Integrate the existing AddFrameCommand and AddLayerCommand into the Editor v2 workspace controls. Verify the actions through real button signals, preserve shared-cel IDs, and round-trip the updated project through ProjectRepository. The production editor remains untouched; Android touch and physical display-presentation latency remain separate manual gates.
