@@ -6,6 +6,7 @@ Modular, Android-first pixel art editor for shoot-'em-up assets built directly i
 
 - [Codebase Guide](docs/CODEBASE.md) — runtime flow, module ownership, project structure and test commands.
 - [Data Model Reference](docs/DATA_MODEL.md) — asset, layer/frame/cel, sharing, component-instance and persistence concepts.
+- [Baseline Audit](docs/development/BASELINE_AUDIT.md) — verified repository state, UI/input findings, and validation boundaries.
 
 ## Project planning
 

@@ -102,6 +102,21 @@ jobs:
           fi
           grep -Eq '^Performance overlay smoke: 0 failed$' performance-overlay.log
 
+      - name: Smoke test responsive editor layout
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_layout_smoke.gd 2>&1 | tee editor-layout.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-layout.log; then
+            exit 1
+          fi
+          grep -Eq '^Editor layout smoke: 0 failed        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
+            exit 1
+          fi
+ editor-layout.log
+
       - name: Smoke test main scene
         run: |
           set -euo pipefail
