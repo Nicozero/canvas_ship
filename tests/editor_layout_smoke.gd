@@ -61,6 +61,7 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 	var workspace_rect: Rect2 = workspace.get_global_rect()
 	var canvas_rect: Rect2 = canvas_host.get_global_rect()
 	var side_rect: Rect2 = side_panel.get_global_rect()
+	print("LAYOUT %s %s editor=%s workspace=%s canvas=%s side=%s" % [viewport_size, orientation, editor.get_global_rect(), workspace_rect, canvas_rect, side_rect])
 	var viewport_rect: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
 	_expect(viewport_rect.encloses(canvas_rect), "%s canvas stays inside the viewport at %s" % [orientation, viewport_size])
 	_expect(viewport_rect.encloses(side_rect), "%s inspector stays inside the viewport at %s" % [orientation, viewport_size])
