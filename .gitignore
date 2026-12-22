@@ -1,0 +1,16 @@
+# Godot generated editor/import cache
+.godot/
+.import/
+
+# Build outputs and generated Android Gradle project
+/build/
+/android/build/
+
+# Signing material must never be committed
+*.keystore
+*.jks
+.godot/export_credentials.cfg
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
