@@ -36,6 +36,7 @@ var active_layer_idx: int = 0
 var active_frame_idx: int = 0
 var selected_placed_id: String = ""
 var clipboard_frame: Dictionary = {}
+var clipboard_cel: Dictionary = {}
 
 # Edit-slot return state (empty dict when editing a normal profile)
 var editing_slot: Dictionary = {} # { "slot_type": String, "item_id": String, "return_profile": String }
@@ -98,6 +99,8 @@ func init_defaults() -> void:
 	active_profile_id = "ship"
 	active_layer_idx = 0
 	active_frame_idx = 0
+	clipboard_frame = {}
+	clipboard_cel = {}
 	editing_slot = {}
 	undo_stack.clear()
 	redo_stack.clear()
@@ -240,6 +243,49 @@ func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 	var ld: Dictionary = get_active_layer_dict(asset)
 	var lid: String = str(ld.get("id", "layer_1"))
 	return _resolve_cel_map(asset, active_frame_idx, lid)
+
+func copy_active_cel() -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	if layer_id.is_empty():
+		return false
+	clipboard_cel = {
+		"pixels": _resolve_cel_map(asset, active_frame_idx, layer_id).duplicate(true),
+		"width": int(asset.get("width", 32)),
+		"height": int(asset.get("height", 32)),
+	}
+	return true
+
+func paste_active_cel() -> bool:
+	if clipboard_cel.is_empty() or typeof(clipboard_cel.get("pixels", null)) != TYPE_DICTIONARY:
+		return false
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	if layer_id.is_empty():
+		return false
+	var canvas_w: int = int(asset.get("width", 32))
+	var canvas_h: int = int(asset.get("height", 32))
+	var source_pixels: Dictionary = clipboard_cel.get("pixels", {})
+	var clipped_pixels: Dictionary = {}
+	for pixel_key in source_pixels.keys():
+		var parts: PackedStringArray = str(pixel_key).split(",")
+		if parts.size() != 2:
+			continue
+		var px: int = int(parts[0])
+		var py: int = int(parts[1])
+		if px >= 0 and px < canvas_w and py >= 0 and py < canvas_h:
+			clipped_pixels["%d,%d" % [px, py]] = source_pixels[pixel_key]
+	push_undo()
+	_set_cel_pixels(asset, active_frame_idx, layer_id, clipped_pixels)
+	_prune_cel_contents(asset)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
 
 func _resolve_legacy_cel_map(asset: Dictionary, frame_idx: int, layer_id: String) -> Dictionary:
 	var frames: Array = asset.get("frames", [])
