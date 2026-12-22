@@ -133,3 +133,8 @@ The main editor switches between a horizontal canvas/inspector arrangement in la
 ## Editor v2 layer inspector
 
 The Editor v2 workspace exposes layer name, opacity, and blend mode through a dedicated inspector row. Edits are issued as stable-layer-ID commands; name-only edits refresh metadata without recomposing the canvas, while opacity/blend edits invalidate rendered frame caches. The project repository serializes these properties as part of the layer DTO.
+
+
+## Editor v2 compact workspace behavior
+
+The Editor v2 workspace derives breakpoints from the actual viewport rectangle. Its side inspector uses one vertical scroll region so long layer lists and property controls do not force the canvas outside the screen. On compact portrait screens the inspector scrolls below the canvas; on compact landscape screens header and timeline actions move into the horizontally scrolling toolbar while the frame strip remains visible. Touch targets remain at least 44 px.
