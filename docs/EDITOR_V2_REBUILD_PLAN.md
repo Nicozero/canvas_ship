@@ -434,6 +434,15 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 - Used Godot's shortcut input stage so GUI controls get first refusal, with an explicit LineEdit/TextEdit/SpinBox focus guard.
 - Made the duration SpinBox keyboard-focusable and added tests for command history, navigation, preview controls, focus protection, and key-repeat suppression.
 
+## Progress update — Editor v2 layer inspector
+
+- Added stable-ID AssetDocument accessors and reversible SetLayerPropertyCommand for layer name, opacity, and blend mode.
+- Added inspector controls synchronized to the selected layer. Name editing captures the layer ID on focus so selection changes cannot redirect a pending rename.
+- Name-only changes update metadata without recomposing the canvas; opacity and blend changes invalidate rendered frame textures.
+- Validated non-empty names up to 48 characters, finite/clamped opacity, and the supported normal/multiply/screen/add blend modes.
+- Smoke coverage now checks focus/selection changes, undo/redo, RGBA8 compositor output, asset DTO round-trip, and full project repository save/reload.
+- Added the layer-inspector smoke to CI. Godot 4.8 workflow run #1214 passed, including all Editor v2 tests, 471 legacy regression tests, responsive layout, and main-scene smoke.
+
 ## Immediate next task
 
-Build a layer inspector for editable layer name, opacity, and blend mode. Each change must be a reversible command keyed by stable layer ID, must update the compositor only when a rendering property changes, and must survive project save/reload. Keep visibility/lock and layer reorder/remove behavior intact. Add tests for selection changes, undo/redo, opacity bounds, supported blend modes, and rendered pixel parity. The production editor remains untouched; physical device validation remains separate.
+Validate the Editor v2 workspace at compact portrait and landscape sizes. The inspector, timeline, toolbar, and canvas must remain usable without clipping or overlapping; add automated bounds and focus checks before physical Android acceptance.
