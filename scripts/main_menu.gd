@@ -195,7 +195,9 @@ func _build_settings_overlay() -> void:
 
 	_fullscreen_toggle = CheckButton.new()
 	_fullscreen_toggle.text = "Fullscreen"
-	_fullscreen_toggle.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	_fullscreen_toggle.button_pressed = (
+		DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	)
 	_fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
 	body.add_child(_fullscreen_toggle)
 
