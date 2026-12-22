@@ -27,8 +27,8 @@ var _hp_btn: Button
 var _scale_btn: Button
 var _hit_btn: Button
 var _speed_btn: Button
-var _gyro_btn: Button
-var _gyro_calibrate_btn: Button
+var _tilt_btn: Button
+var _tilt_calibrate_btn: Button
 var _hud_lbl: Label
 var _guns_hud: HBoxContainer
 var _game_over_panel: PanelContainer
@@ -58,12 +58,12 @@ var _fps_val: int = 60
 var _dragging: bool = false
 var _active_touch_index: int = -1
 var _last_drag_pos: Vector2 = Vector2.ZERO
-var _gyro_enabled: bool = false
-var _gyro_available: bool = false
-var _gyro_neutral: Vector3 = Vector3.ZERO
-var _gyro_input: Vector2 = Vector2.ZERO
-var _gyro_sensitivity: float = 1.8
-var _gyro_deadzone: float = 0.08
+var _tilt_enabled: bool = false
+var _tilt_available: bool = false
+var _tilt_neutral: Vector3 = Vector3.ZERO
+var _tilt_input: Vector2 = Vector2.ZERO
+var _tilt_sensitivity: float = 1.8
+var _tilt_deadzone: float = 0.08
 
 var _ship_frames: Array = []
 var _ship_fps: float = 8.0
@@ -151,8 +151,8 @@ func _ready() -> void:
 	_hp_btn = _make_tog(bot_hb, _on_toggle_hp)
 	_scale_btn = _make_tog(bot_hb, _on_cycle_scale)
 	_speed_btn = _make_tog(bot_hb, _on_cycle_speed)
-	_gyro_btn = _make_tog(bot_hb, _on_toggle_gyro)
-	_gyro_calibrate_btn = _make_tog(bot_hb, _on_calibrate_gyro)
+	_tilt_btn = _make_tog(bot_hb, _on_toggle_tilt)
+	_tilt_calibrate_btn = _make_tog(bot_hb, _on_calibrate_tilt)
 	_hit_btn = _make_tog(bot_hb, _on_toggle_hitboxes)
 
 	# Game Over overlay
@@ -398,57 +398,57 @@ func _on_cycle_speed() -> void:
 	_bg_speed = 1.0 if is_equal_approx(_bg_speed, 0.0) else (2.0 if is_equal_approx(_bg_speed, 1.0) else (4.0 if is_equal_approx(_bg_speed, 2.0) else 0.0))
 	_refresh_buttons()
 
-func _on_toggle_gyro() -> void:
-	if not _gyro_available:
+func _on_toggle_tilt() -> void:
+	if not _tilt_available:
 		var sample: Vector3 = Input.get_accelerometer()
-		_gyro_available = sample.length() > 0.1
-	if not _gyro_available:
-		_gyro_enabled = false
-		_show_gyro_notice("Motion sensor unavailable on this device.")
+		_tilt_available = sample.length() > 0.1
+	if not _tilt_available:
+		_tilt_enabled = false
+		_show_tilt_notice("Motion sensor unavailable on this device.")
 		_refresh_buttons()
 		return
-	_gyro_enabled = not _gyro_enabled
-	_gyro_input = Vector2.ZERO
-	if _gyro_enabled:
-		_calibrate_gyro(false)
-		_show_gyro_notice("Gyro control ON — tilt to steer.")
+	_tilt_enabled = not _tilt_enabled
+	_tilt_input = Vector2.ZERO
+	if _tilt_enabled:
+		_calibrate_tilt(false)
+		_show_tilt_notice("Tilt control ON — tilt the device to steer.")
 	else:
-		_show_gyro_notice("Gyro control OFF.")
+		_show_tilt_notice("Tilt control OFF.")
 	_refresh_buttons()
 
-func _on_calibrate_gyro() -> void:
-	if not _gyro_available:
+func _on_calibrate_tilt() -> void:
+	if not _tilt_available:
 		var sample: Vector3 = Input.get_accelerometer()
-		_gyro_available = sample.length() > 0.1
-	if not _gyro_available:
-		_show_gyro_notice("Motion sensor unavailable on this device.")
+		_tilt_available = sample.length() > 0.1
+	if not _tilt_available:
+		_show_tilt_notice("Motion sensor unavailable on this device.")
 		return
-	_calibrate_gyro(true)
+	_calibrate_tilt(true)
 
-func _calibrate_gyro(show_notice: bool) -> void:
-	_gyro_neutral = Input.get_accelerometer()
-	_gyro_input = Vector2.ZERO
+func _calibrate_tilt(show_notice: bool) -> void:
+	_tilt_neutral = Input.get_accelerometer()
+	_tilt_input = Vector2.ZERO
 	if show_notice:
-		_show_gyro_notice("Gyro calibrated. Hold the device in your neutral position.")
+		_show_tilt_notice("Accelerometer calibrated. Hold the device in its neutral position.")
 
-func _show_gyro_notice(message: String) -> void:
+func _show_tilt_notice(message: String) -> void:
 	_hud_lbl.text = message
 
-func _read_gyro_input() -> Vector2:
-	if not _gyro_enabled:
+func _read_tilt_input() -> Vector2:
+	if not _tilt_enabled:
 		return Vector2.ZERO
 	var acceleration: Vector3 = Input.get_accelerometer()
 	if acceleration.length() < 0.1:
-		_gyro_available = false
-		_gyro_enabled = false
+		_tilt_available = false
+		_tilt_enabled = false
 		_refresh_buttons()
 		return Vector2.ZERO
-	var tilt: Vector2 = Vector2(acceleration.x - _gyro_neutral.x, -(acceleration.y - _gyro_neutral.y))
+	var tilt: Vector2 = Vector2(acceleration.x - _tilt_neutral.x, -(acceleration.y - _tilt_neutral.y))
 	var magnitude: float = tilt.length()
-	if magnitude <= _gyro_deadzone:
+	if magnitude <= _tilt_deadzone:
 		return Vector2.ZERO
-	var adjusted: float = clampf((magnitude - _gyro_deadzone) / (0.45 - _gyro_deadzone), 0.0, 1.0)
-	return tilt.normalized() * adjusted * _gyro_sensitivity
+	var adjusted: float = clampf((magnitude - _tilt_deadzone) / (0.45 - _tilt_deadzone), 0.0, 1.0)
+	return tilt.normalized() * adjusted * _tilt_sensitivity
 
 func _on_toggle_hitboxes() -> void:
 	_show_hitboxes = not _show_hitboxes
@@ -465,11 +465,11 @@ func _refresh_buttons() -> void:
 	ThemeFactory.style_button(_scale_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
 	_speed_btn.text = "BG %d×" % int(_bg_speed)
 	ThemeFactory.style_button(_speed_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
-	_gyro_btn.text = "Gyro: %s" % ("ON" if _gyro_enabled else "OFF")
-	ThemeFactory.style_button(_gyro_btn, _gyro_enabled, ThemeFactory.ACCENT_WARM, 10, 3, 4)
-	_gyro_calibrate_btn.text = "Calibrate"
-	_gyro_calibrate_btn.disabled = not _gyro_available
-	ThemeFactory.style_button(_gyro_calibrate_btn, false, ThemeFactory.ACCENT, 10, 3, 4)
+	_tilt_btn.text = "Tilt: %s" % ("ON" if _tilt_enabled else "OFF")
+	ThemeFactory.style_button(_tilt_btn, _tilt_enabled, ThemeFactory.ACCENT_WARM, 10, 3, 4)
+	_tilt_calibrate_btn.text = "Calibrate"
+	_tilt_calibrate_btn.disabled = not _tilt_available
+	ThemeFactory.style_button(_tilt_calibrate_btn, false, ThemeFactory.ACCENT, 10, 3, 4)
 	_hit_btn.text = "Hitbox"
 	ThemeFactory.style_button(_hit_btn, _show_hitboxes, ThemeFactory.ACCENT_WARM, 11, 4, 4)
 
@@ -533,10 +533,10 @@ func _process(raw_dt: float) -> void:
 		vp = get_viewport().get_visible_rect().size
 
 	if not _game_over:
-		var gyro_axis: Vector2 = _read_gyro_input()
-		_gyro_input = _gyro_input.lerp(gyro_axis, minf(1.0, dt * 10.0))
-		if not _dragging and _gyro_input != Vector2.ZERO:
-			_ship_pos += _gyro_input * 230.0 * dt
+		var gyro_axis: Vector2 = _read_tilt_input()
+		_tilt_input = _tilt_input.lerp(gyro_axis, minf(1.0, dt * 10.0))
+		if not _dragging and _tilt_input != Vector2.ZERO:
+			_ship_pos += _tilt_input * 230.0 * dt
 		var k_spd: float = 230.0
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
 			_ship_pos.x -= k_spd * dt

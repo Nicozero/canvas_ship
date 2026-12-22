@@ -19,6 +19,13 @@ func _initialize() -> void:
 		push_error("Playtest smoke: main scene did not create its playtest overlay.")
 	else:
 		overlay.call("open_playtest")
+		if not bool(ProjectSettings.get_setting("input_devices/sensors/enable_accelerometer", false)):
+			failed += 1
+			push_error("Playtest smoke: project accelerometer input is not enabled.")
+		var tilt_button: Button = overlay.get("_tilt_btn") as Button
+		if tilt_button == null or not tilt_button.text.begins_with("Tilt:"):
+			failed += 1
+			push_error("Playtest smoke: accelerometer steering control is not labeled as tilt.")
 		var hitbox_test_point := Vector2(15.0, 8.0)
 		if not bool(overlay.call("_point_inside_hitbox", hitbox_test_point, Vector2.ZERO, Vector2(16.0, 9.0))):
 			failed += 1
