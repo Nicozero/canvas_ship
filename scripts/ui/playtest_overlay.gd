@@ -533,8 +533,8 @@ func _process(raw_dt: float) -> void:
 		vp = get_viewport().get_visible_rect().size
 
 	if not _game_over:
-		var gyro_axis: Vector2 = _read_tilt_input()
-		_tilt_input = _tilt_input.lerp(gyro_axis, minf(1.0, dt * 10.0))
+		var tilt_axis: Vector2 = _read_tilt_input()
+		_tilt_input = _tilt_input.lerp(tilt_axis, minf(1.0, dt * 10.0))
 		if not _dragging and _tilt_input != Vector2.ZERO:
 			_ship_pos += _tilt_input * 230.0 * dt
 		var k_spd: float = 230.0
