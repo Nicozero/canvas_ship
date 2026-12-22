@@ -100,11 +100,11 @@ The cel model distinguishes frame, layer, cel reference and pixel-content payloa
 
 ### Batch 1 — Refresh ownership and frame-strip stability
 
-Add refresh reasons/dirty domains and ensure selection-only updates do not destroy and recreate frame-strip controls. Keep a forced full sync for initialization and profile switches. Add regression coverage for active frame selection, frame structure changes, pixel edits and profile changes.
+Selection and playback no longer recreate frame-strip controls. Committed pixel edits refresh the active frame and every frame sharing the edited cel. The inspector skips rebuilds when its visible data is unchanged. A broader dirty-domain refresh system remains a separate task; preserve a full-sync fallback.
 
 ### Batch 2 — Timeline API and visual semantics
 
-Expose a public cel summary query. Make component cells communicate resolved component-frame mapping or explicitly communicate that the row is a synchronized mounted-component selector. Add tests for Follow, Hold and Reverse mapping with offsets.
+Completed: public cel query/copy APIs replace UI access to private cel helpers; component cells display resolved component-frame numbers and clarify ship-frame versus component-frame mapping. The timeline smoke test covers selection and shared-cel presentation; broader mapping and touch acceptance remain.
 
 ### Batch 3 — Workflow acceptance pass
 
@@ -112,7 +112,7 @@ Exercise the complete editor workflows in the specification on both mouse and to
 
 ### Batch 4 — Incremental module extraction
 
-Extract timeline/frame-strip presentation and then state services only when the boundaries are stable and the regression suite covers the moved behavior.
+Completed: timeline rendering, structure signatures, selection styling and auto-scroll are extracted into `scripts/ui/timeline_view.gd` with explicit callbacks. Frame-strip and state-service extraction remain future incremental steps.
 
 ## Validation limitations
 
