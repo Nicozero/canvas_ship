@@ -159,6 +159,23 @@ func _component_local_to_display(pixel: Vector2i, mirrored: bool) -> Vector2i:
 	)
 	return bounds.position + transformed
 
+func _placed_component_bounds(ship: Dictionary, slot: Dictionary, mirrored: bool = false) -> Rect2i:
+	var component: Dictionary = state.get_placed_slot_asset(ship, slot)
+	var source_w: int = int(component.get("width", 16))
+	var source_h: int = int(component.get("height", 16))
+	var output_size: Vector2i = state.get_rotated_component_size(source_w, source_h, int(slot.get("rotation", 0)))
+	var anchor_x: int = int(slot.get("x", 0))
+	var anchor_y: int = int(slot.get("y", 0))
+	if mirrored:
+		anchor_x = int(ship.get("width", 32)) - 1 - anchor_x
+	return Rect2i(anchor_x - int(output_size.x / 2.0), anchor_y - int(output_size.y / 2.0), output_size.x, output_size.y)
+
+func _pixel_bounds_to_canvas_rect(bounds: Rect2i) -> Rect2:
+	return Rect2(
+		_grid_rect.position + Vector2(bounds.position) * _cell_size,
+		Vector2(bounds.size) * _cell_size
+	)
+
 func _component_display_rect(mirrored: bool = false) -> Rect2:
 	var context: Dictionary = _component_edit_context()
 	if context.is_empty():
@@ -463,8 +480,12 @@ func _draw() -> void:
 			if not sd.is_empty():
 				var ax: int = int(sd.get("x", 0))
 				var ay: int = int(sd.get("y", 0))
+				var selected_bounds: Rect2i = _placed_component_bounds(asset, sd, false)
+				draw_rect(_pixel_bounds_to_canvas_rect(selected_bounds), ThemeFactory.WARN, false, 1.5)
 				_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
 				if bool(sd.get("mirror_x", false)):
+					var mirrored_bounds: Rect2i = _placed_component_bounds(asset, sd, true)
+					draw_rect(_pixel_bounds_to_canvas_rect(mirrored_bounds), ThemeFactory.ACCENT, false, 1.5)
 					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
 
 func _draw_anchor_marker(px: int, py: int, color: Color) -> void:
