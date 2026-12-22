@@ -16,6 +16,8 @@ const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_
 const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
 const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
 const MoveLayerCommandScript = preload("res://editor_v2/commands/move_layer_command.gd")
+const DuplicateFrameCommandScript = preload("res://editor_v2/commands/duplicate_frame_command.gd")
+const SetFrameDurationCommandScript = preload("res://editor_v2/commands/set_frame_duration_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -40,6 +42,8 @@ var _canvas_texture: TextureRect
 var _canvas_placeholder: Label
 var _status_label: Label
 var _frame_row: HBoxContainer
+var _duration_spinbox: SpinBox
+var _updating_duration_spin: bool = false
 var _layer_list: VBoxContainer
 var _undo_button: Button
 var _redo_button: Button
@@ -189,6 +193,10 @@ func get_frame_button(frame_id: String) -> Button:
 
 func get_frame_menu_button(frame_id: String) -> MenuButton:
 	return _frame_menu_buttons.get(frame_id) as MenuButton
+
+
+func get_frame_duration_spinbox() -> SpinBox:
+	return _duration_spinbox
 
 
 func get_layer_button(layer_id: String) -> Button:
@@ -413,6 +421,15 @@ func _build_timeline() -> void:
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	heading.add_child(_status_label)
+	_duration_spinbox = SpinBox.new()
+	_duration_spinbox.min_value = 1.0
+	_duration_spinbox.max_value = 24.0
+	_duration_spinbox.step = 1.0
+	_duration_spinbox.value = 1.0
+	_duration_spinbox.custom_minimum_size = Vector2(76, 44)
+	_duration_spinbox.tooltip_text = "Selected frame duration in ticks"
+	_duration_spinbox.value_changed.connect(_on_frame_duration_changed)
+	heading.add_child(_duration_spinbox)
 	_add_frame_button = _make_button("+ Frame", Vector2(92, 44))
 	_add_frame_button.pressed.connect(_on_add_frame_pressed)
 	heading.add_child(_add_frame_button)
@@ -485,6 +502,9 @@ func _refresh_ui(force_canvas: bool) -> void:
 	var active_frame_index: int = int(session.call("get_active_frame_index"))
 	var active_layer_id: String = str(session.get("active_layer_id"))
 	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
+	_updating_duration_spin = true
+	_duration_spinbox.value = float(asset.call("get_frame_duration", str(session.get("active_frame_id"))))
+	_updating_duration_spin = false
 	var active_color: Color = Color(str(session.get("active_color")))
 	if _color_picker_button.color != active_color:
 		_color_picker_button.color = active_color
@@ -532,8 +552,9 @@ func _ensure_frame_buttons(asset: RefCounted) -> void:
 		var menu_button: MenuButton = _make_menu_button("⋯", Vector2(38, 44))
 		menu_button.get_popup().add_item("Move Earlier", 1)
 		menu_button.get_popup().add_item("Move Later", 2)
+		menu_button.get_popup().add_item("Duplicate Frame", 3)
 		menu_button.get_popup().add_separator()
-		menu_button.get_popup().add_item("Remove Frame", 3)
+		menu_button.get_popup().add_item("Remove Frame", 4)
 		menu_button.get_popup().id_pressed.connect(_on_frame_menu_item_pressed.bind(frame_id))
 		frame_row.add_child(menu_button)
 		_frame_menu_buttons[frame_id] = menu_button
@@ -591,6 +612,10 @@ func _ensure_layer_buttons(asset: RefCounted) -> void:
 func _update_button_selection(asset: RefCounted) -> void:
 	for frame_id in _frame_buttons.keys():
 		var button: Button = _frame_buttons[frame_id] as Button
+		var frame_index: int = int(asset.call("get_frame_index", str(frame_id)))
+		var duration_ticks: int = int(asset.call("get_frame_duration", str(frame_id)))
+		button.text = "F%d\n%dt" % [frame_index + 1, duration_ticks]
+		button.tooltip_text = "Frame %d · %d ticks" % [frame_index + 1, duration_ticks]
 		var selected: bool = str(session.get("active_frame_id")) == str(frame_id)
 		if button.button_pressed != selected:
 			button.button_pressed = selected
@@ -608,7 +633,7 @@ func _update_button_selection(asset: RefCounted) -> void:
 		var popup: PopupMenu = (_frame_menu_buttons[frame_id] as MenuButton).get_popup()
 		popup.set_item_disabled(0, frame_index <= 0)
 		popup.set_item_disabled(1, frame_index >= (asset.get("frames") as Array).size() - 1)
-		popup.set_item_disabled(3, (asset.get("frames") as Array).size() <= 1)
+		popup.set_item_disabled(4, (asset.get("frames") as Array).size() <= 1)
 	for layer in (asset.get("layers") as Array):
 		var layer_id: String = str((layer as Object).get("id"))
 		var visibility_button: Button = _layer_visibility_buttons.get(layer_id) as Button
@@ -956,6 +981,13 @@ func _on_frame_menu_item_pressed(item_id: int, frame_id: String) -> void:
 			_refresh_ui(false)
 			document_changed.emit()
 	elif item_id == 3:
+		var duplicate_id: String = _make_document_id(asset, "frame")
+		var command: RefCounted = DuplicateFrameCommandScript.new()
+		if bool(command.call("configure", frame_id, duplicate_id, frame_index + 1)) and bool(history.call("execute", command, asset)):
+			session.call("select_frame", duplicate_id)
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 4:
 		var command: RefCounted = RemoveFrameCommandScript.new()
 		if bool(command.call("configure", frame_id)) and bool(history.call("execute", command, asset)):
 			_reconcile_session_selection(asset)
@@ -982,3 +1014,17 @@ func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
 			_last_render_key = ""
 			_refresh_ui(false)
 			document_changed.emit()
+
+
+
+func _on_frame_duration_changed(value: float) -> void:
+	if _updating_duration_spin or session == null or history == null:
+		return
+	var frame_id: String = str(session.get("active_frame_id"))
+	var command: RefCounted = SetFrameDurationCommandScript.new()
+	if not bool(command.call("configure", frame_id, int(value))):
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset != null and bool(history.call("execute", command, asset)):
+		_refresh_ui(false)
+		document_changed.emit()
