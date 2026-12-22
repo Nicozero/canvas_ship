@@ -11,6 +11,7 @@ func _initialize() -> void:
 	_test_shared_cel_and_make_unique()
 	_test_dto_roundtrip_and_copy_isolation()
 	_test_invalid_graph_is_rejected_atomically()
+	_test_empty_document_is_invalid()
 	print("Editor v2 domain smoke: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -95,3 +96,7 @@ func _expect(condition: bool, label: String) -> void:
 	else:
 		failed += 1
 		push_error("FAIL: " + label)
+
+func _test_empty_document_is_invalid() -> void:
+	var empty_document: RefCounted = AssetDocumentScript.new()
+	_expect(not empty_document.validate().is_empty(), "empty document cannot pass domain validation")

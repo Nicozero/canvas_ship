@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, and a first reversible command/history prototype are in place. The current batch adds transactional multi-pixel stroke tests, atomic-failure checks, redo-branch behavior, and bounded-history validation. Next, build the repository save/load service and prove create/draw/undo/redo/save/reload/export as one vertical slice. The production editor UI and state model remain untouched.
+Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, and reversible command/history prototype are in place. The repository service is the next batch: prove JSON save/reload, backup recovery, and exact document/reference preservation. Then complete the create/draw/undo/redo/save/reload/export vertical slice. The production editor UI and state model remain untouched.

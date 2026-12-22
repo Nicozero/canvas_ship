@@ -98,7 +98,17 @@ func load_dto(dto: Dictionary) -> bool:
 
 ## Returns structural errors without changing the document.
 func validate() -> Array[String]:
-	return _validate_graph(layers, frames, cel_contents)
+	var errors: Array[String] = []
+	if id.is_empty():
+		errors.append("Asset ID must be non-empty.")
+	if width < 8 or width > 64 or height < 8 or height > 64:
+		errors.append("Asset dimensions must be between 8 and 64 pixels.")
+	if fps < 1 or fps > 24:
+		errors.append("Asset FPS must be between 1 and 24.")
+	if layers.is_empty() or frames.is_empty():
+		errors.append("An asset must contain at least one layer and one frame.")
+	errors.append_array(_validate_graph(layers, frames, cel_contents))
+	return errors
 
 func _validate_graph(candidate_layers: Array[RefCounted], candidate_frames: Array[RefCounted], candidate_contents: Dictionary) -> Array[String]:
 	var errors: Array[String] = []

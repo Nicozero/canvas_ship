@@ -90,3 +90,10 @@ The first command layer lives under `editor_v2/commands/`:
 - `command_history.gd`: executes commands, truncates redo after a new edit, and bounds retained history.
 
 `tests/editor_v2_command_smoke.gd` verifies grouped stroke undo/redo, shared-exposure behavior, failed-command atomicity, redo-branch truncation, and history trimming. The stroke command stores only per-pixel before/after deltas rather than a deep copy of the full asset document.
+
+
+## Repository persistence prototype
+
+`editor_v2/services/project_repository.gd` saves and loads the Editor v2 DTO without depending on `StudioState` or scene-tree nodes. Saves write and flush a temporary JSON file, preserve the previous file as a backup during replacement, and restore the backup if replacement fails. Loads fall back to a valid backup if the primary file is missing or invalid.
+
+`tests/editor_v2_repository_smoke.gd` verifies first save/load, overwrite, shared-cel and pixel preservation, backup recovery, malformed-primary fallback, and invalid-document rejection. The repository accepts only the Editor v2 DTO; production asset DTO conversion remains the responsibility of `asset_dto_adapter.gd`.
