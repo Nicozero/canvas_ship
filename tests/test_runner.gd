@@ -1243,9 +1243,11 @@ func test_layer_blend_modes_composite_and_persist() -> bool:
 		_expect(result.is_equal_approx(expected[mode]), "%s blend mode composites expected pixel color" % mode)
 	_expect(not state.set_layer_blend_mode(top_id, "unsupported"), "unsupported blend modes are rejected")
 	state.set_layer_blend_mode(top_id, "multiply")
+	asset = state.get_active_asset()
+	var layer_count_before_merge: int = (asset.get("layers", []) as Array).size()
 	state.merge_layer_down(0)
 	asset = state.get_active_asset()
-	_expect((asset.get("layers", []) as Array).size() == 2, "merge refuses to flatten non-normal blend modes")
+	_expect((asset.get("layers", []) as Array).size() == layer_count_before_merge, "merge refuses to flatten non-normal blend modes")
 	_expect(state.undo(), "blend mode changes participate in undo history")
 	state.init_defaults()
 	return true
