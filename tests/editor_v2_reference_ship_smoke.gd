@@ -73,6 +73,8 @@ func _run_reference_ship() -> bool:
 	var right_shared: RefCounted = project.call("resolve_mounted_asset", "ship", "mount_gun_right") as RefCounted
 	_expect(left_override != null and left_override != gun, "left gun resolves to its instance-local override")
 	_expect(right_shared == gun, "right gun resolves to the shared library source")
+	if left_override == null or right_shared == null:
+		return false
 	_expect(str(left_override.get("bullet_id")) == "bullet_fast", "instance override can link a different bullet asset")
 	_expect(str(ship.call("get_placed_slot", "mount_gun_left").get("bullet_override_id", "")) == "bullet_fast", "mounted instance preserves its bullet override reference")
 
@@ -99,6 +101,9 @@ func _run_reference_ship() -> bool:
 	_expect(bool(load_result.get("ok", false)), "reference ship reloads through Editor v2 project persistence")
 	if bool(load_result.get("ok", false)):
 		var loaded_project: RefCounted = load_result.get("project") as RefCounted
+		_expect(loaded_project != null, "project repository returns a loaded Editor v2 graph")
+		if loaded_project == null:
+			return false
 		_expect((loaded_project.call("validate") as Array).is_empty(), "reloaded Editor v2 reference ship validates")
 		_expect(loaded_project.call("has_mounted_override", "ship", "mount_gun_left"), "Editor v2 persistence retains the left-gun override")
 
@@ -145,8 +150,12 @@ func _run_reference_ship() -> bool:
 			_expect(restored_png != null and restored_png.get_data() == production_image.get_data(), "ship frame %d PNG round-trip preserves pixels" % (frame_index + 1))
 
 	_expect(frame_images.size() == 3, "all three reference ship frames rendered")
+	if frame_images.size() != 3:
+		return false
 	var spritesheet: Image = production_state.call("render_spritesheet_image", production_ship, 2) as Image
 	_expect(spritesheet != null and spritesheet.get_width() == 192 and spritesheet.get_height() == 64, "2x spritesheet has the expected three-frame strip dimensions")
+	if spritesheet == null or spritesheet.is_empty():
+		return false
 	if spritesheet != null and not spritesheet.is_empty():
 		var sheet_error: Error = spritesheet.save_png(SHEET_PNG_PATH)
 		_expect(sheet_error == OK, "reference ship exports as a spritesheet PNG")
@@ -183,7 +192,7 @@ func _run_reference_ship() -> bool:
 			var roundtrip_ship: RefCounted = editor_v2_roundtrip.call("get_profile", "ship") as RefCounted
 			for frame_index in range(ship_frames.size()):
 				var roundtrip_image: Image = compositor.call("render_project_frame", editor_v2_roundtrip, "ship", frame_index) as Image
-				_expect(roundtrip_image.get_data() == frame_images[frame_index].get_data(), "production JSON round-trip preserves frame %d composite" % (frame_index + 1))
+				_expect(roundtrip_image != null and roundtrip_image.get_data() == frame_images[frame_index].get_data(), "production JSON round-trip preserves frame %d composite" % (frame_index + 1))
 			_expect(roundtrip_ship.call("get_placed_slot_position", "mount_gun_left") == Vector2i(9, 12), "production JSON round-trip preserves mounted coordinates")
 			_expect(editor_v2_roundtrip.call("has_mounted_override", "ship", "mount_gun_left"), "production JSON round-trip preserves instance override ownership")
 
@@ -191,11 +200,14 @@ func _run_reference_ship() -> bool:
 	var restored_import_result: String = restored_state.call("import_json_text", production_json)
 	_expect(restored_import_result == "Imported full project bundle.", "production JSON reimports into a fresh StudioState")
 	var restored_ship: Dictionary = restored_state.call("get_active_asset")
+	_expect(not restored_ship.is_empty(), "production JSON round-trip restores the active ship")
+	if restored_ship.is_empty():
+		return false
 	for frame_index in range(ship_frames.size()):
 		var restored_image: Image = restored_state.call("render_asset_frame_image", restored_ship, frame_index, true) as Image
-		_expect(restored_image.get_data() == frame_images[frame_index].get_data(), "production JSON round-trip preserves frame %d render" % (frame_index + 1))
+		_expect(restored_image != null and restored_image.get_data() == frame_images[frame_index].get_data(), "production JSON round-trip preserves frame %d render" % (frame_index + 1))
 	var restored_sheet: Image = restored_state.call("render_spritesheet_image", restored_ship, 2) as Image
-	_expect(restored_sheet.get_data() == spritesheet.get_data(), "production JSON round-trip preserves spritesheet pixels")
+	_expect(restored_sheet != null and restored_sheet.get_data() == spritesheet.get_data(), "production JSON round-trip preserves spritesheet pixels")
 
 	return true
 
