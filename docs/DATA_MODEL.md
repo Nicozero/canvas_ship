@@ -68,6 +68,8 @@ Make Unique detaches only the selected exposure by assigning a new content ID co
 
 The state implementation also maintains runtime frame.layers maps as aliases to shared payload dictionaries for compatibility with older read paths. The serialized source of truth is frame cels plus asset cel_contents. Do not treat those runtime aliases as independently owned pixel maps.
 
+The timeline's mounted-component rows are synchronized selectors, not independent keyframe tracks. Each ship-frame cell displays the resolved component frame number using the instance's Follow/Sync, Hold or Reverse mapping and frame offset. Selecting a cell selects that ship frame and mounted instance.
+
 ### Legacy migration
 
 state.gd includes migration from legacy per-frame layer maps and frame links. It resolves legacy links, creates stable cel-content IDs, fills each frame's cel references, and removes legacy links after conversion. It also contains deterministic recovery for malformed cyclic legacy links.
