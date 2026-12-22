@@ -171,19 +171,27 @@ Work in coherent batches. Each batch should change the real product code, add re
 
 ### Batch A — Validate and stabilize the current editor
 
-- [ ] Run Godot 4.8 headless import and the full regression runner.
-- [ ] Run the touch and playtest smoke suites.
+- [x] Run Godot 4.8 headless import and the full regression runner.
+- [x] Run the touch and playtest smoke suites.
 - [ ] Test physical Android and desktop workflows; record device-specific issues rather than assuming code-level dimensions guarantee usability.
 - [ ] Exercise draw, select, scroll, share, Make Unique, clear, reorder, duplicate, delete, undo/redo, and save/reload as complete workflows.
-- [ ] Fix only verified issues found in these passes.
+- [x] Fix only verified issues found in these passes.
 
 ### Batch B — Finish timeline interaction
 
-- [ ] Audit frame, layer, and cel selection states and visual feedback.
-- [ ] Review contextual actions and empty/populated/shared cel behavior.
+- [x] Audit frame, layer, and cel selection states and visual feedback.
+- [x] Review contextual actions and empty/populated/shared cel behavior.
 - [ ] Verify independent horizontal/vertical scrolling and selection auto-scroll under touch and mouse input.
 - [ ] Verify all destructive operations respect layer locks and shared-content references.
 - [ ] Add end-to-end tests for common timeline workflows, not only isolated state helpers.
+
+
+**Progress note — 2026-12-22**
+
+- Headless Godot 4.8 import, GDScript compilation, regression tests, canvas/radial touch smoke, Playtest smoke, main-scene smoke, and timeline integration smoke are passing in CI.
+- The timeline integration smoke now exercises shared-cel frame selection, active markers, shared borders, and thumbnail refresh across linked frames.
+- The timeline presentation has been extracted into `scripts/ui/timeline_view.gd`; `main.gd` routes editor actions through callbacks.
+- Physical Android/desktop acceptance, complete manual workflows, independent scroll ergonomics, and broader destructive-operation end-to-end coverage remain outstanding.
 
 ### Batch C — Animation authoring and directional movement
 
