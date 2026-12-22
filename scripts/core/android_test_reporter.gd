@@ -8,7 +8,6 @@ const SAMPLE_INTERVAL := 1.0
 const FLUSH_INTERVAL := 5.0
 const SPIKE_COOLDOWN := 0.75
 const SAMPLE_CAPACITY := 2000
-const LOG_CAPACITY := 50
 const AUDIT_CAPACITY := 20
 const MIB := 1048576.0
 
@@ -45,7 +44,7 @@ class RuntimeLogger extends Logger:
 			else:
 				_dropped_warnings += 1
 		else:
-			if _errors.size() < LOG_CAPACITY:
+			if _errors.size() < CAPACITY:
 				_errors.append(entry)
 			else:
 				_dropped_errors += 1
