@@ -21,7 +21,8 @@ CONFIG_PATH = APP_DIR / "config.json"
 API_ROOT = "https://api.github.com"
 MARKER_STARTED = "<!-- dankyanz-termux-bridge:started -->"
 MARKER_DONE = "<!-- dankyanz-termux-bridge:done -->"
-MAX_OUTPUT = 12000
+MAX_OUTPUT = 8000
+MAX_COMMENT_OUTPUT = 50000
 
 
 def load_config() -> dict[str, Any]:
@@ -204,7 +205,7 @@ def process_queue(config: dict[str, Any], github: GitHub) -> int:
             code, output = COMMANDS[command](config)
         except Exception as exc:
             code, output = 1, f"Bridge error: {type(exc).__name__}: {exc}"
-        safe_output = output.replace("```", "'''")[-MAX_OUTPUT:]
+        safe_output = output.replace("```", "'''")[-MAX_COMMENT_OUTPUT:]
         github.comment(number, f"{MARKER_DONE}\n**Termux result: `{command}` — {'success' if code == 0 else 'failed'} (exit {code})**\n\n```text\n{safe_output}\n```")
         github.close(number)
         handled += 1
