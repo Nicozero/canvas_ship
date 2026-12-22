@@ -6,7 +6,6 @@ extends SceneTree
 
 const StateScript = preload("res://scripts/core/state.gd")
 const AssetDtoAdapterScript = preload("res://editor_v2/services/asset_dto_adapter.gd")
-const AssetDocumentScript = preload("res://editor_v2/domain/asset_document.gd")
 const PixelStrokeCommandScript = preload("res://editor_v2/commands/pixel_stroke_command.gd")
 const CommandHistoryScript = preload("res://editor_v2/commands/command_history.gd")
 const ProjectRepositoryScript = preload("res://editor_v2/services/project_repository.gd")
@@ -116,7 +115,7 @@ func _test_create_draw_undo_redo_save_reload_export() -> void:
 		return
 	var restored_asset: Dictionary = restored_state.call("get_active_asset")
 	_expect(
-		str(restored_state.call("get_active_pixel_map", restored_asset).get("0,0", "")) == after_color,
+		str(restored_state.call("_resolve_cel_map", restored_asset, 0, layer_id).get("0,0", "")) == after_color,
 		"production import retains the edited pixel"
 	)
 
