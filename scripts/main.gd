@@ -1117,11 +1117,14 @@ func _get_inspector_structure_signature(asset: Dictionary) -> String:
 	if _inspector_tab == "slots":
 		for slot_variant in asset.get("placed_slots", []):
 			var slot: Dictionary = slot_variant
+			var slot_type: String = str(slot.get("slot_type", ""))
+			var item_id: String = str(slot.get("item_id", ""))
+			var library_item: Dictionary = state.find_library_item(slot_type, item_id)
 			slot_signature.append([
 				str(slot.get("id", "")),
-				str(slot.get("slot_type", "")),
-				str(slot.get("item_id", "")),
-				str(slot.get("name", "")),
+				slot_type,
+				item_id,
+				str(library_item.get("name", slot.get("name", ""))),
 				int(slot.get("x", 0)),
 				int(slot.get("y", 0)),
 				bool(slot.get("visible", true))
