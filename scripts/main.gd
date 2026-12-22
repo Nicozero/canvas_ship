@@ -1534,7 +1534,6 @@ func _sync_obj_bar() -> void:
 	if sd.is_empty():
 		_obj_bar.visible = false
 		return
-	var st: String = str(sd.get("slot_type", ""))
 	var item: Dictionary = state.get_placed_slot_asset(asset, sd)
 	var variant_mark: String = " • Variant" if sd.has("asset_override") else ""
 	_obj_bar_lbl.text = "%s%s (%d,%d)" % [str(item.get("name", st.capitalize())), variant_mark, int(sd.get("x", 0)), int(sd.get("y", 0))]
