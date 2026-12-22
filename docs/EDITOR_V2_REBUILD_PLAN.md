@@ -312,4 +312,15 @@ The workspace timeline batch passed the complete Godot 4.8 workflow (run #857). 
 
 ## Immediate next task
 
-Add a workspace export action for the selected frame and verify the resulting PNG matches AssetCompositor output byte-for-byte at the pixel-data level. The production editor remains untouched; Android touch and physical display-presentation latency remain separate manual gates.
+The workspace export batch passed the complete Godot 4.8 workflow (run #865). The selected-frame export smoke verified the PNG can be loaded, preserves the document dimensions, and has pixel data identical to AssetCompositor output.
+
+## Progress update — Selected-frame export
+
+- Added a touch-sized Export control to the workspace header.
+- Export uses AssetCompositor, the same renderer used for the live canvas preview, avoiding visual parity drift between preview and output.
+- Supports a deterministic default path under user://editor_v2_exports and an explicit caller-supplied path; directory creation and export errors are handled.
+- Added a smoke test that selects a non-default frame, presses the real Export button, reloads the PNG, and compares dimensions and pixel bytes against the compositor result.
+
+## Immediate next task
+
+Integrate project Save/Load actions into the workspace through injected ProjectRepository, ProjectDtoAdapter, and asset-normalizer dependencies. Keep legacy DTO normalization outside the editor view, test reload into a fresh session, and ensure the action does not retain stale command history. The production editor remains untouched; physical device validation remains separate.
