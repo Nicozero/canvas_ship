@@ -802,7 +802,6 @@ func _render_active_frame(asset: RefCounted) -> void:
 	_canvas_texture.texture = texture
 	_canvas_texture.visible = true
 	_canvas_placeholder.visible = false
-	_apply_canvas_transform()
 
 
 ## Reuses frame textures during playback and onion-skin updates; force refresh clears this cache.
@@ -832,7 +831,6 @@ func _render_onion_skin(asset: RefCounted) -> void:
 	_onion_previous_texture.visible = previous_texture != null
 	_onion_next_texture.texture = next_texture
 	_onion_next_texture.visible = next_texture != null
-	_apply_canvas_transform()
 
 
 func _make_onion_texture(tint: Color) -> TextureRect:
