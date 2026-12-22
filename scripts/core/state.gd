@@ -856,6 +856,8 @@ func _make_snapshot() -> Dictionary:
 		"profile_id": active_profile_id,
 		"layer_idx": active_layer_idx,
 		"frame_idx": active_frame_idx,
+		"selected_placed_id": selected_placed_id,
+		"active_tool": active_tool,
 		"data": asset.duplicate(true),
 	}
 
@@ -884,6 +886,8 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	var restored_layers: Array = restored_asset.get("layers", [])
 	active_layer_idx = clampi(int(snap.get("layer_idx", 0)), 0, maxi(0, restored_layers.size() - 1))
 	active_frame_idx = clampi(int(snap.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, (restored_asset["frames"] as Array).size() - 1)
+	selected_placed_id = str(snap.get("selected_placed_id", ""))
+	active_tool = str(snap.get("active_tool", active_tool))
 	restored_asset["frame_idx"] = active_frame_idx
 
 # ---------- LIBRARY & BULLET LINKING ----------
