@@ -22,7 +22,6 @@ var _cell_size: float = 12.0
 var _drawing: bool = false
 var _panning: bool = false
 var _dragging_slot: bool = false
-var _slot_drag_undo_pushed: bool = false
 var _slot_drag_refresh_pending: bool = false
 var _active_layer_refresh_pending: bool = false
 var _last_px: Vector2i = Vector2i(-1, -1)
@@ -126,15 +125,16 @@ func _map_display_pixel_to_component(pixel: Vector2i, preferred_mirror: bool = f
 	var mirror_bounds: Rect2i = _component_bounds(context, true)
 	var normal_hit: bool = normal_bounds.has_point(pixel)
 	var mirror_hit: bool = bool(slot.get("mirror_x", false)) and mirror_bounds.has_point(pixel)
-	if not normal_hit and not mirror_hit:
-		return {}
-	var use_mirror: bool = mirror_hit and not normal_hit
-	if normal_hit and mirror_hit:
-		if use_preferred:
-			# Keep a stroke on the same copy where bounds overlap; outside an overlap,
-			# the only hit copy remains selectable regardless of the previous target.
-			use_mirror = preferred_mirror
-		else:
+	var use_mirror: bool = false
+	if use_preferred:
+		use_mirror = preferred_mirror
+		if (use_mirror and not mirror_hit) or (not use_mirror and not normal_hit):
+			return {}
+	else:
+		if not normal_hit and not mirror_hit:
+			return {}
+		use_mirror = mirror_hit and not normal_hit
+		if normal_hit and mirror_hit:
 			var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
 			var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
 			use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
@@ -689,9 +689,6 @@ func _gui_input(event: InputEvent) -> void:
 			if _suppress_until_all_released:
 				# A pinch is navigation, not a stroke. Suppress every release until
 				# all fingers are lifted so the final finger cannot commit a stray edit.
-				# Re-entering a two-finger gesture must establish a fresh baseline.
-				if _touches.size() < 2:
-					_pinch_active = false
 				if _touches.is_empty():
 					_suppress_until_all_released = false
 					_pinch_active = false
@@ -699,7 +696,6 @@ func _gui_input(event: InputEvent) -> void:
 					_clear_stroke_context()
 					_panning = false
 					_dragging_slot = false
-					_slot_drag_undo_pushed = false
 					_start_px = Vector2i(-1, -1)
 					_hover_px = Vector2i(-1, -1)
 					_last_px = Vector2i(-1, -1)
@@ -716,7 +712,7 @@ func _gui_input(event: InputEvent) -> void:
 		_touches[sd.index] = sd.position
 		if _touches.size() >= 2:
 			_update_pinch()
-		elif not _pinch_active and not _suppress_until_all_released:
+		elif not _pinch_active:
 			_pointer_move(sd.position)
 		accept_event()
 		return
@@ -763,7 +759,7 @@ func _begin_pinch() -> void:
 		return
 	# The first finger may already have started a brush stroke or slot drag.
 	# A two-finger gesture is navigation, so roll that partial edit back.
-	if (_undo_pushed_for_stroke or _slot_drag_undo_pushed) and state != null:
+	if (_undo_pushed_for_stroke or _dragging_slot) and state != null:
 		if state.undo():
 			refresh_textures()
 			pixels_modified.emit()
@@ -771,7 +767,6 @@ func _begin_pinch() -> void:
 	_clear_stroke_context()
 	_undo_pushed_for_stroke = false
 	_dragging_slot = false
-	_slot_drag_undo_pushed = false
 	_panning = false
 	_start_px = Vector2i(-1, -1)
 	_hover_px = Vector2i(-1, -1)
@@ -854,8 +849,7 @@ func _pointer_down(pos: Vector2) -> void:
 		var sd: Dictionary = state.get_placed_slot(asset, hit_id)
 		if sd.is_empty():
 			return
-		# Selecting a component is not a document edit; defer history until movement.
-		_slot_drag_undo_pushed = false
+		state.push_undo()
 		_dragging_slot = true
 		_slot_drag_start_px = px
 		_slot_orig_pos = Vector2i(int(sd.get("x", 0)), int(sd.get("y", 0)))
@@ -863,7 +857,7 @@ func _pointer_down(pos: Vector2) -> void:
 
 	var edit_context: Dictionary = _component_edit_context()
 	if not edit_context.is_empty():
-		var mapped: Dictionary = _map_display_pixel_to_component(px, _editing_mirror_copy, true)
+		var mapped: Dictionary = _map_display_pixel_to_component(px)
 		if mapped.is_empty():
 			status_notice.emit("Draw inside the selected component bounds.")
 			return
@@ -919,7 +913,7 @@ func _pointer_move(pos: Vector2) -> void:
 
 	var px: Vector2i = _screen_to_pixel(pos)
 	if _dragging_slot:
-		if px.x >= 0 and px.y >= 0:
+		if px.x >= 0:
 			var asset: Dictionary = state.get_canvas_display_asset()
 			var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
 			if not sd.is_empty():
@@ -931,9 +925,6 @@ func _pointer_move(pos: Vector2) -> void:
 				var current_y: int = int(sd.get("y", 0))
 				if nx == current_x and ny == current_y:
 					return
-				if not _slot_drag_undo_pushed:
-					state.push_undo()
-					_slot_drag_undo_pushed = true
 				sd["x"] = nx
 				sd["y"] = ny
 				_queue_slot_drag_preview_refresh()
@@ -987,10 +978,8 @@ func _pointer_up(_pos: Vector2) -> void:
 		return
 	if _dragging_slot:
 		_dragging_slot = false
-		if _slot_drag_undo_pushed:
-			state.save_to_disk()
-			pixels_modified.emit()
-		_slot_drag_undo_pushed = false
+		state.save_to_disk()
+		pixels_modified.emit()
 		return
 	if not _drawing:
 		return
