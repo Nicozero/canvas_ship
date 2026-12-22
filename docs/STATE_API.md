@@ -151,7 +151,7 @@ StudioState preserves these public rendering APIs and delegates pixel compositio
 - `flush_save_to_disk()`: synchronously writes the latest canonical state if a save is pending. The main scene calls this on application pause and window close, and the timer calls it after the debounce interval.
 - `load_from_disk()`: loads the stable save path, falls back to previous DANKYANZ/Starforge filenames, and migrates a successfully loaded legacy filename by saving to the stable path.
 
-The local filename is independent of `SCHEMA_VERSION`. Bump the schema only when the serialized data structure changes incompatibly or requires an explicit migration. Export format identifiers have their own versions.
+The legacy format conversion helpers are isolated in `scripts/core/project_migrator.gd`; StudioState retains the compatibility import methods and applies the migrated result. The local filename is independent of `SCHEMA_VERSION`. Bump the schema only when the serialized data structure changes incompatibly or requires an explicit migration. Export format identifiers have their own versions.
 
 ## Safe change checklist
 
