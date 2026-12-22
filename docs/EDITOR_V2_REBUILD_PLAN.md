@@ -348,4 +348,15 @@ The Fill/Pick batch passed the full Godot 4.8 workflow (run #898). Four-connecte
 
 ## Immediate next task
 
-Implement Make Unique as a reversible command and expose it in the layer/timeline workspace. The command must detach only the selected frame/layer exposure, preserve all other references, and restore the original shared ID on undo. Test redo identity, orphan cleanup, and fill/brush edits after detachment. The production editor remains untouched; physical device validation remains separate.
+The Make Unique batch passed the full Godot 4.8 workflow (run #917), including all Editor v2, legacy regression, touch, responsive-layout, and main-scene smoke gates.
+
+## Progress update — Make Unique
+
+- Added AssetDocument APIs to count cel references and restore an exposure's cel ID while pruning only orphaned payloads.
+- Added MakeCelUniqueCommand; it snapshots the original ID only after a successful detach, restores it on undo, and recreates the same new ID on redo.
+- Added a touch-sized Unique control beside the layer controls. It is enabled only when the selected frame/layer cel is shared.
+- Added an end-to-end smoke test that invokes the real button, fills the detached exposure, verifies linked artwork remains unchanged, checks orphan cleanup, and confirms undo/redo preserve stable IDs.
+
+## Immediate next task
+
+Add reversible layer visibility and lock controls to the layer panel. Visibility must affect the compositor without changing cel references; lock must prevent brush/fill edits but still permit selection and color picking. Add responsive/touch tests and ensure layer changes invalidate only the required preview state. The production editor remains untouched; physical device validation remains separate.
