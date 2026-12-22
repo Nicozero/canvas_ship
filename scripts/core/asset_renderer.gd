@@ -123,7 +123,8 @@ func update_frame_pixels(asset: Dictionary, frame_idx: int, target: Image, point
 			var opacity: float = float(layer_data["opacity"])
 			var blend_mode: String = str(layer_data["blend_mode"])
 			if blend_mode == "normal":
-				source.a *= opacity
+				if opacity < 0.999:
+					source.a *= opacity
 				source_pixel.set_pixel(0, 0, source)
 				destination_pixel.blend_rect(source_pixel, Rect2i(0, 0, 1, 1), Vector2i.ZERO)
 				continue
