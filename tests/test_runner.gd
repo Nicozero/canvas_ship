@@ -1110,6 +1110,8 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 	_expect(state.share_active_cel_with_frames(targets) == 1, "metadata fixture shares a cel between frames")
 	var gun: Dictionary = state.libraries["gun"][0]
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
+	asset = state.get_active_asset()
+	placed = state.get_placed_slot(asset, str(placed.get("id", "")))
 	placed["rotation"] = 2
 	placed["animation_mode"] = "reverse"
 	placed["frame_offset"] = 1
