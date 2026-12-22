@@ -29,7 +29,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport and writes reports/android/latest_report.md plus per-scene PNGs for manual Android device testing. |
+| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, writes reports/android/latest_report.md plus per-scene PNGs, and creates reports/android/manual_checks.md once so manual device results persist across runs. |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
 | scenes/main.tscn | Asset Studio scene root. |
