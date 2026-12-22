@@ -9,6 +9,11 @@ func _initialize() -> void:
 		_fail("main menu scene loads")
 		quit(1)
 		return
+	var play_scene: PackedScene = load("res://scenes/play_mode.tscn") as PackedScene
+	if play_scene != null:
+		_pass("standalone Play scene loads")
+	else:
+		_fail("standalone Play scene is missing")
 	var menu: Control = menu_scene.instantiate() as Control
 	root.add_child(menu)
 	await process_frame
