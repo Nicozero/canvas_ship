@@ -19,7 +19,7 @@ func _initialize() -> void:
 		var button: Button = node as Button
 		if button != null:
 			found.append(button.text)
-	for required_label in ["PLAY", "R&D  ·  EDITOR", "SETTINGS", "QUIT"]:
+	for required_label in ["PLAY", "R&D (EDITOR)", "SETTINGS", "QUIT"]:
 		if found.has(required_label):
 			_pass("main menu contains %s" % required_label)
 		else:
