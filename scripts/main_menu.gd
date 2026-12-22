@@ -3,14 +3,24 @@ extends Control
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const TitleBackdrop = preload("res://scripts/ui/title_menu_backdrop.gd")
+const EDITOR_SCENE_PATH: String = "res://scenes/main.tscn"
 
 var _theme: Theme
 var _backdrop: Control
 var _settings_overlay: ColorRect
+var _loading_overlay: ColorRect
+var _loading_label: Label
+var _loading_progress: ProgressBar
+var _editor_button: Button
+var _editor_preload_requested: bool = false
+var _editor_load_in_progress: bool = false
 
 
 func _ready() -> void:
 	_theme = ThemeFactory.make_app_theme()
+	# Start parsing the editor scene while the player is still on the title screen.
+	# This moves resource I/O and scene parsing off the tap-to-open critical path.
+	_request_editor_preload()
 	_build_menu()
 
 
@@ -83,6 +93,7 @@ func _build_menu() -> void:
 
 	var editor_button := Button.new()
 	editor_button.name = "EditorButton"
+	_editor_button = editor_button
 	editor_button.text = "R&D  /  ASSET EDITOR"
 	editor_button.custom_minimum_size = Vector2(0, 58)
 	ThemeFactory.style_button(editor_button, true, ThemeFactory.ACCENT, 16, 12, 9)
@@ -113,6 +124,54 @@ func _build_menu() -> void:
 	layout.add_child(footer)
 
 	_build_settings_overlay()
+	_build_loading_overlay()
+
+
+func _build_loading_overlay() -> void:
+	_loading_overlay = ColorRect.new()
+	_loading_overlay.name = "EditorLoadingOverlay"
+	_loading_overlay.color = Color(0.015, 0.025, 0.045, 0.96)
+	_loading_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_loading_overlay.visible = false
+	add_child(_loading_overlay)
+
+	var panel: PanelContainer = PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -164.0
+	panel.offset_top = -54.0
+	panel.offset_right = 164.0
+	panel.offset_bottom = 54.0
+	ThemeFactory.style_panel(panel, ThemeFactory.BG_PANEL, ThemeFactory.BORDER_BRIGHT, 10, 18, 14)
+	_loading_overlay.add_child(panel)
+
+	var content: VBoxContainer = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 12)
+	panel.add_child(content)
+
+	_loading_label = Label.new()
+	_loading_label.text = "PREPARING ASSET STUDIO"
+	_loading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_label.add_theme_font_size_override("font_size", 12)
+	_loading_label.add_theme_color_override("font_color", ThemeFactory.TEXT_MAIN)
+	content.add_child(_loading_label)
+
+	_loading_progress = ProgressBar.new()
+	_loading_progress.custom_minimum_size = Vector2(280.0, 14.0)
+	_loading_progress.min_value = 0.0
+	_loading_progress.max_value = 100.0
+	_loading_progress.value = 0.0
+	_loading_progress.show_percentage = false
+	content.add_child(_loading_progress)
+
+
+func _request_editor_preload() -> void:
+	var request_error: Error = ResourceLoader.load_threaded_request(
+		EDITOR_SCENE_PATH, "PackedScene"
+	)
+	_editor_preload_requested = request_error == OK or request_error == ERR_BUSY
+	if not _editor_preload_requested:
+		push_warning("Editor scene preload could not start. Error code: %d" % int(request_error))
 
 
 func _build_settings_overlay() -> void:
@@ -178,9 +237,64 @@ func _toggle_settings() -> void:
 
 
 func _open_editor() -> void:
-	var error: Error = get_tree().change_scene_to_file("res://scenes/main.tscn")
-	if error != OK:
-		push_error("Could not open Asset Studio. Error code: %s" % error)
+	if _editor_load_in_progress:
+		return
+	_editor_load_in_progress = true
+	get_tree().root.set_meta("editor_transition_started_usec", Time.get_ticks_usec())
+	if _editor_button != null:
+		_editor_button.disabled = true
+	_loading_overlay.visible = true
+	_loading_label.text = "PREPARING ASSET STUDIO"
+	_loading_progress.value = 0.0
+
+	if not _editor_preload_requested:
+		_request_editor_preload()
+	if not _editor_preload_requested:
+		_fail_editor_transition("Could not start editor scene loading.")
+		return
+
+	var progress: Array = []
+	while is_inside_tree():
+		var load_status: int = (
+			ResourceLoader.load_threaded_get_status(EDITOR_SCENE_PATH, progress)
+		)
+		if not progress.is_empty():
+			_loading_progress.value = clampf(float(progress[0]) * 100.0, 0.0, 100.0)
+			_loading_label.text = "PREPARING ASSET STUDIO  %d%%" % int(_loading_progress.value)
+		if load_status == ResourceLoader.THREAD_LOAD_LOADED:
+			break
+		if load_status in [
+			ResourceLoader.THREAD_LOAD_FAILED,
+			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		]:
+			_fail_editor_transition("Editor scene could not be loaded.")
+			return
+		await get_tree().process_frame
+
+	if not is_inside_tree():
+		return
+	var loaded_resource: Resource = ResourceLoader.load_threaded_get(EDITOR_SCENE_PATH)
+	var editor_scene: PackedScene = loaded_resource as PackedScene
+	if editor_scene == null:
+		_fail_editor_transition("Editor scene resource is invalid.")
+		return
+
+	# The editor consumes the tap timestamp and reports when its views are usable.
+	var change_error: Error = get_tree().change_scene_to_packed(editor_scene)
+	if change_error != OK:
+		get_tree().root.remove_meta("editor_transition_started_usec")
+		_fail_editor_transition("Could not open Asset Studio. Error code: %d." % int(change_error))
+
+
+func _fail_editor_transition(message: String) -> void:
+	push_error(message)
+	if get_tree().root.has_meta("editor_transition_started_usec"):
+		get_tree().root.remove_meta("editor_transition_started_usec")
+	_editor_load_in_progress = false
+	_editor_preload_requested = false
+	_loading_overlay.visible = false
+	if _editor_button != null:
+		_editor_button.disabled = false
 
 
 func _quit_app() -> void:

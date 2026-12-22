@@ -30,6 +30,8 @@ const SYNC_PREVIEW := StudioState.UI_PREVIEW
 const SYNC_LAYOUT := StudioState.UI_LAYOUT
 const SYNC_FRAME_STRIP_PIXELS := StudioState.UI_FRAME_STRIP_PIXELS
 
+signal startup_completed(duration_ms: float)
+
 const TOOL_ITEMS: Array = [
 	{"id": "brush", "label": "Draw"},
 	{"id": "erase", "label": "Erase"},
@@ -145,6 +147,10 @@ var _last_layout_is_land: bool = false
 var _last_requested_screen_orientation: int = -1
 
 func _ready() -> void:
+	var transition_started_usec: int = Time.get_ticks_usec()
+	if get_tree().root.has_meta("editor_transition_started_usec"):
+		transition_started_usec = int(get_tree().root.get_meta("editor_transition_started_usec"))
+		get_tree().root.remove_meta("editor_transition_started_usec")
 	theme = ThemeFactory.make_app_theme()
 	state = StudioState.new()
 	_save_timer = Timer.new()
@@ -175,14 +181,53 @@ func _ready() -> void:
 	_setup_performance_overlay()
 	resized.connect(_apply_layout_orientation)
 	_apply_layout_orientation()
-	# Let nested Containers complete their deferred sorting before the first
-	# expensive view rebuild. Template loading used to trigger a second sync
-	# after startup layout had settled, masking this cold-start ordering issue.
+	# Let nested Containers settle, then make the canvas available before building
+	# artwork-heavy secondary views. Each phase gets a render frame so the editor
+	# does not freeze while the strip, timeline and inspector are populated.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
-	_sync_all()
+
+	_sync_header()
+	_sync_radials()
+	_sync_obj_bar()
+	var canvas_started_usec: int = Time.get_ticks_usec()
+	_pixel_canvas.refresh_textures()
+	_record_perf_domain("canvas", canvas_started_usec)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	var frame_strip_started_usec: int = Time.get_ticks_usec()
+	_rebuild_frame_strip()
+	_record_perf_domain("frame_strip", frame_strip_started_usec)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	var timeline_started_usec: int = Time.get_ticks_usec()
+	_rebuild_timeline()
+	_record_perf_domain("timeline", timeline_started_usec)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	var inspector_started_usec: int = Time.get_ticks_usec()
+	_rebuild_inspector()
+	_record_perf_domain("inspector", inspector_started_usec)
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	var preview_started_usec: int = Time.get_ticks_usec()
+	_refresh_preview_texture()
+	_record_perf_domain("preview", preview_started_usec)
+	_apply_layout_orientation()
+
+	var startup_duration_ms: float = float(Time.get_ticks_usec() - transition_started_usec) / 1000.0
+	print("DANKYANZ_EDITOR_STARTUP: %.1f ms (editor ready)" % startup_duration_ms)
+	startup_completed.emit(startup_duration_ms)
 
 ## Captures pointer input before Control GUI routing.
 ## The corresponding button callback records input-to-handler latency.

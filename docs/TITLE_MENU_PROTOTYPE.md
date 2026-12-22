@@ -10,7 +10,9 @@ The configured startup scene remains `scenes/main_menu.tscn`. Its script builds 
 - The title screen exposes Play, R&D / Asset Editor, Settings, and Quit.
 - Play is intentionally marked Coming Soon; the project does not yet have a separate player-facing game entry scene.
 - Settings currently toggles the starfield and ship pointer-follow behavior. These are prototype-only runtime preferences and are not persisted.
-- R&D / Asset Editor keeps the existing transition to `scenes/main.tscn`.
+- R&D / Asset Editor preloads `scenes/main.tscn` in background threads while the title screen is open. If loading is still active when selected, a progress overlay remains responsive until the PackedScene is ready.
+- The editor initializes its canvas first, then builds frame-strip, timeline, inspector and preview views across separate process frames. This avoids combining all first-open work into one large synchronous refresh.
+- The editor emits a startup completion signal; AndroidTestReporter records the elapsed time from the R&D tap until the editor views are ready.
 
 ## Design boundary
 

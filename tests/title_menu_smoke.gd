@@ -13,6 +13,7 @@ func _initialize() -> void:
 	var settings_button: Button = menu.find_child("SettingsButton", true, false) as Button
 	var quit_button: Button = menu.find_child("QuitButton", true, false) as Button
 	var settings_overlay: Control = menu.find_child("SettingsOverlay", true, false) as Control
+	var loading_overlay: Control = menu.find_child("EditorLoadingOverlay", true, false) as Control
 	var starfield_toggle: CheckButton = menu.find_child("StarfieldToggle", true, false) as CheckButton
 	var ship_toggle: CheckButton = menu.find_child("ShipFollowToggle", true, false) as CheckButton
 
@@ -31,6 +32,9 @@ func _initialize() -> void:
 	if starfield_toggle == null or ship_toggle == null:
 		failed += 1
 		push_error("Title menu smoke: interactive backdrop settings are missing.")
+	if loading_overlay == null or loading_overlay.visible:
+		failed += 1
+		push_error("Title menu smoke: editor loading overlay is missing or visible before navigation.")
 
 	if settings_button != null and settings_overlay != null:
 		settings_button.pressed.emit()
@@ -48,5 +52,59 @@ func _initialize() -> void:
 
 	menu.queue_free()
 	await process_frame
+
+	# The menu starts a threaded preload. Wait for it, then exercise the same
+	# staged editor initialization used by the R&D navigation path.
+	var editor_progress: Array = []
+	var editor_load_status: int = ResourceLoader.load_threaded_get_status(
+		"res://scenes/main.tscn", editor_progress
+	)
+	for _frame in range(120):
+		if editor_load_status == ResourceLoader.THREAD_LOAD_LOADED:
+			break
+		if (
+			editor_load_status == ResourceLoader.THREAD_LOAD_FAILED
+			or editor_load_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		):
+			break
+		await process_frame
+		editor_load_status = ResourceLoader.load_threaded_get_status(
+			"res://scenes/main.tscn", editor_progress
+		)
+	if editor_load_status != ResourceLoader.THREAD_LOAD_LOADED:
+		failed += 1
+		push_error("Title menu smoke: background editor scene preload did not finish.")
+	else:
+		var editor_packed: PackedScene = ResourceLoader.load_threaded_get(
+			"res://scenes/main.tscn"
+		) as PackedScene
+		if editor_packed == null:
+			failed += 1
+			push_error("Title menu smoke: preloaded editor scene is not a PackedScene.")
+		else:
+			var editor: Control = editor_packed.instantiate() as Control
+			var startup_state: Dictionary = {"completed": false}
+			var startup_callback: Callable = func(_duration_ms: float) -> void:
+				startup_state["completed"] = true
+			editor.connect("startup_completed", startup_callback)
+			root.add_child(editor)
+			for _frame in range(300):
+				if bool(startup_state["completed"]):
+					break
+				await process_frame
+			if not bool(startup_state["completed"]):
+				failed += 1
+				push_error("Title menu smoke: staged editor initialization did not complete.")
+			if (
+				editor.get("_pixel_canvas") == null
+				or editor.get("_frame_strip_view") == null
+				or editor.get("_timeline_view") == null
+				or editor.get("_inspector_view") == null
+			):
+				failed += 1
+				push_error("Title menu smoke: an editor view was not initialized.")
+			editor.queue_free()
+			await process_frame
+
 	print("Title menu smoke: %d failed" % failed)
 	quit(1 if failed > 0 else 0)

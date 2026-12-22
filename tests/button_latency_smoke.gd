@@ -15,12 +15,25 @@ func _initialize() -> void:
 	root.add_child(viewport)
 
 	var editor: Control = EDITOR_SCENE.instantiate() as Control
+	var startup_state: Dictionary = {"completed": false}
+	var startup_callback: Callable = func(_duration_ms: float) -> void:
+		startup_state["completed"] = true
+	editor.connect("startup_completed", startup_callback)
 	editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewport.add_child(editor)
-	await process_frame
-	await process_frame
+	for _frame in range(300):
+		if bool(startup_state["completed"]):
+			break
+		await process_frame
+	_expect(
+		bool(startup_state["completed"]),
+		"editor completes staged initialization before toolbar input tests"
+	)
 	var startup_metrics: Dictionary = editor.call("_get_performance_snapshot")
-	_expect(int(startup_metrics.get("full_sync_count", 0)) == 1, "initial full sync runs once after container layout settles")
+	_expect(
+		int(startup_metrics.get("full_sync_count", 0)) == 0,
+		"startup avoids a monolithic full synchronization pass"
+	)
 
 	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch.index = 0
