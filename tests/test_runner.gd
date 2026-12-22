@@ -24,6 +24,7 @@ func _initialize() -> void:
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_make_unique_preserves_art",
 		"test_batch_share_and_clear_cel_are_frame_local",
+		"test_copy_paste_cel_is_independent_and_undoable",
 		"test_legacy_link_chain_migrates_to_shared_content",
 		"test_resize_preserves_shared_content_identity",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
@@ -915,6 +916,33 @@ func test_component_animation_frame_mapping_modes() -> bool:
 	var gun: Dictionary = state.libraries["gun"][0]
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
 	_expect(str(placed.get("animation_mode", "")) == "sync" and int(placed.get("frame_offset", -1)) == 0, "newly mounted components default to follow-ship animation")
+	state.init_defaults()
+	return true
+
+
+func test_copy_paste_cel_is_independent_and_undoable() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["3,5"] = "#abcdef"
+	_expect(state.copy_active_cel(), "active cel can be copied to the cel clipboard")
+	var source_content_id: String = state._get_cel_content_id(asset, 0, layer_id)
+	state.set_active_frame(1, false)
+	_expect(state.paste_active_cel(), "copied cel can be pasted into another frame")
+	asset = state.get_active_asset()
+	var pasted_content_id: String = state._get_cel_content_id(asset, 1, layer_id)
+	_expect(pasted_content_id != source_content_id, "pasted cel receives independent content identity")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("3,5", "")) == "#abcdef", "pasted cel preserves the copied pixels")
+	_expect(not state.is_cel_linked(asset, 1, layer_id), "copy/paste does not create a shared cel")
+	_expect(state.undo(), "cel paste can be undone")
+	_expect(state._resolve_cel_map(state.get_active_asset(), 1, layer_id).is_empty(), "undo restores the target frame's previous blank cel")
+	_expect(state.redo(), "cel paste can be redone")
+	asset = state.get_active_asset()
+	state.get_active_pixel_map(asset)["6,7"] = "#123456"
+	state.set_active_frame(0, false)
+	_expect(not state.get_active_pixel_map(asset).has("6,7"), "editing pasted cel does not affect the copied source")
+	_expect(str(state.get_active_pixel_map(asset).get("3,5", "")) == "#abcdef", "source artwork remains unchanged after independent paste")
 	state.init_defaults()
 	return true
 
