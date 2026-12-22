@@ -5,13 +5,10 @@ extends Control
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 signal action_triggered(value: String)
-signal edit_shortcuts_requested
 signal color_edit_requested(color_id: String)
 
 const BTN_SIZE := 60.0
 const HOLD_SECONDS := 0.55
-const TOOLS_RADIUS := 142.0
-const PALETTE_RADIUS := 150.0
 
 var mode: String = "tools"
 var corner: String = "left"
@@ -25,8 +22,6 @@ var _pressing := false
 var _active_touch_index := -1
 var _swiping := false
 var _press_start := Vector2.ZERO
-var _press_curr := Vector2.ZERO
-var _swipe_dir := ""
 var _swipe_item_id := ""
 var _fan_buttons: Array[Button] = []
 var _fan_positions: Array[Vector2] = []
@@ -180,6 +175,9 @@ func _draw() -> void:
 			if selected and show_labels:
 				var label := _label_for_id(_swipe_item_id)
 				draw_string(ThemeDB.fallback_font, point + Vector2(-28.0, 4.0), label.substr(0, 8), HORIZONTAL_ALIGNMENT_CENTER, 56.0, 10, Color.BLACK)
+		if show_labels and not _swipe_item_id.is_empty():
+			var selected_label := _label_for_id(_swipe_item_id)
+			draw_string(ThemeDB.fallback_font, center + Vector2(-48.0, -swipe_distance - 18.0), selected_label, HORIZONTAL_ALIGNMENT_CENTER, 96.0, 12, ThemeFactory.ACCENT)
 		draw_arc(center, radius, 0.0, TAU, 32, ThemeFactory.ACCENT, 2.5)
 	else:
 		draw_circle(center + Vector2(0, 3), radius, Color(0, 0, 0, 0.45))
@@ -228,10 +226,8 @@ func _gui_input(event: InputEvent) -> void:
 func _begin_press(position: Vector2) -> void:
 	_pressing = true
 	_swiping = false
-	_swipe_dir = ""
 	_swipe_item_id = ""
 	_press_start = position
-	_press_curr = position
 	queue_redraw()
 
 func _move_press(position: Vector2) -> void:
@@ -241,10 +237,7 @@ func _move_press(position: Vector2) -> void:
 	var delta := position - _press_start
 	if delta.length() >= swipe_distance:
 		_swiping = true
-		_swipe_dir = _vec_to_dir(delta)
 		_swipe_item_id = _item_for_swipe(delta)
-		if _fan_open:
-			close_fan()
 	else:
 		_swiping = false
 		_swipe_dir = ""
@@ -294,11 +287,6 @@ func _end_press(position: Vector2) -> void:
 	_swipe_dir = ""
 	_swipe_item_id = ""
 	queue_redraw()
-
-func _vec_to_dir(vector: Vector2) -> String:
-	if absf(vector.x) > absf(vector.y):
-		return "right" if vector.x > 0.0 else "left"
-	return "down" if vector.y > 0.0 else "up"
 
 func _label_for_id(item_id: String) -> String:
 	for item_variant in items:
