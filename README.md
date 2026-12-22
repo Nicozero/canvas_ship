@@ -45,7 +45,7 @@ canvas_ship/
 ## Key Features Included
 - **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
 - **Generic Reorderable Layers** (`Layer 1`, `Layer 2`, …), visibility, duplicate, merge down, flip H/V, 1px shift D-pad, delete (2-tap confirm)
-- **Real Frame-by-Frame Animation** (`F1`, `F2`, …), Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
+- **Real Frame-by-Frame Animation** (numbered frame thumbnails), per-layer cel linking, Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
 - **Unified Slots** (`Thruster`, `Gun`, `Accessory`) — single-tap buttons open the library directly
 - **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
 - **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts

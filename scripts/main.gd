@@ -639,15 +639,8 @@ func _rebuild_frame_strip() -> void:
 	var frames: Array = asset.get("frames", [])
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
-	var active_layer: Dictionary = state.get_active_layer_dict(asset)
-	var active_layer_id: String = str(active_layer.get("id", ""))
-	var active_layer_name: String = str(active_layer.get("name", "Layer"))
 	for i in range(frames.size()):
 		var frame_data: Dictionary = frames[i]
-		var frame_links: Dictionary = frame_data.get("links", {})
-		var source_id: String = str(frame_links.get(active_layer_id, ""))
-		var source_idx: int = state._find_frame_index(asset, source_id) if not source_id.is_empty() else -1
-		var linked_mark: String = " ↗%d" % (source_idx + 1) if source_idx >= 0 else (" ↗?" if not source_id.is_empty() else "")
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
@@ -671,12 +664,11 @@ func _rebuild_frame_strip() -> void:
 		frame_item.add_child(thumbnail)
 
 		var fb: Button = Button.new()
-		var frame_label: String = "F%d%s%s" % [i + 1, exposure_mark, linked_mark]
+		var frame_label: String = "%d%s" % [i + 1, exposure_mark]
 		fb.text = "%s%s" % ["▶ " if is_act else "", frame_label]
 		_frame_buttons.append(fb)
 		_frame_button_labels.append(frame_label)
-		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
-		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
+		fb.tooltip_text = "Frame %d" % (i + 1)
 		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
 		fb.tooltip_text += " · %.3fs" % frame_seconds
 		if exposure_ticks > 1:
@@ -762,8 +754,12 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
-		link_b.text = "↗" if cel_linked else "⛓"
-		link_b.tooltip_text = "Choose the source frame for this layer cel"
+		var active_frame_data: Dictionary = (asset.get("frames", []) as Array)[active_frame]
+		var active_frame_links: Dictionary = active_frame_data.get("links", {})
+		var linked_source_id: String = str(active_frame_links.get(layer_id, "")) if cel_linked else ""
+		var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if cel_linked else -1
+		link_b.text = "↗%d" % (linked_source_idx + 1) if linked_source_idx >= 0 else "⛓"
+		link_b.tooltip_text = "Linked to Frame %d · tap to change or unlink" % (linked_source_idx + 1) if linked_source_idx >= 0 else "Independent cel · tap to link to another frame"
 		link_b.custom_minimum_size = Vector2(36, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 13, 2, 2)
 		link_b.pressed.connect(func() -> void: _open_layer_cel_link_menu(link_b, i))
@@ -833,7 +829,7 @@ func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
 		"callback": func() -> void:
 			state.active_layer_idx = layer_idx
 			if state.unlink_active_cel():
-				_show_toast("Layer cel is now independent.")
+				_show_toast("Cel unlinked and cleared.")
 	})
 	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
 

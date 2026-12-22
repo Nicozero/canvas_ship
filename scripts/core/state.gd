@@ -315,12 +315,11 @@ func unlink_active_cel() -> bool:
 	var layer_id: String = str(layer.get("id", ""))
 	if not links.has(layer_id):
 		return false
-	var independent_copy: Dictionary = _resolve_cel_map(asset, active_frame_idx, layer_id).duplicate(true)
 	push_undo()
 	links.erase(layer_id)
 	target["links"] = links
 	var target_layers: Dictionary = target.get("layers", {})
-	target_layers[layer_id] = independent_copy
+	target_layers[layer_id] = {}
 	target["layers"] = target_layers
 	save_to_disk()
 	state_changed.emit()
