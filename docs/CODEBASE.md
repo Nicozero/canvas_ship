@@ -31,7 +31,8 @@ project.godot
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
 | scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, records startup/navigation checks and runtime performance samples, and writes reports/android/latest_report.md plus per-scene PNGs. |
 | scenes/main_menu.tscn | Main menu scene root. |
-| scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
+| scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings overlay, and editor navigation. |
+| scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
 | scenes/main.tscn | Asset Studio scene root. |
 | scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
@@ -69,7 +70,7 @@ project.godot
 
 ### Main menu
 
-scripts/main_menu.gd builds its UI using ThemeFactory. The Open Asset Studio action changes to scenes/main.tscn. Quit exits the application.
+scripts/main_menu.gd builds its UI using ThemeFactory over the independent `TitleMenuBackdrop` drawing control. The R&D / Asset Editor action changes to scenes/main.tscn. Play remains a Coming Soon placeholder until a separate player-facing game scene exists. Settings currently toggles runtime-only starfield and ship-follow behavior; Quit exits the application. See `docs/TITLE_MENU_PROTOTYPE.md`.
 
 ### Editor orchestrator
 
