@@ -1,0 +1,61 @@
+{
+  "cel_contents": {
+    "cel_shared": {
+      "6,6": "#22c55e",
+      "6,7": "#22c55e",
+      "7,6": "#22c55e",
+      "7,7": "#22c55e"
+    }
+  },
+  "format": "dankyanz.asset.v2",
+  "fps": 8,
+  "frame_idx": 0,
+  "frames": [
+    {
+      "cels": {
+        "layer_base": "cel_shared"
+      },
+      "duration_ticks": 1,
+      "id": "frame_1",
+      "layers": {
+        "layer_base": {
+          "6,6": "#22c55e",
+          "6,7": "#22c55e",
+          "7,6": "#22c55e",
+          "7,7": "#22c55e"
+        }
+      }
+    },
+    {
+      "cels": {
+        "layer_base": "cel_shared"
+      },
+      "duration_ticks": 1,
+      "id": "frame_2",
+      "layers": {
+        "layer_base": {
+          "6,6": "#22c55e",
+          "6,7": "#22c55e",
+          "7,6": "#22c55e",
+          "7,7": "#22c55e"
+        }
+      }
+    }
+  ],
+  "height": 16,
+  "layers": [
+    {
+      "blend_mode": "normal",
+      "id": "layer_base",
+      "locked": false,
+      "name": "Base",
+      "opacity": 1.0,
+      "visible": true
+    }
+  ],
+  "name": "shared_exposures",
+  "placed_slots": [],
+  "sym_x": false,
+  "sym_y": false,
+  "width": 16
+}

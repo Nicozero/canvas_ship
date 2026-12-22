@@ -1,0 +1,85 @@
+{
+  "cel_contents": {
+    "base_a": {
+      "3,5": "#2563eb",
+      "4,5": "#2563eb",
+      "5,5": "#2563eb"
+    },
+    "base_b": {
+      "3,6": "#2563eb",
+      "4,6": "#2563eb",
+      "5,6": "#2563eb"
+    },
+    "detail_a": {
+      "4,4": "#f8fafc"
+    },
+    "detail_b": {
+      "5,4": "#f8fafc"
+    }
+  },
+  "format": "dankyanz.asset.v2",
+  "fps": 8,
+  "frame_idx": 0,
+  "frames": [
+    {
+      "cels": {
+        "layer_base": "base_a",
+        "layer_detail": "detail_a"
+      },
+      "duration_ticks": 1,
+      "id": "frame_1",
+      "layers": {
+        "layer_base": {
+          "3,5": "#2563eb",
+          "4,5": "#2563eb",
+          "5,5": "#2563eb"
+        },
+        "layer_detail": {
+          "4,4": "#f8fafc"
+        }
+      }
+    },
+    {
+      "cels": {
+        "layer_base": "base_b",
+        "layer_detail": "detail_b"
+      },
+      "duration_ticks": 2,
+      "id": "frame_2",
+      "layers": {
+        "layer_base": {
+          "3,6": "#2563eb",
+          "4,6": "#2563eb",
+          "5,6": "#2563eb"
+        },
+        "layer_detail": {
+          "5,4": "#f8fafc"
+        }
+      }
+    }
+  ],
+  "height": 16,
+  "layers": [
+    {
+      "blend_mode": "normal",
+      "id": "layer_detail",
+      "locked": false,
+      "name": "Detail",
+      "opacity": 0.8,
+      "visible": true
+    },
+    {
+      "blend_mode": "normal",
+      "id": "layer_base",
+      "locked": false,
+      "name": "Base",
+      "opacity": 1.0,
+      "visible": true
+    }
+  ],
+  "name": "layered_animation",
+  "placed_slots": [],
+  "sym_x": false,
+  "sym_y": false,
+  "width": 16
+}

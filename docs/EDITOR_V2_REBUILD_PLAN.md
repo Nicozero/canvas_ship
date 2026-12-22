@@ -258,10 +258,10 @@ Every batch must:
 ## Progress update — 2026-12-22
 
 - Added the Editor v2 architecture and staged rebuild plan.
-- Added the reference behavior/test matrix. It records that no representative project-data fixtures are currently committed and identifies the missing end-to-end input and persistence checks.
+- Added the reference behavior/test matrix and committed three deterministic JSON fixtures: minimal animation, layered animation, and shared exposures. CI regenerates them from the current state API, compares exact JSON, imports each fixture, and verifies frame render parity.
 - Added and ran the Resource-vs-RefCounted prototype in Godot 4.8 CI. Both candidates passed nested-copy and JSON DTO round-trip checks; the current provisional choice is RefCounted for mutable document/session entities.
 - The full configured CI suite passed on commit `c8d9acdf0dcccda47276fcf95f38ebe856c5a0e8`: 432 regression assertions plus all configured smoke tests. The model probe reported zero failures. This is headless evidence only.
 
 ## Immediate next task
 
-Finish Phase 0 by creating the representative project fixture corpus from the current state API and adding full save/reload/render-parity tests. Then build the typed RefCounted domain prototype and invariant tests without touching the production editor UI. Do not begin the full UI rebuild or convert production state until the document graph, JSON boundary, and migration parity are proven.
+Finish Phase 0 by adding legacy-format and malformed-input fixtures plus full disk save/reload tests. Then build the typed RefCounted domain prototype and invariant tests without touching the production editor UI. Do not begin the full UI rebuild or convert production state until the document graph, JSON boundary, and migration parity are proven.

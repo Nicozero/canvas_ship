@@ -1,7 +1,6 @@
 extends SceneTree
-## Builds deterministic Editor v1 pixel-animation fixtures from the current state API.
-## Base64 output is used once to materialize the versioned JSON reference corpus.
-## Run: godot --headless --path . --script res://tests/generate_editor_v1_fixtures.gd
+## Rebuilds deterministic Editor v1 pixel-animation fixtures and verifies committed JSON parity.
+## Run: godot --headless --path . --script res://tests/editor_v1_fixture_smoke.gd
 
 const StateScript = preload("res://scripts/core/state.gd")
 
@@ -47,7 +46,7 @@ func _initialize() -> void:
 		],
 		{"cel_shared": {"6,6": "#22c55e", "7,6": "#22c55e", "6,7": "#22c55e", "7,7": "#22c55e"}}
 	)
-	print("Editor v1 fixture generator: %d fixtures, %d failed" % [fixture_count, failed])
+	print("Editor v1 fixture smoke: %d fixtures, %d failed" % [fixture_count, failed])
 	quit(1 if failed > 0 else 0)
 
 func _build_fixture(fixture_name: String, layers: Array, frames: Array, cel_contents: Dictionary) -> void:
@@ -75,9 +74,20 @@ func _build_fixture(fixture_name: String, layers: Array, frames: Array, cel_cont
 		var image: Image = state.render_asset_frame_image(asset, frame_index, false)
 		expected_images.append(image.get_data())
 
-	var json_text: String = state.export_asset_json(asset)
+	var generated_json: String = state.export_asset_json(asset)
+	var fixture_path: String = "res://tests/fixtures/editor_v1/%s.json" % fixture_name
+	if not FileAccess.file_exists(fixture_path):
+		_expect(false, "%s committed reference fixture exists" % fixture_name)
+		return
+	var fixture_file: FileAccess = FileAccess.open(fixture_path, FileAccess.READ)
+	if fixture_file == null:
+		_expect(false, "%s committed reference fixture can be opened" % fixture_name)
+		return
+	var json_text: String = fixture_file.get_as_text()
+	fixture_file.close()
+	_expect(json_text == generated_json, "%s committed JSON exactly matches deterministic state export" % fixture_name)
 	var parsed: Variant = JSON.parse_string(json_text)
-	_expect(typeof(parsed) == TYPE_DICTIONARY, "%s exports a JSON object" % fixture_name)
+	_expect(typeof(parsed) == TYPE_DICTIONARY, "%s committed fixture is a JSON object" % fixture_name)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 
@@ -92,7 +102,7 @@ func _build_fixture(fixture_name: String, layers: Array, frames: Array, cel_cont
 		_expect(restored_image.get_data() == expected_images[frame_index], "%s frame %d render survives JSON round-trip" % [fixture_name, frame_index + 1])
 
 	fixture_count += 1
-	print("EDITOR_V1_FIXTURE|%s|%s" % [fixture_name, Marshalls.raw_to_base64(json_text.to_utf8_buffer())])
+	return
 
 func _noop() -> void:
 	pass

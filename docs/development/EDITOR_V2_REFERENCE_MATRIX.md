@@ -7,23 +7,23 @@
 
 ## Reference fixture inventory
 
-The repository tree currently contains the two application scenes:
+The current fixture verifier is `tests/editor_v1_fixture_smoke.gd`; CI requires all three committed fixtures to match deterministic state exports and preserve rendered pixels after JSON import.
 
-- `scenes/main_menu.tscn`
-- `scenes/main.tscn`
+The repository now includes three deterministic v2 JSON reference fixtures generated through the current state API and verified against JSON import/render round-trips:
 
-No standalone representative project-data fixtures were found among tracked JSON, PNG, WebP, TRES, or RES files. The existing state tests construct their documents in code and use the starter presets. That is useful for deterministic unit tests, but it does not provide stable, versioned examples for migration parity or visual regression.
+- `tests/fixtures/editor_v1/minimal_animation.json`
+- `tests/fixtures/editor_v1/layered_animation.json`
+- `tests/fixtures/editor_v1/shared_exposures.json`
 
-### Fixtures to add before the new model is selected
+The fixtures cover a minimal two-frame asset, multiple persistent layers with per-frame cels, and two exposures sharing one cel-content ID. They are deliberately small and contain no mounted instances. The smoke test regenerates the expected JSON from the current state API and requires exact parity with the committed files.
+
+### Additional fixtures to add before the new model is selected
 
 Create small, deterministic test documents through the current state API, then store their exported JSON under `tests/fixtures/editor_v1/`. Do not hand-author fixture internals unless the test explicitly targets malformed input.
 
 | Fixture | Required content | Purpose |
 |---|---|---|
-| `minimal_ship.json` | One small asset, one layer, one frame, sparse pixels | Baseline load/save/render |
-| `layered_animation.json` | Multiple persistent layers and frames, visibility/opacity/lock, distinct cels | Track identity and frame operations |
-| `shared_exposures.json` | Two or more exposures referencing the same cel-content ID plus one unique exposure | Shared edits, Make Unique, reference-aware deletion |
-| `component_assembly.json` | Ship plus multiple reusable component references, transformed instances, and one instance override | Source/instance ownership and transform parity |
+| `layer_operations.json` | Multiple layers with visibility, opacity, lock, and ordering variations | Track identity and layer operations |
 | `legacy_linked_frames.json` | Representative pre-v3 frame-link format | Migration and pixel parity |
 | `malformed_legacy_links.json` | Broken/cyclic legacy references with recoverable local pixels | Deterministic recovery behavior |
 
@@ -49,7 +49,7 @@ Each fixture must have a short manifest recording the source schema, expected as
 
 ### P0 — Missing reference data corpus
 
-There are no tracked representative project-data fixtures. Create the six fixtures above before choosing the new domain representation. These become the migration and visual-parity contract.
+The initial three fixtures now cover minimal animation, layered animation, and shared exposures. Add the remaining legacy and malformed-input fixtures before production migration work. The committed JSON files are the visual-parity contract for the basic document graph.
 
 ### P0 — Tests often bypass the real input path
 
