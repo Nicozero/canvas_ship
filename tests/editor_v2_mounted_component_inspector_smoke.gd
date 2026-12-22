@@ -191,6 +191,7 @@ func _verify_mounted_component_inspector() -> bool:
 	var compositor: RefCounted = ProjectCompositorScript.new()
 	var rendered: Image = compositor.call("render_project_frame", project, "ship", 1) as Image
 	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#00ff00"), "rotated component and its mirrored counterpart render at their ship-local anchors")
+	_expect(rendered != null and rendered.get_pixel(11, 3) == Color("#00ff00"), "mirror-pair mode preserves the original component instance")
 
 	if z_order_option != null:
 		z_order_option.select(0)
