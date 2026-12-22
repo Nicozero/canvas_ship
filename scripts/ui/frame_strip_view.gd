@@ -113,11 +113,12 @@ func rebuild() -> void:
 	thumbnails.clear()
 	panel_styles.clear()
 
+	var shared_frame_indices: Array[int] = _get_shared_frame_indices(asset)
 	for frame_index in range(frames.size()):
 		var frame_data: Dictionary = frames[frame_index]
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var is_active: bool = frame_index == state.active_frame_idx
-		var is_shared: bool = _get_shared_frame_indices(asset).has(frame_index)
+		var is_shared: bool = shared_frame_indices.has(frame_index)
 
 		var frame_panel: PanelContainer = PanelContainer.new()
 		frame_panel.custom_minimum_size = Vector2(76, 0)
