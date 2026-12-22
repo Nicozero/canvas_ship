@@ -53,9 +53,9 @@ func _get_thumbnail(asset: Dictionary, frame_index: int, include_slots: bool) ->
 		return thumbnail_provider.call(asset, frame_index, include_slots) as Texture2D
 	return null
 
-func _bind_tip(button: Button, title: String, description: String, callback: Callable) -> void:
+func _bind_button(button: Button, callback: Callable) -> void:
 	if button_binder.is_valid():
-		button_binder.call(button, title, description, callback)
+		button_binder.call(button, callback)
 	else:
 		button.pressed.connect(callback)
 
@@ -159,8 +159,7 @@ func _build_layers_list() -> void:
 		var lock_b: Button = Button.new()
 		var is_locked: bool = bool(ld.get("locked", false))
 		lock_b.text = "🔒" if is_locked else "🔓"
-		lock_b.tooltip_text = "Unlock layer" if is_locked else "Lock layer against pixel edits"
-		lock_b.custom_minimum_size = Vector2(36, 38)
+				lock_b.custom_minimum_size = Vector2(36, 38)
 		ThemeFactory.style_button(lock_b, is_locked, ThemeFactory.WARN, 13, 2, 2)
 		lock_b.pressed.connect(func() -> void:
 			state.set_layer_locked(layer_id, not bool(ld.get("locked", false)))
@@ -183,8 +182,7 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
 		link_b.text = "Shared…" if cel_linked else "Cel…"
-		link_b.tooltip_text = "Copy, paste, share, make unique, or clear this cel"
-		link_b.custom_minimum_size = Vector2(68, 38)
+				link_b.custom_minimum_size = Vector2(68, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 12, 2, 2)
 		link_b.pressed.connect(func() -> void:
 			_run_action("open_cel_menu", [link_b, i])
@@ -259,9 +257,8 @@ func _build_slots_list() -> void:
 		lbl_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cvb.add_child(lbl_c)
 
-		_bind_tip(slot_card, "%s Slot" % str(meta["label"]), "Tap to browse premade/custom %ss and place or edit them." % str(meta["label"]).to_lower(), func() -> void:
-			_run_action("open_slot_browser", [st])
-		)
+		_bind_button(slot_card, func() -> void:
+			_run_action("open_slot_browser", [st]))
 		grid_row.add_child(slot_card)
 
 	var hdr: Label = ThemeFactory.make_label("PLACED ON CANVAS (%d)" % placed.size(), 11, ThemeFactory.TEXT_MUTED)
