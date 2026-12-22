@@ -58,6 +58,16 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	await process_frame
 
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
+	if viewport_size.x < 700:
+		print("EDITOR_V2_LAYOUT %s header=%s toolbar=%s canvas=%s side=%s timeline=%s side_scroll=%s" % [
+			viewport_size,
+			(workspace.call("get_header_panel") as Control).get_global_rect(),
+			(workspace.call("get_toolbar_panel") as Control).get_global_rect(),
+			(workspace.call("get_canvas_panel") as Control).get_global_rect(),
+			(workspace.call("get_side_panel") as Control).get_global_rect(),
+			(workspace.call("get_timeline_panel") as Control).get_global_rect(),
+			(workspace.call("get_side_scroll") as Control).get_global_rect()
+		])
 	for control in [
 		workspace.call("get_header_panel"),
 		workspace.call("get_toolbar_panel"),
