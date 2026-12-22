@@ -297,7 +297,6 @@ func _rebuild() -> void:
 		meta_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meta_btn.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(meta_btn, false, ThemeFactory.WARN, 12)
-		meta_btn.tooltip_text = "Export frame durations, shared cel content IDs, and mounted component transforms/playback settings"
 		meta_btn.pressed.connect(func() -> void:
 			if not _ensure_export_dir():
 				return
