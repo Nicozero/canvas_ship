@@ -6,7 +6,8 @@ const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
 const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
-const BOSS_HALF_HITBOX := Vector2(42.0, 34.0)
+const BOSS_HALF_HITBOX := Vector2(42.0, 29.5)
+const BOSS_HITBOX_OFFSET := Vector2(0.0, -4.5)
 
 class ArenaView extends Control:
 	var owner_overlay: CanvasLayer = null
@@ -593,7 +594,8 @@ func _process(raw_dt: float) -> void:
 			var en: Dictionary = _enemies[ei]
 			var is_boss: bool = bool(en.get("boss", false))
 			var half_extents: Vector2 = BOSS_HALF_HITBOX if is_boss else ENEMY_HALF_HITBOX
-			if _point_inside_hitbox(bp, en["pos"], half_extents):
+			var hitbox_center: Vector2 = en["pos"] + (BOSS_HITBOX_OFFSET if is_boss else Vector2.ZERO)
+			if _point_inside_hitbox(bp, hitbox_center, half_extents):
 				hit = true
 				en["fl"] = 0.08
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
@@ -736,7 +738,8 @@ func _draw_arena(c: Control) -> void:
 			var enemy_data: Dictionary = en
 			var enemy_pos: Vector2 = enemy_data["pos"]
 			var enemy_half: Vector2 = BOSS_HALF_HITBOX if bool(enemy_data.get("boss", false)) else ENEMY_HALF_HITBOX
-			c.draw_rect(Rect2(enemy_pos - enemy_half, enemy_half * 2.0), Color("#f97316"), false, 1.0)
+			var enemy_hitbox_center: Vector2 = enemy_pos + (BOSS_HITBOX_OFFSET if bool(enemy_data.get("boss", false)) else Vector2.ZERO)
+			c.draw_rect(Rect2(enemy_hitbox_center - enemy_half, enemy_half * 2.0), Color("#f97316"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
