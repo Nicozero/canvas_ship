@@ -863,6 +863,8 @@ func _process(delta: float) -> void:
 			_pixel_canvas.refresh_textures()
 		if animation_advanced or animation_finished:
 			_update_frame_strip_selection()
+		if animation_finished:
+			_update_frame_strip_playback_button()
 
 func _queue_sync_all() -> void:
 	if _sync_all_pending:
@@ -1763,6 +1765,7 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	var selected_index: int = clampi(frame_index, 0, frames.size() - 1)
 	_anim_playing = false
 	_anim_accum = 0.0
+	_update_frame_strip_playback_button()
 	_preview_frame = selected_index
 	_preview_accum = 0.0
 	_preview_direction = 1
