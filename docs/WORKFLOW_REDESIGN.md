@@ -106,10 +106,11 @@ The redesign must retain:
 - Cover undo/redo, frame/layer reorder and deletion, serialization roundtrip, and legacy migration.
 
 ### Phase 2 — Timeline-first editing
-- Replace hidden frame-link picking with direct layer-by-frame cel interaction.
-- Keep frame/playhead selection separate from cel selection.
-- Add clear linked/shared indicators and context actions.
-- Ensure timeline scrolling and selection work on touch and desktop.
+- [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.
+- [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
+- [x] Keep frame/playhead selection separate from cel selection.
+- [ ] Add richer cel context actions, direct blank-cel creation, and polish shared-cel indicators.
+- [ ] Validate horizontal/vertical scrolling and touch target sizing on device and desktop.
 
 ### Phase 3 — Integrated component editing
 - Add a component hierarchy/track view for mounted instances.
