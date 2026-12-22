@@ -1,0 +1,29 @@
+{
+  "schema": "starforge.asset.v3",
+  "id": "legacy_linked_ship",
+  "name": "Legacy Linked Ship",
+  "width": 16,
+  "height": 16,
+  "fps": 8,
+  "frameIdx": 0,
+  "layers": [
+    {"id": "layer_1", "name": "Hull", "visible": true}
+  ],
+  "frames": [
+    {
+      "id": "frame_a",
+      "layers": {
+        "layer_1": {
+          "3,4": "#22d3ee",
+          "4,4": "#22d3ee"
+        }
+      }
+    },
+    {
+      "id": "frame_b",
+      "layers": {"layer_1": {}},
+      "links": {"layer_1": "frame_a"}
+    }
+  ],
+  "attachments": []
+}

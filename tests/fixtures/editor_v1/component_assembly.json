@@ -1,0 +1,61 @@
+{
+  "schema": "starforge.bundle.v3",
+  "activeProfile": "ship",
+  "profiles": {
+    "ship": {
+      "id": "fixture_ship",
+      "name": "Legacy Component Ship",
+      "width": 16,
+      "height": 16,
+      "fps": 8,
+      "frameIdx": 0,
+      "layers": [
+        {"id": "layer_1", "name": "Hull", "visible": true}
+      ],
+      "frames": [
+        {
+          "id": "ship_frame",
+          "layers": {
+            "layer_1": {"7,7": "#ffffff"}
+          }
+        }
+      ],
+      "attachments": [
+        {
+          "id": "mounted_fixture_cannon",
+          "slotType": "gun",
+          "assetId": "fixture_cannon",
+          "name": "Fixture Cannon",
+          "x": 6,
+          "y": 3,
+          "mirrorX": true,
+          "zOrder": "behind",
+          "visible": true,
+          "bulletOverrideId": "pre_b_slug"
+        }
+      ]
+    }
+  },
+  "customSlots": {
+    "gun": [
+      {
+        "id": "fixture_cannon",
+        "name": "Fixture Cannon",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "layers": [
+          {"id": "layer_1", "name": "Cannon", "visible": true}
+        ],
+        "frames": [
+          {
+            "id": "cannon_frame",
+            "layers": {
+              "layer_1": {"3,3": "#f59e0b"}
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

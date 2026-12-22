@@ -65,6 +65,15 @@ jobs:
             exit 1
           fi
           grep -Fq 'Editor v1 fixture smoke: 3 fixtures, 0 failed' editor-v1-fixtures.log
+      - name: Verify Editor v1 legacy migration fixtures
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v1_legacy_fixture_smoke.gd 2>&1 | tee editor-v1-legacy-fixtures.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v1-legacy-fixtures.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v1 legacy fixture smoke: 3 fixtures, 0 failed' editor-v1-legacy-fixtures.log
+
       - name: Run regression tests
         run: |
           set -euo pipefail

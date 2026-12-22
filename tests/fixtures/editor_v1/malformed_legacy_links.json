@@ -1,0 +1,33 @@
+{
+  "schema": "starforge.asset.v3",
+  "id": "malformed_link_cycle",
+  "name": "Malformed Link Cycle",
+  "width": 16,
+  "height": 16,
+  "fps": 8,
+  "frameIdx": 0,
+  "layers": [
+    {"id": "layer_1", "name": "Recovered Hull", "visible": true}
+  ],
+  "frames": [
+    {
+      "id": "cycle_a",
+      "layers": {
+        "layer_1": {
+          "1,1": "#ff0000"
+        }
+      },
+      "links": {"layer_1": "cycle_b"}
+    },
+    {
+      "id": "cycle_b",
+      "layers": {
+        "layer_1": {
+          "8,8": "#00ff00"
+        }
+      },
+      "links": {"layer_1": "cycle_a"}
+    }
+  ],
+  "attachments": []
+}

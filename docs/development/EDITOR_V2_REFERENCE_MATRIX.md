@@ -2,40 +2,36 @@
 
 **Date:** 2026-12-22  
 **Reference branch:** `main`  
-**Reference commit:** `0e4c7793b0e801580fbb00055f95215595c239ed`  
+**Reference commit:** `29d8ef53107a3d589f3514f3770ec961a897d29c`  
 **Purpose:** Record the existing behaviors Editor v2 must preserve and distinguish automated evidence from untested behavior.
 
 ## Reference fixture inventory
 
-The current fixture verifier is `tests/editor_v1_fixture_smoke.gd`; CI requires all three committed fixtures to match deterministic state exports and preserve rendered pixels after JSON import.
+The current fixture verifiers are:
 
-The repository now includes three deterministic v2 JSON reference fixtures generated through the current state API and verified against JSON import/render round-trips:
+- `tests/editor_v1_fixture_smoke.gd`: deterministic current-format JSON, render, and full disk round-trip verification.
+- `tests/editor_v1_legacy_fixture_smoke.gd`: legacy schema migration and malformed-link recovery verification.
 
-- `tests/fixtures/editor_v1/minimal_animation.json`
-- `tests/fixtures/editor_v1/layered_animation.json`
-- `tests/fixtures/editor_v1/shared_exposures.json`
+Six committed fixtures cover the current document graph and legacy compatibility:
 
-The fixtures cover a minimal two-frame asset, multiple persistent layers with per-frame cels, and two exposures sharing one cel-content ID. They are deliberately small and contain no mounted instances. The smoke test regenerates the expected JSON from the current state API and requires exact parity with the committed files.
-
-### Additional fixtures to add before the new model is selected
-
-Create small, deterministic test documents through the current state API, then store their exported JSON under `tests/fixtures/editor_v1/`. Do not hand-author fixture internals unless the test explicitly targets malformed input.
-
-| Fixture | Required content | Purpose |
+| Fixture | Source schema | Coverage |
 |---|---|---|
-| `layer_operations.json` | Multiple layers with visibility, opacity, lock, and ordering variations | Track identity and layer operations |
-| `legacy_linked_frames.json` | Representative pre-v3 frame-link format | Migration and pixel parity |
-| `malformed_legacy_links.json` | Broken/cyclic legacy references with recoverable local pixels | Deterministic recovery behavior |
+| `minimal_animation.json` | `dankyanz.asset.v2` | Two independent frame cels and pixel parity |
+| `layered_animation.json` | `dankyanz.asset.v2` | Multiple layers, per-frame cels, opacity, render parity |
+| `shared_exposures.json` | `dankyanz.asset.v2` | Multiple exposures sharing one cel-content ID |
+| `legacy_linked_frames.json` | `starforge.asset.v3` | Legacy frame link migration into shared cel content |
+| `malformed_legacy_links.json` | `starforge.asset.v3` | Cyclic legacy reference recovery and deterministic local-pixel preservation |
+| `component_assembly.json` | `starforge.bundle.v3` | Legacy attachment conversion, custom source lookup, bullet override alias, mirror, and z-order |
 
-Each fixture must have a short manifest recording the source schema, expected asset count, frame/layer counts, shared-reference relationships, and a stable rendered-image checksum for each exported asset. Keep fixtures small enough for fast CI.
+The first three current-format fixtures are generated and checked byte-for-byte by the existing fixture verifier. The three legacy fixtures are intentionally hand-authored because they represent historical and malformed input states that the current editor must no longer generate. Their assertions exercise the public import path and verify migrated references and pixels.
 
 ## Existing automated coverage
 
 | Behavior | Existing test | What it proves | What it does not prove |
 |---|---|---|---|
 | Layer/frame/cel state operations | `tests/test_runner.gd` | State-level tests for sharing, uniqueness, duplication, deletion, reorder, locks, exposure timing, undo/redo, and malformed migration cases | Real user input through the complete UI |
-| JSON interchange | `tests/test_runner.gd` | Asset metadata JSON round-trip and selected migration/normalization cases | A versioned corpus of full project files and visual parity across versions |
-| Mounted component editing | `tests/test_runner.gd` | Source editing, instance isolation, coordinate transforms, hit testing, rotation/baking, and frame mapping | Full interaction journey through the production UI on hardware |
+| JSON interchange | `tests/test_runner.gd`, `tests/editor_v1_fixture_smoke.gd`, `tests/editor_v1_legacy_fixture_smoke.gd` | Current asset JSON round-trip, full project disk round-trip, current render parity, legacy link migration, component migration | A complete versioned corpus for every historical release |
+| Mounted component editing | `tests/test_runner.gd`, `tests/editor_v1_legacy_fixture_smoke.gd` | Source editing, instance isolation, coordinate transforms, hit testing, rotation/baking, frame mapping, and legacy attachment migration | Full interaction journey through the production UI on hardware |
 | Timeline presentation | `tests/timeline_smoke.gd` | Instantiated editor scene, frame strip and timeline presence, active/shared markers, thumbnail refresh, view reuse, inspector refresh, mounted-instance track selection | Physical scroll-axis ergonomics and all destructive operations through real pointer events |
 | Canvas touch behavior | `tests/touch_smoke.gd` | Brush stroke context, symmetry, and cancellation when pinch begins | OS-delivered touch routing; it calls private canvas methods directly |
 | Radial multi-touch | `tests/radial_touch_smoke.gd` | Primary-finger ownership, secondary-finger isolation, swipe selection, and non-overlapping fan targets | End-to-end Android event dispatch; it calls `_gui_input()` directly |
@@ -43,13 +39,13 @@ Each fixture must have a short manifest recording the source schema, expected as
 | Responsive workspace | `tests/editor_layout_smoke.gd` | Workspace axis, canvas expansion, orientation mapping, and unused-edge checks at 720×1280 and 1280×720 | OS-driven device rotation, safe-area insets, smaller devices, ultrawide desktop, or screenshot quality |
 | Performance overlay | `tests/performance_overlay_smoke.gd` | Debug overlay labels and callback timing display using supplied sample metrics | Actual performance or latency on a target device |
 | Playtest sandbox | `tests/playtest_smoke.gd` | Sandbox startup, input ownership helpers, encounter state, collision bounds, and completion path | Full standalone game runtime or editor architecture correctness |
-| Script/project CI | `.github/workflows/godot-ci.yml` | Resource import, GDScript compile check, regression runner, smoke scripts, and main-scene startup | Android export/install, physical device behavior, or visual acceptance |
+| Script/project CI | `.github/workflows/godot-ci.yml` | Resource import, GDScript compile check, data-model probe, current/legacy fixture verifiers, regression runner, smoke scripts, and main-scene startup | Android export/install, physical device behavior, or visual acceptance |
 
 ## Gaps that matter to Editor v2
 
-### P0 — Missing reference data corpus
+### P0 — Complete reference corpus
 
-The initial three fixtures now cover minimal animation, layered animation, and shared exposures. Add the remaining legacy and malformed-input fixtures before production migration work. The committed JSON files are the visual-parity contract for the basic document graph.
+The reference corpus now covers the minimum current document graph, shared exposures, legacy frame links, malformed cycles, and mounted component migration. Before cutover, add a representative full project containing all supported profile types, library references, instance overrides, and animation mappings. Keep that fixture small and deterministic.
 
 ### P0 — Tests often bypass the real input path
 
@@ -57,15 +53,7 @@ The current canvas, radial, and latency tests call private methods or emit signa
 
 ### P1 — Full document persistence parity
 
-Add tests that save a complete project, instantiate a fresh state/repository, reload it, and compare:
-- asset and entity IDs;
-- layer ordering and properties;
-- frame ordering and exposure durations;
-- cel-content reference graph and pixel payloads;
-- mounted component references, transforms, and overrides;
-- rendered output checksums.
-
-Test both current schema and legacy fixture migration.
+The current fixture smoke saves and reloads each reference asset through the production persistence service and compares exported asset data and rendered pixels. Editor v2 still needs repository-level parity for all domain entities, stable IDs, reference graphs, mounted overrides, and migration rollback behavior.
 
 ### P1 — Command transaction behavior
 
@@ -111,4 +99,4 @@ The debug overlay is diagnostic UI, not a benchmark. Add repeatable benchmark sc
 
 ## Baseline evidence boundary
 
-The GitHub Actions run for the rebuild-plan commit was still in progress when this matrix was prepared. Do not treat it as passed until the run reports a successful conclusion. No local Godot runtime or physical Android device was available through this repository inspection, so this work is based on source and test inspection only.
+The GitHub Actions run for reference commit `29d8ef53107a3d589f3514f3770ec961a897d29c` completed successfully. The current-format fixture verifier, full disk round-trip, regression suite, and other CI smoke checks passed on that commit. No physical Android device validation is implied by the headless CI result.
