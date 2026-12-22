@@ -18,6 +18,7 @@ func _build_menu() -> void:
 	theme = _theme
 
 	_backdrop = TitleBackdrop.new()
+	_backdrop.name = "TitleBackdrop"
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_backdrop)
@@ -83,6 +84,7 @@ func _build_menu() -> void:
 	actions.add_child(section)
 
 	var play_button := Button.new()
+	play_button.name = "PlayButton"
 	play_button.text = "PLAY  //  COMING SOON"
 	play_button.disabled = true
 	play_button.custom_minimum_size = Vector2(0, 52)
@@ -90,6 +92,7 @@ func _build_menu() -> void:
 	actions.add_child(play_button)
 
 	var editor_button := Button.new()
+	editor_button.name = "EditorButton"
 	editor_button.text = "R&D  /  ASSET EDITOR"
 	editor_button.custom_minimum_size = Vector2(0, 58)
 	ThemeFactory.style_button(editor_button, true, ThemeFactory.ACCENT, 16, 12, 9)
@@ -97,6 +100,7 @@ func _build_menu() -> void:
 	actions.add_child(editor_button)
 
 	var settings_button := Button.new()
+	settings_button.name = "SettingsButton"
 	settings_button.text = "SETTINGS"
 	settings_button.custom_minimum_size = Vector2(0, 48)
 	ThemeFactory.style_button(settings_button, false, ThemeFactory.TEXT_DIM, 13, 12, 7)
@@ -104,6 +108,7 @@ func _build_menu() -> void:
 	actions.add_child(settings_button)
 
 	var quit_button := Button.new()
+	quit_button.name = "QuitButton"
 	quit_button.text = "QUIT"
 	quit_button.custom_minimum_size = Vector2(0, 44)
 	ThemeFactory.style_button(quit_button, false, ThemeFactory.TEXT_DIM, 12, 12, 6)
@@ -122,6 +127,7 @@ func _build_menu() -> void:
 
 func _build_settings_overlay() -> void:
 	_settings_overlay = ColorRect.new()
+	_settings_overlay.name = "SettingsOverlay"
 	_settings_overlay.color = Color(0.01, 0.025, 0.06, 0.88)
 	_settings_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_settings_overlay.visible = false
@@ -148,15 +154,17 @@ func _build_settings_overlay() -> void:
 	content.add_child(heading)
 
 	var starfield_toggle := CheckButton.new()
+	starfield_toggle.name = "StarfieldToggle"
 	starfield_toggle.text = "Animated starfield"
 	starfield_toggle.button_pressed = true
-	starfield_toggle.toggled.connect(_backdrop.set_starfield_enabled)
+	starfield_toggle.toggled.connect(_on_starfield_toggled)
 	content.add_child(starfield_toggle)
 
 	var ship_toggle := CheckButton.new()
+	ship_toggle.name = "ShipFollowToggle"
 	ship_toggle.text = "Ship follows pointer / touch"
 	ship_toggle.button_pressed = true
-	ship_toggle.toggled.connect(_backdrop.set_ship_follow_enabled)
+	ship_toggle.toggled.connect(_on_ship_follow_toggled)
 	content.add_child(ship_toggle)
 
 	var close_button := Button.new()
@@ -165,6 +173,14 @@ func _build_settings_overlay() -> void:
 	ThemeFactory.style_button(close_button, true, ThemeFactory.ACCENT, 13, 10, 6)
 	close_button.pressed.connect(_toggle_settings)
 	content.add_child(close_button)
+
+
+func _on_starfield_toggled(enabled: bool) -> void:
+	_backdrop.call("set_starfield_enabled", enabled)
+
+
+func _on_ship_follow_toggled(enabled: bool) -> void:
+	_backdrop.call("set_ship_follow_enabled", enabled)
 
 
 func _toggle_settings() -> void:
