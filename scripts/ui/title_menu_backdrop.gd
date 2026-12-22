@@ -148,7 +148,10 @@ func _draw_pixel_title() -> void:
 				var pixel_offset := Vector2(float(column_index), float(row_index)) * pixel_size
 				var pixel_position: Vector2 = glyph_origin + pixel_offset
 				var pixel_rect := Rect2(pixel_position, Vector2.ONE * pixel_size)
-				draw_rect(pixel_rect.translated(Vector2(2.0, 2.0)), Color("#06466c"))
+				draw_rect(
+					Rect2(pixel_position + Vector2(2.0, 2.0), Vector2.ONE * pixel_size),
+					Color("#06466c")
+				)
 				var pixel_color := Color("#e0faff") if char_index % 3 == 0 else Color("#67e8f9")
 				draw_rect(pixel_rect, pixel_color)
 	draw_line(
