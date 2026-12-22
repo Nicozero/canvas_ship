@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"test_default_editor_palette_and_radial",
 		"test_asset_browser_search_matches_name_and_id",
 		"test_library_usage_protects_mounted_and_referenced_assets",
+		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
 		"test_component_rotation_transform_and_bake",
@@ -1097,4 +1098,44 @@ func test_library_usage_protects_mounted_and_referenced_assets() -> bool:
 	_expect(state.delete_library_item("bullet", bullet_id), "unreferenced custom bullet can be deleted")
 	state.init_defaults()
 	return true
+
+
+func test_animation_metadata_exports_shared_cels_and_component_transforms() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["2,2"] = "#abcdef"
+	var targets: Array[int] = [1]
+	_expect(state.share_active_cel_with_frames(targets) == 1, "metadata fixture shares a cel between frames")
+	var gun: Dictionary = state.libraries["gun"][0]
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
+	asset = state.get_active_asset()
+	var placed_id: String = str(placed.get("id", ""))
+	asset = state.get_active_asset()
+	placed = state.get_placed_slot(asset, placed_id)
+	_expect(not placed.is_empty(), "metadata fixture can retrieve its newly mounted component")
+	placed["rotation"] = 2
+	placed["animation_mode"] = "reverse"
+	placed["frame_offset"] = 1
+	var metadata: Dictionary = state.export_animation_metadata(asset)
+	_expect(str(metadata.get("format", "")) == "starforge.animation.v2", "animation metadata uses the shared-cel schema version")
+	var frames: Array = metadata.get("frames", [])
+	var first_frame_cels: Array = frames[0].get("cels", [])
+	var second_frame_cels: Array = frames[1].get("cels", [])
+	_expect(str(first_frame_cels[0].get("content_id", "")) == state._get_cel_content_id(asset, 0, layer_id), "metadata exports stable cel content IDs")
+	_expect((first_frame_cels[0].get("shared_with_frames", []) as Array).has(2), "metadata identifies other frames sharing the same cel")
+	_expect((second_frame_cels[0].get("shared_with_frames", []) as Array).has(1), "shared frame metadata points back to the first frame")
+	var components: Array = metadata.get("placed_components", [])
+	var component_metadata: Dictionary = {}
+	for component_variant in components:
+		if str((component_variant as Dictionary).get("id", "")) == placed_id:
+			component_metadata = component_variant
+			break
+	_expect(not component_metadata.is_empty(), "metadata includes the newly mounted component instance")
+	_expect(int(component_metadata.get("rotation", -1)) == 2, "metadata exports component rotation")
+	_expect(str(component_metadata.get("animation_mode", "")) == "reverse" and int(component_metadata.get("frame_offset", -1)) == 1, "metadata exports component animation mode and offset")
+	state.init_defaults()
+	return true
+
 
