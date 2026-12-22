@@ -25,6 +25,7 @@ func _initialize() -> void:
 		"test_undo_restores_editor_selection_and_tool",
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
+		"test_pixel_canvas_line_and_shape_stamping",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1261,6 +1262,46 @@ func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	var duplicated_layer: Dictionary = state.get_active_layer_dict(asset)
 	_expect(not bool(duplicated_layer.get("locked", true)), "duplicating a locked layer creates an unlocked editable copy")
 	state.init_defaults()
+	return true
+
+func test_pixel_canvas_line_and_shape_stamping() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	asset["sym_x"] = false
+	asset["sym_y"] = false
+	var canvas = PixelCanvasScript.new()
+	canvas.state = state
+	canvas._begin_stroke_context(asset)
+	var pixel_map: Dictionary = state.get_active_pixel_map(asset)
+	pixel_map.clear()
+
+	var center: Vector2i = Vector2i(8, 8)
+	var endpoints: Array[Vector2i] = [
+		Vector2i(12, 10), Vector2i(10, 12), Vector2i(6, 12), Vector2i(4, 10),
+		Vector2i(4, 6), Vector2i(6, 4), Vector2i(10, 4), Vector2i(12, 6)
+	]
+	for endpoint in endpoints:
+		var points: Array = canvas._bresenham(center, endpoint)
+		_expect(not points.is_empty(), "Bresenham returns points for every octant")
+		if not points.is_empty():
+			_expect(points[0] == center and points[points.size() - 1] == endpoint, "Bresenham includes both endpoints")
+		for point_index in range(1, points.size()):
+			var previous: Vector2i = points[point_index - 1]
+			var current: Vector2i = points[point_index]
+			_expect(maxi(absi(current.x - previous.x), absi(current.y - previous.y)) == 1, "Bresenham points remain adjacent")
+	canvas._stamp_line(Vector2i(2, 2), Vector2i(5, 2), "#abcdef")
+	_expect(pixel_map.has("2,2") and pixel_map.has("5,2") and pixel_map.has("4,2"), "direct line stamping writes every point and includes its endpoint")
+	pixel_map.clear()
+	canvas._stamp_shape("rect", Vector2i(2, 2), Vector2i(4, 4), "#123456")
+	_expect(pixel_map.size() == 8 and not pixel_map.has("3,3"), "rectangle outline stamps only its perimeter")
+	pixel_map.clear()
+	canvas._stamp_shape("rect_fill", Vector2i(2, 2), Vector2i(4, 4), "#123456")
+	_expect(pixel_map.size() == 9 and pixel_map.has("3,3"), "filled rectangle stamps its complete interior")
+	pixel_map.clear()
+	canvas._stamp_line(Vector2i(7, 7), Vector2i(7, 7), "#fedcba")
+	_expect(pixel_map.size() == 1 and pixel_map.has("7,7"), "zero-length line stamps exactly one pixel")
+	canvas._clear_stroke_context()
 	return true
 
 func test_pixel_canvas_flood_fill_region_and_boundaries() -> bool:
