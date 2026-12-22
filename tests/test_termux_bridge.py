@@ -18,7 +18,10 @@ class ParseCommandTests(unittest.TestCase):
         self.assertEqual(bridge.parse_command(self.issue('{"bridge_command":"device_info"}')), "device_info")
 
     def test_accepts_optional_request_id(self) -> None:
-        self.assertEqual(bridge.parse_command(self.issue('{"bridge_command":"battery","request_id":"test-1"}')), "battery")
+        self.assertEqual(bridge.parse_command(self.issue('{"bridge_command":"device_info","request_id":"test-1"}')), "device_info")
+
+    def test_rejects_removed_battery_command(self) -> None:
+        self.assertIsNone(bridge.parse_command(self.issue('{"bridge_command":"battery"}')))
 
     def test_rejects_unknown_command(self) -> None:
         self.assertIsNone(bridge.parse_command(self.issue('{"bridge_command":"arbitrary_shell"}')))
