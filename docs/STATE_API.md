@@ -42,6 +42,15 @@ Important distinction: `get_active_asset()` and `get_canvas_display_asset()` are
 
 Do not reintroduce frame-to-frame pixel-copy links. Exposure identity and shared pixel-content identity are separate concepts.
 
+### Layer properties
+
+| Method | Purpose |
+|---|---|
+| `set_layer_visible(layer_id, visible)` | Changes visibility and invalidates only the affected render/inspector views. |
+| `set_layer_locked(layer_id, locked)` | Changes whether pixel/cel mutations are allowed on a layer. |
+| `set_layer_opacity(layer_id, opacity)` | Updates compositing opacity and dependent thumbnails/preview. |
+| `set_layer_blend_mode(layer_id, blend_mode)` | Changes the layer's supported blend mode. |
+
 ### Cel operations
 
 | Method | Purpose |
