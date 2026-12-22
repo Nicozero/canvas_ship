@@ -3,6 +3,7 @@ extends SceneTree
 const StateScript = preload("res://scripts/core/state.gd")
 const ProjectPersistenceScript = preload("res://scripts/core/project_persistence.gd")
 const PixelCanvasScript = preload("res://scripts/ui/pixel_canvas.gd")
+const TimelineViewScript = preload("res://scripts/ui/timeline_view.gd")
 const SlotPickerModalScript = preload("res://scripts/ui/slot_picker_modal.gd")
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
@@ -28,6 +29,7 @@ func _initialize() -> void:
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
 		"test_pixel_stroke_uses_sparse_undo_history",
+		"test_timeline_pixel_refresh_preserves_existing_controls",
 		"test_profile_switch_is_undoable",
 		"test_state_queries_do_not_mutate_editor_selection",
 		"test_state_snapshot_rejects_malformed_payloads",
@@ -1739,6 +1741,40 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 	return true
 
 
+
+func test_timeline_pixel_refresh_preserves_existing_controls() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var timeline: ScrollContainer = TimelineViewScript.new()
+	root.add_child(timeline)
+	timeline.setup(state, Callable(), Callable(), Callable(), Callable(), Callable())
+	timeline.rebuild()
+	var cells: Array = timeline.get("_cell_buttons")
+	var target_button: Button = null
+	for cell_variant in cells:
+		var cell_data: Dictionary = cell_variant
+		if int(cell_data.get("frame", -1)) == 0 and int(cell_data.get("layer", -1)) == state.active_layer_idx:
+			target_button = cell_data.get("button") as Button
+			break
+	_expect(target_button != null, "timeline creates the active cel control")
+	if target_button == null:
+		timeline.free()
+		state.init_defaults()
+		return true
+	var original_instance_id: int = target_button.get_instance_id()
+	var pixel_map: Dictionary = state.get_active_pixel_map(asset)
+	pixel_map["0,0"] = "#ffffff"
+	timeline.refresh_pixel_state()
+	_expect(target_button.text == "●", "pixel refresh updates empty cel indicator")
+	_expect(target_button.get_instance_id() == original_instance_id, "pixel refresh preserves existing timeline control")
+	pixel_map.erase("0,0")
+	timeline.refresh_pixel_state()
+	_expect(target_button.text == "·", "pixel refresh clears indicator after last pixel is erased")
+	timeline.free()
+	state.init_defaults()
+	return true
 
 func test_profile_switch_is_undoable() -> bool:
 	state.init_defaults()
