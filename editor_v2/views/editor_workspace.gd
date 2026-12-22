@@ -144,6 +144,7 @@ func load_project_from_path(path: String) -> Dictionary:
 		return result
 	var loaded_project: RefCounted = result.get("project") as RefCounted
 	_last_render_key = ""
+	_frame_texture_cache.clear()
 	if loaded_project == null or not bool(session.call("bind_project", loaded_project)):
 		result["ok"] = false
 		result["error"] = "Loaded project could not be bound to the editor session."
@@ -511,6 +512,8 @@ func _apply_responsive_layout() -> void:
 	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
 	_project_menu_button.custom_minimum_size = Vector2(50 if compact_header else 54, 44)
 	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
+	_onion_skin_button.custom_minimum_size = Vector2(50 if compact_header else 60, 44)
+	_play_button.custom_minimum_size = Vector2(48 if compact_header else 56, 44)
 	_add_frame_button.custom_minimum_size = Vector2(76 if compact_header else 92, 44)
 	for tool_button_variant in _tool_buttons.values():
 		var tool_button: Button = tool_button_variant as Button
@@ -829,6 +832,8 @@ func _on_onion_skin_pressed() -> void:
 
 
 func _on_undo_pressed() -> void:
+	_stop_playback()
+	_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("undo", asset)):
 		_last_render_key = ""
@@ -838,6 +843,8 @@ func _on_undo_pressed() -> void:
 
 
 func _on_redo_pressed() -> void:
+	_stop_playback()
+	_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("redo", asset)):
 		_last_render_key = ""
@@ -1074,6 +1081,7 @@ func _on_color_picker_changed(color: Color) -> void:
 
 ## Detaches only the selected exposure and records the stable reference change as one command.
 func _on_make_unique_pressed() -> void:
+	_stop_playback()
 	if session == null or history == null:
 		return
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
@@ -1094,6 +1102,7 @@ func _on_make_unique_pressed() -> void:
 
 ## Layer flags are document commands; visibility refreshes pixels, lock only refreshes controls.
 func _on_layer_flag_pressed(layer_id: String, flag_name: String) -> void:
+	_stop_playback()
 	if session == null or history == null:
 		return
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
@@ -1120,6 +1129,7 @@ func _make_menu_button(label: String, minimum_size: Vector2) -> MenuButton:
 
 
 func _on_frame_menu_item_pressed(item_id: int, frame_id: String) -> void:
+	_stop_playback()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null or history == null:
 		return
@@ -1146,6 +1156,7 @@ func _on_frame_menu_item_pressed(item_id: int, frame_id: String) -> void:
 
 
 func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
+	_stop_playback()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null or history == null:
 		return
@@ -1155,6 +1166,7 @@ func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
 		var command: RefCounted = MoveLayerCommandScript.new()
 		if bool(command.call("configure", layer_id, target_index)) and bool(history.call("execute", command, asset)):
 			_last_render_key = ""
+			_frame_texture_cache.clear()
 			_refresh_ui(false)
 			document_changed.emit()
 	elif item_id == 3:
@@ -1162,12 +1174,14 @@ func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
 		if bool(command.call("configure", layer_id)) and bool(history.call("execute", command, asset)):
 			_reconcile_session_selection(asset)
 			_last_render_key = ""
+			_frame_texture_cache.clear()
 			_refresh_ui(false)
 			document_changed.emit()
 
 
 
 func _on_frame_duration_changed(value: float) -> void:
+	_stop_playback()
 	if _updating_duration_spin or session == null or history == null:
 		return
 	var frame_id: String = str(session.get("active_frame_id"))
