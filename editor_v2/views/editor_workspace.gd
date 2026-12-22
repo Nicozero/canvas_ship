@@ -629,6 +629,8 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_play_button.disabled = (asset.get("frames") as Array).size() <= 1
 	_onion_skin_button.disabled = (asset.get("frames") as Array).size() <= 1
 	_onion_skin_button.button_pressed = bool(session.get("onion_skin_enabled"))
+	_grid_button.button_pressed = bool(session.get("grid_enabled"))
+	_zoom_label.text = "%d%%" % roundi(float(session.get("zoom")) * 100.0)
 	_status_label.text = "%d × %d  ·  %d FPS" % [
 		int(asset.get("width")),
 		int(asset.get("height")),
@@ -642,6 +644,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 		_last_render_key = render_key
 		_render_active_frame(asset)
 	_render_onion_skin(asset)
+	_apply_canvas_transform()
 	queue_redraw()
 
 
@@ -792,7 +795,9 @@ func _render_active_frame(asset: RefCounted) -> void:
 		_canvas_placeholder.visible = true
 		return
 	_canvas_texture.texture = texture
+	_canvas_texture.visible = true
 	_canvas_placeholder.visible = false
+	_apply_canvas_transform()
 
 
 ## Reuses frame textures during playback and onion-skin updates; force refresh clears this cache.
@@ -822,6 +827,7 @@ func _render_onion_skin(asset: RefCounted) -> void:
 	_onion_previous_texture.visible = previous_texture != null
 	_onion_next_texture.texture = next_texture
 	_onion_next_texture.visible = next_texture != null
+	_apply_canvas_transform()
 
 
 func _make_onion_texture(tint: Color) -> TextureRect:
@@ -829,7 +835,7 @@ func _make_onion_texture(tint: Color) -> TextureRect:
 	texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	texture.custom_minimum_size = Vector2(128, 128)
+	texture.custom_minimum_size = Vector2.ZERO
 	texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -977,8 +983,75 @@ func _on_layer_pressed(layer_id: String) -> void:
 
 
 func _on_canvas_gui_input(event: InputEvent) -> void:
-	if _canvas_input.handle_input(event, _canvas_texture):
-		_canvas_texture.accept_event()
+	if event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_at_position(mouse_button.position, 1.25)
+			_canvas_viewport.accept_event()
+			return
+		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_at_position(mouse_button.position, 0.8)
+			_canvas_viewport.accept_event()
+			return
+	if _canvas_input.handle_input(event, _canvas_viewport):
+		_canvas_viewport.accept_event()
+
+
+func _apply_canvas_transform() -> void:
+	if _canvas_viewport == null or _canvas_texture == null or _canvas_grid_overlay == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted if session != null else null
+	var document_width: int = int(asset.get("width")) if asset != null else 8
+	var document_height: int = int(asset.get("height")) if asset != null else 8
+	if document_width <= 0 or document_height <= 0 or _canvas_viewport.size.x <= 0.0 or _canvas_viewport.size.y <= 0.0:
+		return
+	var base_scale: float = minf(
+		_canvas_viewport.size.x / float(document_width),
+		_canvas_viewport.size.y / float(document_height)
+	)
+	var zoom: float = float(session.get("zoom")) if session != null else 1.0
+	var scale_factor: float = base_scale * zoom
+	var rendered_size: Vector2 = Vector2(document_width, document_height) * scale_factor
+	var pan_offset: Vector2 = session.get("pan") if session != null else Vector2.ZERO
+	var image_origin: Vector2 = (_canvas_viewport.size - rendered_size) * 0.5 + pan_offset
+	for canvas_item in [_onion_previous_texture, _onion_next_texture, _canvas_texture, _canvas_grid_overlay]:
+		canvas_item.position = image_origin
+		canvas_item.size = rendered_size
+	_canvas_grid_overlay.call("configure", document_width, document_height, scale_factor, bool(session.get("grid_enabled")) if session != null else false)
+
+
+func _zoom_at_position(position: Vector2, factor: float) -> void:
+	if session == null:
+		return
+	var old_zoom: float = float(session.get("zoom"))
+	var next_zoom: float = clampf(old_zoom * factor, 0.25, 16.0)
+	if is_equal_approx(old_zoom, next_zoom):
+		return
+	var pan_offset: Vector2 = session.get("pan")
+	var center: Vector2 = _canvas_viewport.size * 0.5
+	var local_from_center: Vector2 = position - center - pan_offset
+	var next_pan: Vector2 = pan_offset - local_from_center * (next_zoom / old_zoom - 1.0)
+	session.call("set_view", next_zoom, next_pan)
+
+
+func _on_zoom_in_pressed() -> void:
+	if session != null:
+		session.call("set_zoom", float(session.get("zoom")) * 1.25)
+
+
+func _on_zoom_out_pressed() -> void:
+	if session != null:
+		session.call("set_zoom", float(session.get("zoom")) / 1.25)
+
+
+func _on_zoom_fit_pressed() -> void:
+	if session != null:
+		session.call("set_view", 1.0, Vector2.ZERO)
+
+
+func _on_grid_pressed() -> void:
+	if session != null:
+		session.call("set_grid_enabled", _grid_button.button_pressed)
 
 
 func _on_canvas_stroke_committed(_pixel_count: int, _input_callback_usec: int, _command_usec: int) -> void:
@@ -1006,11 +1079,11 @@ func _input(event: InputEvent) -> void:
 	var is_pointer_release: bool = false
 	if event is InputEventMouseButton:
 		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
-		is_pointer_release = mouse_button.button_index == MOUSE_BUTTON_LEFT and not mouse_button.pressed
+		is_pointer_release = mouse_button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE] and not mouse_button.pressed
 	elif event is InputEventScreenTouch:
 		var screen_touch: InputEventScreenTouch = event as InputEventScreenTouch
 		is_pointer_release = not screen_touch.pressed and screen_touch.index >= 0
-	if is_pointer_release and _canvas_input.handle_input(event, _canvas_texture):
+	if is_pointer_release and _canvas_input.handle_input(event, _canvas_viewport):
 		get_viewport().set_input_as_handled()
 
 
