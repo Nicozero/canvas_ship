@@ -129,3 +129,12 @@ Continue targeted editor rework. Preserve the data model, finish the inspector b
 - Frame-strip and timeline content scroll horizontally without forcing a wide minimum inspector width.
 - Floating context menus fit the visible viewport width and remain within its edges.
 - Headless layout smoke covers standard and compact portrait/landscape sizes, toolbar bounds, and context-menu edge placement. Real-device touch-safe areas and system-bar insets still require device validation.
+
+
+## Radial touch interaction update
+
+The floating tool and palette controls now share one interaction model: tapping the corner button opens the radial fan, while swiping from the corner button selects the nearest item in that same fan layout. The four independently assigned directional shortcuts and their settings gear are no longer part of the active workflow.
+
+Palette swatches select on tap. Holding a swatch for 550 ms opens a color editor; confirming replaces that palette entry and persists the palette. The radial fan scales its radius and swatch targets to the available canvas host dimensions to keep the fan usable on portrait and compact landscape screens.
+
+Regression coverage in `tests/radial_touch_smoke.gd` checks direct swipe selection, primary-finger ownership, color-hold editing, and palette hit-target separation. A physical Android run is still required to validate hold timing and touch comfort.
