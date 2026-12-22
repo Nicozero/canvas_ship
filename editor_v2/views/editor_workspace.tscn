@@ -1,0 +1,129 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://editor_v2/views/editor_workspace.gd" id="1_workspace"]
+[ext_resource type="PackedScene" path="res://editor_v2/views/canvas_view/canvas_view.tscn" id="2_canvas"]
+[ext_resource type="PackedScene" path="res://editor_v2/views/timeline_view/timeline_view.tscn" id="3_timeline"]
+[ext_resource type="PackedScene" path="res://editor_v2/views/layer_panel/layer_panel.tscn" id="4_layers"]
+
+[node name="EditorWorkspace" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_workspace")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.0352941, 0.0509804, 0.0862745, 1)
+
+[node name="SafeMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="RootColumn" type="VBoxContainer" parent="SafeMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="TopBar" type="PanelContainer" parent="SafeMargin/RootColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 58)
+
+[node name="HeaderRow" type="HBoxContainer" parent="SafeMargin/RootColumn/TopBar"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackButton" type="Button" parent="SafeMargin/RootColumn/TopBar/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(82, 48)
+text = "← BACK"
+
+[node name="WorkspaceTitle" type="Label" parent="SafeMargin/RootColumn/TopBar/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "SHIP ARTWORK"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0, 0.898039, 1, 1)
+
+[node name="ZoomOutButton" type="Button" parent="SafeMargin/RootColumn/TopBar/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(46, 48)
+text = "−"
+
+[node name="ZoomLabel" type="Label" parent="SafeMargin/RootColumn/TopBar/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(58, 48)
+text = "100%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ZoomInButton" type="Button" parent="SafeMargin/RootColumn/TopBar/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(46, 48)
+text = "+"
+
+[node name="MainSplit" type="HSplitContainer" parent="SafeMargin/RootColumn"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+split_offset = 180
+
+[node name="CenterColumn" type="VBoxContainer" parent="SafeMargin/RootColumn/MainSplit"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="CanvasPanel" type="PanelContainer" parent="SafeMargin/RootColumn/MainSplit/CenterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+custom_minimum_size = Vector2(220, 220)
+
+[node name="CanvasView" parent="SafeMargin/RootColumn/MainSplit/CenterColumn/CanvasPanel" instance=ExtResource("2_canvas")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="TimelinePanel" type="PanelContainer" parent="SafeMargin/RootColumn/MainSplit/CenterColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 122)
+
+[node name="TimelineView" parent="SafeMargin/RootColumn/MainSplit/CenterColumn/TimelinePanel" instance=ExtResource("3_timeline")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="LayerPanel" parent="SafeMargin/RootColumn/MainSplit" instance=ExtResource("4_layers")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 1
+size_flags_vertical = 3
