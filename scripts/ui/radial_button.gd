@@ -72,7 +72,7 @@ func _available_radius() -> float:
 	if host == null:
 		return 112.0
 	var usable := minf(host.size.x, host.size.y) - 84.0
-	return clampf(usable * 0.34, 76.0, PALETTE_RADIUS)
+	return clampf(usable * 0.34, 76.0, 190.0)
 
 func _fan_point(index: int, radius: float) -> Vector2:
 	var center := size * 0.5
@@ -114,7 +114,7 @@ func _rebuild_fan_buttons() -> void:
 	if not _fan_open:
 		return
 	var radius := _available_radius()
-	var button_size := clampf(radius * 0.23, 28.0, 42.0) if mode == "tools" else clampf(radius * 0.21, 26.0, 36.0)
+	var button_size := clampf(radius * 0.23, 28.0, 42.0) if mode == "tools" else clampf(radius * 0.15, 24.0, 30.0)
 	for index in range(items.size()):
 		var item: Dictionary = items[index]
 		var item_id := str(item.get("id", ""))
