@@ -33,6 +33,7 @@ var onion_skin: bool = false
 var onion_skin_prev_frames: int = 1
 var onion_skin_next_frames: int = 1
 var onion_skin_opacity: float = 0.22
+var animation_playback_mode: String = "loop"
 var layout_override: String = "auto" # "auto", "portrait", "landscape"
 
 var active_layer_idx: int = 0
@@ -67,6 +68,7 @@ func init_defaults() -> void:
 	onion_skin_prev_frames = 1
 	onion_skin_next_frames = 1
 	onion_skin_opacity = 0.22
+	animation_playback_mode = "loop"
 	radial_config = Presets.get_default_radial_config()
 	libraries = {
 		"thruster": Presets.get_premade_thrusters(),
@@ -960,6 +962,26 @@ func finish_edit_slot() -> void:
 	save_to_disk()
 	state_changed.emit()
 
+func advance_animation_frame(current_frame: int, frame_count: int, direction: int, mode: String) -> Dictionary:
+	var count: int = maxi(1, frame_count)
+	if count <= 1:
+		return {"frame": 0, "direction": 1, "finished": mode == "once"}
+	var step_direction: int = -1 if direction < 0 else 1
+	var next_frame: int = current_frame + step_direction
+	match mode:
+		"once":
+			if next_frame < 0 or next_frame >= count:
+				return {"frame": clampi(next_frame, 0, count - 1), "direction": step_direction, "finished": true}
+			return {"frame": next_frame, "direction": step_direction, "finished": false}
+		"pingpong":
+			if next_frame >= count:
+				return {"frame": count - 2, "direction": -1, "finished": false}
+			if next_frame < 0:
+				return {"frame": 1, "direction": 1, "finished": false}
+			return {"frame": next_frame, "direction": step_direction, "finished": false}
+		_:
+			return {"frame": posmod(next_frame, count), "direction": step_direction, "finished": false}
+
 func get_placed_component_frame_index(placed_slot: Dictionary, ship_frame_idx: int, component_frame_count: int) -> int:
 	var frame_count: int = maxi(1, component_frame_count)
 	var offset: int = int(placed_slot.get("frame_offset", 0))
@@ -1713,6 +1735,7 @@ func export_bundle_json() -> String:
 		"onion_skin_prev_frames": onion_skin_prev_frames,
 		"onion_skin_next_frames": onion_skin_next_frames,
 		"onion_skin_opacity": onion_skin_opacity,
+		"animation_playback_mode": animation_playback_mode,
 		"layout_override": layout_override,
 		"radial_config": radial_config,
 	}
@@ -2087,6 +2110,9 @@ func _apply_bundle(d: Dictionary) -> void:
 	onion_skin_prev_frames = clampi(int(d.get("onion_skin_prev_frames", 1)), 0, 4)
 	onion_skin_next_frames = clampi(int(d.get("onion_skin_next_frames", 1)), 0, 4)
 	onion_skin_opacity = clampf(float(d.get("onion_skin_opacity", 0.22)), 0.05, 0.8)
+	animation_playback_mode = str(d.get("animation_playback_mode", "loop"))
+	if animation_playback_mode not in ["loop", "once", "pingpong"]:
+		animation_playback_mode = "loop"
 	if d.has("layout_override"):
 		layout_override = str(d["layout_override"])
 	if d.has("radial_config") and typeof(d["radial_config"]) == TYPE_DICTIONARY:
