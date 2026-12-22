@@ -157,7 +157,7 @@ func _ready() -> void:
 func _show_startup_overlay() -> void:
 	var loading_layer := CanvasLayer.new()
 	loading_layer.name = "StartupLoadingLayer"
-	loading_layer.layer = 200
+	loading_layer.layer = 120
 	add_child(loading_layer)
 
 	var shade := ColorRect.new()
