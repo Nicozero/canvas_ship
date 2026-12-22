@@ -15,6 +15,15 @@ const SHIP_ROWS: PackedStringArray = [
 	"..O...O..",
 ]
 
+const TITLE_GLYPHS := {
+	"D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+	"A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+	"N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+	"K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+	"Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+	"Z": ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+}
+
 const STAR_COLOR := Color("#8ba8d8")
 const SHIP_COLORS := {
 	"C": Color("#67e8f9"),
@@ -103,6 +112,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#070b16"))
 	_draw_nebula()
+	_draw_pixel_title()
 	if _starfield_enabled:
 		for star in _stars:
 			var star_position: Vector2 = star["position"]
@@ -115,6 +125,36 @@ func _draw() -> void:
 			)
 	_draw_horizon()
 	_draw_ship()
+
+
+func _draw_pixel_title() -> void:
+	var title_text: String = "DANKYANZ"
+	var pixel_size: float = clampf(size.x / 118.0, 3.0, 6.0)
+	pixel_size *= 1.0 + sin(_time * 1.4) * 0.018
+	var glyph_width: float = pixel_size * 5.0
+	var glyph_gap: float = pixel_size
+	var total_width: float = glyph_width * float(title_text.length()) + glyph_gap * float(title_text.length() - 1)
+	var origin := Vector2((size.x - total_width) * 0.5, size.y * 0.135)
+	for char_index in range(title_text.length()):
+		var character: String = title_text.substr(char_index, 1)
+		var glyph_rows: Array = TITLE_GLYPHS[character]
+		var glyph_origin: Vector2 = origin + Vector2(float(char_index) * (glyph_width + glyph_gap), 0.0)
+		for row_index in range(glyph_rows.size()):
+			var row: String = str(glyph_rows[row_index])
+			for column_index in range(row.length()):
+				if row.substr(column_index, 1) != "1":
+					continue
+				var pixel_position: Vector2 = glyph_origin + Vector2(float(column_index), float(row_index)) * pixel_size
+				var pixel_rect := Rect2(pixel_position, Vector2.ONE * pixel_size)
+				draw_rect(pixel_rect.translated(Vector2(2.0, 2.0)), Color("#06466c"))
+				var pixel_color := Color("#e0faff") if char_index % 3 == 0 else Color("#67e8f9")
+				draw_rect(pixel_rect, pixel_color)
+	draw_line(
+		Vector2(origin.x, origin.y + pixel_size * 8.5),
+		Vector2(origin.x + total_width, origin.y + pixel_size * 8.5),
+		Color(0.12, 0.78, 1.0, 0.45),
+		1.0
+	)
 
 
 func _draw_nebula() -> void:
