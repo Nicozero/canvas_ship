@@ -231,7 +231,7 @@ func _item_matches_search(item: Dictionary, query: String) -> bool:
 	if query.is_empty():
 		return true
 	var searchable: String = "%s %s" % [str(item.get("name", "")), str(item.get("id", ""))]
-	return searchable.to_lower().contains(query)
+	return searchable.to_lower().contains(query.to_lower())
 
 func _add_item_card(item: Dictionary) -> void:
 	var iid: String = str(item.get("id", ""))
