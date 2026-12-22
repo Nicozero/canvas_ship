@@ -108,11 +108,21 @@ func is_editing_slot() -> bool:
 
 func get_active_asset() -> Dictionary:
 	if is_editing_slot():
-		var st: String = str(editing_slot.get("slot_type", ""))
-		var iid: String = str(editing_slot.get("item_id", ""))
-		var found: Dictionary = find_library_item(st, iid)
-		if not found.is_empty():
-			return found
+		if str(editing_slot.get("edit_mode", "library")) == "instance":
+			var return_profile: String = str(editing_slot.get("return_profile", active_profile_id))
+			var placed_id: String = str(editing_slot.get("placed_id", ""))
+			var ship: Dictionary = profiles.get(return_profile, {})
+			var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
+			var override_asset: Variant = placed_slot.get("asset_override", {})
+			if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
+				ensure_frame_layers(override_asset)
+				return override_asset
+		else:
+			var st: String = str(editing_slot.get("slot_type", ""))
+			var iid: String = str(editing_slot.get("item_id", ""))
+			var found: Dictionary = find_library_item(st, iid)
+			if not found.is_empty():
+				return found
 		editing_slot = {}
 	if not profiles.has(active_profile_id) or typeof(profiles.get(active_profile_id)) != TYPE_DICTIONARY:
 		var fallback_id: String = ""
@@ -503,9 +513,16 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	var data: Dictionary = (snap["data"] as Dictionary).duplicate(true)
 	if bool(snap.get("is_slot", false)):
 		var ref: Dictionary = snap["slot_ref"]
-		var st: String = str(ref.get("slot_type", ""))
-		var iid: String = str(ref.get("item_id", ""))
-		_replace_library_item(st, iid, data)
+		if str(ref.get("edit_mode", "library")) == "instance":
+			var return_profile: String = str(ref.get("return_profile", active_profile_id))
+			var ship: Dictionary = profiles.get(return_profile, {})
+			var placed_slot: Dictionary = get_placed_slot(ship, str(ref.get("placed_id", "")))
+			if not placed_slot.is_empty():
+				placed_slot["asset_override"] = data
+		else:
+			var st: String = str(ref.get("slot_type", ""))
+			var iid: String = str(ref.get("item_id", ""))
+			_replace_library_item(st, iid, data)
 		editing_slot = ref.duplicate(true)
 	else:
 		var pid: String = str(snap.get("profile_id", "ship"))
