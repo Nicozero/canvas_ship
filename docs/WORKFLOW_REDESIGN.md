@@ -133,6 +133,7 @@ The redesign must retain:
 - [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
 - [x] Add configurable previous/next onion-skin frame ranges and distance-faded opacity, including rotated/mirrored component editing contexts.
 - [x] Add Loop, Once, and Ping-Pong playback modes to the editor preview and canvas playback.
+- [x] Export animation metadata with frame exposures, shared cel content identities, and mounted component transforms/playback settings.
 - Improve animation clips, exposure controls, preview, and additional batch timeline operations.
 - [x] Add live asset-library search by name or stable asset ID.
 - [x] Show how many placements or gun links use each library asset and block deletion while it is referenced.
