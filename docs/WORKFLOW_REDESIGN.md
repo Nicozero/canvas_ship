@@ -118,7 +118,7 @@ The redesign must retain:
 - [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.
 - [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
 - [x] Keep frame/playhead selection separate from cel selection.
-- [x] Add cel actions for sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.
+- [x] Add cel actions for Copy, Paste as independent artwork, sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.
 - [x] Highlight all frames that share the selected cel content.
 - [x] Keep the selected frame/cel visible by automatically scrolling the frame strip and timeline during navigation and playback.
 - [ ] Validate horizontal/vertical scrolling and touch target sizing on device and desktop.
