@@ -51,6 +51,18 @@ func get_redo_count() -> int:
 func get_history_size() -> int:
 	return _commands.size()
 
+
+func get_undo_command() -> RefCounted:
+	if _cursor <= 0:
+		return null
+	return _commands[_cursor - 1]
+
+
+func get_redo_command() -> RefCounted:
+	if _cursor >= _commands.size():
+		return null
+	return _commands[_cursor]
+
 func clear() -> void:
 	_commands.clear()
 	_cursor = 0
