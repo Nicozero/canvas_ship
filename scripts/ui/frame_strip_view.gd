@@ -145,11 +145,8 @@ func rebuild() -> void:
 		frame_button.text = ""
 		frame_button.custom_minimum_size = Vector2(76, 76)
 		frame_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		frame_button.tooltip_text = "Select frame"
 		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
-		frame_button.tooltip_text += " · %.3fs" % frame_seconds
 		if exposure_ticks > 1:
-			frame_button.tooltip_text += " (%d exposure ticks)" % exposure_ticks
 		ThemeFactory.style_button(frame_button, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 		frame_button.pressed.connect(func() -> void:
 			if on_frame_selected.is_valid():
