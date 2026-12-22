@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_premade_template_clone_is_independent_and_custom",
 		"test_layer_lock_blocks_pixel_and_cel_mutations",
 		"test_layer_opacity_compositing_and_merge_safety",
+		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1208,6 +1209,46 @@ func test_pixel_canvas_rejects_brush_strokes_on_locked_layers() -> bool:
 	canvas._pointer_down(screen_point)
 	_expect(not canvas._drawing and not state.get_active_pixel_map(asset).has("2,2"), "locked layer rejects brush input without changing pixels")
 	canvas.free()
+	state.init_defaults()
+	return true
+
+
+func test_layer_blend_modes_composite_and_persist() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	for frame_idx in range((asset.get("frames", []) as Array).size()):
+		for layer_variant in layers:
+			var layer: Dictionary = layer_variant
+			state._resolve_cel_map(asset, frame_idx, str(layer.get("id", ""))).clear()
+	var bottom: Dictionary = layers[layers.size() - 1]
+	var bottom_id: String = str(bottom.get("id", ""))
+	state._resolve_cel_map(asset, 0, bottom_id)["2,2"] = "#0000ff"
+	state.add_layer()
+	asset = state.get_active_asset()
+	var top: Dictionary = state.get_active_layer_dict(asset)
+	var top_id: String = str(top.get("id", ""))
+	state._resolve_cel_map(asset, 0, top_id)["2,2"] = "#ff0000"
+	var expected: Dictionary = {
+		"normal": Color("#ff0000"),
+		"multiply": Color("#000000"),
+		"screen": Color("#ff00ff"),
+		"add": Color("#ff00ff"),
+	}
+	for mode in ["normal", "multiply", "screen", "add"]:
+		if mode != "normal":
+			_expect(state.set_layer_blend_mode(top_id, mode), "layer blend mode changes to %s" % mode)
+		asset = state.get_active_asset()
+		var result: Color = state.render_asset_frame_image(asset, 0, false).get_pixel(2, 2)
+		_expect(result.is_equal_approx(expected[mode]), "%s blend mode composites expected pixel color" % mode)
+	_expect(not state.set_layer_blend_mode(top_id, "unsupported"), "unsupported blend modes are rejected")
+	state.set_layer_blend_mode(top_id, "multiply")
+	asset = state.get_active_asset()
+	var layer_count_before_merge: int = (asset.get("layers", []) as Array).size()
+	state.merge_layer_down(0)
+	asset = state.get_active_asset()
+	_expect((asset.get("layers", []) as Array).size() == layer_count_before_merge, "merge refuses to flatten non-normal blend modes")
+	_expect(state.undo(), "blend mode changes participate in undo history")
 	state.init_defaults()
 	return true
 

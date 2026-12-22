@@ -1451,14 +1451,28 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 			_show_toast("Layer → %s" % new_nm)
 		studio_dialog.open_rename("Rename Layer", cur_nm, on_layer_renamed)
 	var layer_locked: bool = bool((layers[idx] as Dictionary).get("locked", false))
-	var merge_locked: bool = layer_locked or not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or (idx < layers.size() - 1 and (bool((layers[idx + 1] as Dictionary).get("locked", false)) or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0)))
+	var layer_blend_mode: String = str((layers[idx] as Dictionary).get("blend_mode", "normal"))
+	var next_layer_merge_blocked: bool = idx < layers.size() - 1 and (
+		bool((layers[idx + 1] as Dictionary).get("locked", false))
+		or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0)
+		or str((layers[idx + 1] as Dictionary).get("blend_mode", "normal")) != "normal"
+	)
+	var merge_locked: bool = layer_locked or not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or layer_blend_mode != "normal" or next_layer_merge_blocked
 	var cb_opacity: Callable = func(d: int) -> void:
 		var current_opacity: float = float((layers[idx] as Dictionary).get("opacity", 1.0))
 		state.set_layer_opacity(str((layers[idx] as Dictionary).get("id", "")), clampf(current_opacity + float(d) * 0.05, 0.0, 1.0))
 	var layer_opacity: float = clampf(float((layers[idx] as Dictionary).get("opacity", 1.0)), 0.0, 1.0)
+	var current_blend_mode: String = str((layers[idx] as Dictionary).get("blend_mode", "normal"))
+	var blend_mode_callback: Callable = func(mode: String) -> void:
+		state.set_layer_blend_mode(str((layers[idx] as Dictionary).get("id", "")), mode)
 	var entries: Array = [
 		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
 		{"type": "stepper", "label": "Opacity", "display": "%d%%" % roundi(layer_opacity * 100.0), "callback": cb_opacity},
+		{"type": "header", "label": "Blend Mode: %s" % current_blend_mode.capitalize()},
+		{"label": ("✓ " if current_blend_mode == "normal" else "") + "Normal", "callback": func() -> void: blend_mode_callback.call("normal")},
+		{"label": ("✓ " if current_blend_mode == "multiply" else "") + "Multiply", "callback": func() -> void: blend_mode_callback.call("multiply")},
+		{"label": ("✓ " if current_blend_mode == "screen" else "") + "Screen", "callback": func() -> void: blend_mode_callback.call("screen")},
+		{"label": ("✓ " if current_blend_mode == "add" else "") + "Add", "callback": func() -> void: blend_mode_callback.call("add")},
 		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
 		{"label": "Merge Down", "disabled": idx >= layers.size() - 1 or merge_locked, "callback": func() -> void: state.merge_layer_down(idx)},
