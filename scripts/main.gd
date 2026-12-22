@@ -1072,6 +1072,7 @@ func _open_cel_share_menu(anchor: Control) -> void:
 		menu.set_item_disabled(menu.item_count - 1, layer_locked)
 	menu.add_item("Clear Active Cel", -3)
 	menu.set_item_disabled(menu.item_count - 1, layer_locked)
+	menu.popup_hide.connect(menu.queue_free)
 	menu.id_pressed.connect(func(choice: int) -> void:
 		if choice == -4:
 			_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
@@ -1095,7 +1096,6 @@ func _open_cel_share_menu(anchor: Control) -> void:
 		_rebuild_timeline()
 		_rebuild_frame_strip()
 		_rebuild_inspector()
-		menu.queue_free()
 	)
 	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
 
@@ -1748,13 +1748,13 @@ func _open_selected_component_edit_menu(anchor: Control) -> void:
 	add_child(menu)
 	menu.add_item("Edit shared component", 0)
 	menu.add_item("Make unique and edit this instance", 1)
+	menu.popup_hide.connect(menu.queue_free)
 	menu.id_pressed.connect(func(choice: int) -> void:
 		var edited: Dictionary = state.begin_edit_placed_slot(placed_id, choice == 1)
 		if edited.is_empty():
 			_show_toast("Could not open this component for editing.")
 		else:
 			_show_toast("Editing %s in ship context." % str(edited.get("name", "component")))
-		menu.queue_free()
 	)
 	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
 
