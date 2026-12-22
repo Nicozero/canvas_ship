@@ -4,7 +4,7 @@ This guide describes the repository as inspected in Godot 4.8. It is a code-navi
 
 ## Runtime flow
 
-The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and opens scenes/main.tscn, whose root script constructs the Asset Studio UI at runtime.
+The configured startup scene is scenes/main_menu.tscn. Its menu routes Play to the standalone sandbox, R&D Editor to scenes/main.tscn, and Settings to application preferences. The editor scene constructs the Asset Studio UI at runtime.
 
 ```text
 project.godot
