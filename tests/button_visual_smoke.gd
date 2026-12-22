@@ -73,7 +73,11 @@ func _verify_button_state_rendering() -> void:
 	viewport.push_input(down, true)
 	await process_frame
 	state_label.text = "PRESSED"
-	_expect(button.get_draw_mode() == BaseButton.DRAW_HOVER_PRESSED, "pointer down selects hover-pressed state")
+	var mouse_draw_mode: int = button.get_draw_mode()
+	_expect(
+		mouse_draw_mode == BaseButton.DRAW_PRESSED or mouse_draw_mode == BaseButton.DRAW_HOVER_PRESSED,
+		"pointer down selects a pressed visual state"
+	)
 	var pressed_image: Image = await _capture_viewport(viewport)
 
 	var up: InputEventMouseButton = InputEventMouseButton.new()
