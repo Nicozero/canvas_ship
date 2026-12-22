@@ -19,6 +19,8 @@ func _initialize() -> void:
 	viewport.add_child(editor)
 	await process_frame
 	await process_frame
+	var startup_metrics: Dictionary = editor.call("_get_performance_snapshot")
+	_expect(int(startup_metrics.get("full_sync_count", 0)) == 1, "initial full sync runs once after container layout settles")
 
 	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch.index = 0
