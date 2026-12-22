@@ -66,7 +66,8 @@ func _capture_scene(scene_path: String) -> void:
 	if not DirAccess.dir_exists_absolute(absolute_report_dir):
 		make_dir_error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
 	if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
-		var directory_error: String = "AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error)
+		var directory_message: String = "AndroidTestReporter: cannot create report directory."
+		var directory_error: String = "%s Error code: %d." % [directory_message, int(make_dir_error)]
 		push_error(directory_error)
 		return
 
@@ -112,7 +113,8 @@ func _capture_scene(scene_path: String) -> void:
 func _write_report() -> void:
 	var report_file: FileAccess = FileAccess.open(REPORT_FILE, FileAccess.WRITE)
 	if report_file == null:
-		var file_error: String = "AndroidTestReporter: cannot write %s (error %d)." % [REPORT_FILE, int(FileAccess.get_open_error())]
+		var file_error: String = "AndroidTestReporter: cannot write %s." % REPORT_FILE
+		file_error += " Error code: %d." % int(FileAccess.get_open_error())
 		push_error(file_error)
 		return
 
