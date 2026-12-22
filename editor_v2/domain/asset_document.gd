@@ -242,6 +242,49 @@ func set_layer_flag(layer_id: String, flag_name: String, value: bool) -> bool:
 			return true
 	return false
 
+
+## Reads persistent layer properties by stable ID; UI selection is not part of the document.
+func get_layer_property(layer_id: String, property_name: String) -> Variant:
+	if property_name not in ["name", "opacity", "blend_mode"]:
+		return null
+	for layer in layers:
+		if str((layer as Object).get("id")) == layer_id:
+			return (layer as Object).get(property_name)
+	return null
+
+
+## Updates only editable layer metadata. Rendering properties are consumed by AssetCompositor.
+func set_layer_property(layer_id: String, property_name: String, value: Variant) -> bool:
+	if layer_id.is_empty() or property_name not in ["name", "opacity", "blend_mode"]:
+		return false
+	for layer in layers:
+		var layer_object: Object = layer as Object
+		if str(layer_object.get("id")) != layer_id:
+			continue
+		match property_name:
+			"name":
+				var next_name: String = str(value).strip_edges()
+				if next_name.is_empty() or next_name.length() > 48 or str(layer_object.get("name")) == next_name:
+					return false
+				layer_object.set("name", next_name)
+			"opacity":
+				if typeof(value) not in [TYPE_INT, TYPE_FLOAT]:
+					return false
+				var requested_opacity: float = float(value)
+				if not is_finite(requested_opacity):
+					return false
+				var next_opacity: float = clampf(requested_opacity, 0.0, 1.0)
+				if is_equal_approx(float(layer_object.get("opacity")), next_opacity):
+					return false
+				layer_object.set("opacity", next_opacity)
+			"blend_mode":
+				var next_blend_mode: String = str(value)
+				if next_blend_mode not in ["normal", "multiply", "screen", "add"] or str(layer_object.get("blend_mode")) == next_blend_mode:
+					return false
+				layer_object.set("blend_mode", next_blend_mode)
+		return true
+	return false
+
 ## Adds a blank exposure with one new, unique cel payload per layer.
 func add_empty_frame(frame_id: String, content_ids_by_layer: Dictionary, insert_index: int = -1, duration_ticks: int = 1) -> bool:
 	if frame_id.is_empty() or layers.is_empty() or content_ids_by_layer.size() != layers.size():
