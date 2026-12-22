@@ -54,7 +54,7 @@ project.godot
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
-| tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/playtest_smoke.gd | Playtest smoke checks. |\n| tests/button_visual_smoke.gd | Renders normal, hover, pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
@@ -122,7 +122,7 @@ godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, and startup smoke suites.
+GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, rendered button-visual, and startup smoke suites.
 
 ## Colab graphics testing
 
