@@ -1,6 +1,5 @@
 """Unit tests for the GitHub task payload allowlist and safe Git operations."""
 import importlib.util
-import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
