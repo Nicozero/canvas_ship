@@ -17,7 +17,7 @@ func _initialize() -> void:
 		"test_bundle_replacement_resets_transient_state",
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
-		"test_linked_cels_share_pixels_and_unlink_clears_pixels",
+		"test_linked_cels_share_pixels_and_make_unique_preserves_art",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
 		"test_malformed_link_cycles_recover_local_pixels",
 		"test_layer_ids_are_repaired_without_losing_cel_data",
