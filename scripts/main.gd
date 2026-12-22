@@ -414,6 +414,8 @@ func _build_side_panel(parent: Control) -> void:
 	parent.add_child(_side_panel)
 
 	_side_vb = VBoxContainer.new()
+	_side_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side_vb.add_theme_constant_override("separation", 6)
 	_side_panel.add_child(_side_vb)
 
@@ -479,12 +481,15 @@ func _build_side_panel(parent: Control) -> void:
 	tabs.add_child(_tab_slots_btn)
 
 	var list_scroll: ScrollContainer = ScrollContainer.new()
+	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_side_vb.add_child(list_scroll)
 
 	_inspector_list = VBoxContainer.new()
 	_inspector_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_inspector_list.add_theme_constant_override("separation", 6)
 	list_scroll.add_child(_inspector_list)
 
