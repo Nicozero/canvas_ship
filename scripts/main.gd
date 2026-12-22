@@ -1346,14 +1346,14 @@ func _open_top_menu() -> void:
 			{"label": "64", "value": "64"},
 		], "callback": cb_resize},
 		{"label": "Custom Resize (W×H / Anchor)...", "callback": cb_custom_resize},
-		{"type": "divider"},
-		{"label": "Return to Main Menu", "callback": _return_to_main_menu},
 		{"type": "header", "label": "Screen / Layout"},
 		{"type": "segment", "value": state.layout_override, "options": [
 			{"label": "Auto", "value": "auto"},
 			{"label": "Port", "value": "portrait"},
 			{"label": "Land", "value": "landscape"},
 		], "callback": cb_layout},
+		{"type": "divider"},
+		{"label": "Return to Main Menu", "callback": _return_to_main_menu},
 	]
 	if _performance_overlay != null:
 		entries.insert(4, {
