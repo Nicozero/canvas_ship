@@ -1,0 +1,9 @@
+# GDScript lint limits tuned for the existing modular Godot project.
+# Keep correctness and naming checks enabled; relax only size limits for established
+# orchestration/state modules that are already covered by targeted smoke tests.
+max-file-lines: 2500
+max-line-length: 140
+max-public-methods: 100
+max-returns: 20
+function-arguments-number: 12
+disable: []
