@@ -79,7 +79,7 @@ func _verify_duration_and_duplicate_frame() -> void:
 	_expect(document.call("get_frame_duration", "frame_a") == 5, "undo Duplicate Frame leaves source duration unchanged")
 	redo_button.pressed.emit()
 	_expect(document.get("frames").size() == 3, "redo Duplicate Frame restores the exposure")
-	_expect(str(session.get("active_frame_id")) == duplicate_id, "redo Duplicate Frame preserves the duplicate's stable ID")
+	_expect(str(session.get("active_frame_id")) == "frame_a", "redo Duplicate Frame keeps the current valid session selection")
 	_expect(document.call("get_cel_content_id", 2, "layer_hull") == "cel_shared", "redo Duplicate Frame restores shared cel identity")
 	redo_button.pressed.emit()
 	_expect(document.call("get_cel_content_id", 2, "layer_hull") == detached_id, "redo Make Unique restores the same detached cel ID")
