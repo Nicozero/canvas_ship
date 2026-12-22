@@ -270,6 +270,22 @@ func get_canvas_grid_overlay() -> Control:
 	return _canvas_grid_overlay
 
 
+func get_zoom_in_button() -> Button:
+	return _zoom_in_button
+
+
+func get_zoom_out_button() -> Button:
+	return _zoom_out_button
+
+
+func get_zoom_fit_button() -> Button:
+	return _zoom_fit_button
+
+
+func get_grid_button() -> Button:
+	return _grid_button
+
+
 func get_canvas_input_metrics() -> Dictionary:
 	var metrics: Dictionary = _canvas_input.get_metrics()
 	metrics["input_to_frame_post_draw_usec"] = _last_input_to_frame_post_draw_usec
