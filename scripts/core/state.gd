@@ -1189,14 +1189,8 @@ func duplicate_layer(idx: int) -> void:
 	var new_id: String = next_id("layer")
 	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true})
 	for frame_idx in range((asset.get("frames", []) as Array).size()):
-		var frame: Dictionary = asset["frames"][frame_idx]
 		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
-		var frame_layers: Dictionary = frame.get("layers", {})
-		frame_layers[new_id] = resolved_pixels
-		frame["layers"] = frame_layers
-		var frame_links: Dictionary = frame.get("links", {})
-		frame_links.erase(new_id)
-		frame["links"] = frame_links
+		_set_cel_pixels(asset, frame_idx, new_id, resolved_pixels)
 	active_layer_idx = idx
 	save_to_disk()
 	state_changed.emit()
@@ -1211,20 +1205,18 @@ func merge_layer_down(idx: int) -> void:
 	var bot_id: String = str((layers[idx + 1] as Dictionary).get("id", ""))
 	var frames: Array = asset.get("frames", [])
 	for frame_idx in range(frames.size()):
-		var frame: Dictionary = frames[frame_idx]
-		var frame_layers: Dictionary = frame.get("layers", {})
 		var bottom_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, bot_id).duplicate(true)
 		var top_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, top_id)
 		for pixel_key in top_pixels.keys():
 			bottom_pixels[pixel_key] = top_pixels[pixel_key]
-		frame_layers[bot_id] = bottom_pixels
-		frame_layers.erase(top_id)
-		frame["layers"] = frame_layers
-		var frame_links: Dictionary = frame.get("links", {})
-		frame_links.erase(top_id)
-		frame_links.erase(bot_id)
-		frame["links"] = frame_links
+		_set_cel_pixels(asset, frame_idx, bot_id, bottom_pixels)
+		var frame: Dictionary = frames[frame_idx]
+		var cels: Dictionary = frame.get("cels", {})
+		cels.erase(top_id)
+		frame["cels"] = cels
+		(frame.get("layers", {}) as Dictionary).erase(top_id)
 	layers.remove_at(idx)
+	_prune_cel_contents(asset)
 	active_layer_idx = clampi(idx, 0, layers.size() - 1)
 	save_to_disk()
 	state_changed.emit()
@@ -1239,7 +1231,8 @@ func delete_layer(idx: int) -> bool:
 	for f in (asset["frames"] as Array):
 		var frame: Dictionary = f
 		(frame["layers"] as Dictionary).erase(lid)
-		(frame.get("links", {}) as Dictionary).erase(lid)
+		(frame.get("cels", {}) as Dictionary).erase(lid)
+	_prune_cel_contents(asset)
 	var previous_active_idx: int = active_layer_idx
 	layers.remove_at(idx)
 	if idx < previous_active_idx:
@@ -1300,23 +1293,19 @@ func flip_active_layer(horizontal: bool) -> void:
 
 func add_frame(duplicate_current: bool = false) -> void:
 	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
 	push_undo()
 	var frames: Array = asset["frames"]
-	var new_f: Dictionary = {"id": next_id("frame"), "layers": {}, "links": {}}
-	if duplicate_current and active_frame_idx < frames.size():
-		var source_frame_idx: int = active_frame_idx
-		new_f = (frames[source_frame_idx] as Dictionary).duplicate(true)
-		new_f["id"] = next_id("frame")
-		# A duplicated frame is an independent copy, not another linked exposure.
-		var copied_layers: Dictionary = {}
+	var source_frame_idx: int = active_frame_idx
+	var new_frame: Dictionary = {"id": next_id("frame"), "layers": {}, "cels": {}}
+	frames.insert(active_frame_idx + 1, new_frame)
+	if duplicate_current and source_frame_idx >= 0 and source_frame_idx < frames.size() - 1:
 		for layer_variant in (asset.get("layers", []) as Array):
 			var layer_id: String = str((layer_variant as Dictionary).get("id", ""))
 			if not layer_id.is_empty():
-				copied_layers[layer_id] = _resolve_cel_map(asset, source_frame_idx, layer_id).duplicate(true)
-		new_f["layers"] = copied_layers
-		new_f["links"] = {}
-	frames.insert(active_frame_idx + 1, new_f)
-	ensure_frame_layers(asset)
+				_set_cel_pixels(asset, source_frame_idx + 1, layer_id, _resolve_cel_map(asset, source_frame_idx, layer_id))
+	else:
+		ensure_frame_layers(asset)
 	set_active_frame(active_frame_idx + 1, false)
 	save_to_disk()
 	state_changed.emit()
@@ -1327,23 +1316,9 @@ func delete_frame(idx: int) -> bool:
 	if frames.size() <= 1 or idx < 0 or idx >= frames.size():
 		return false
 	push_undo()
-	var removed_frame: Dictionary = frames[idx]
-	var removed_id: String = str(removed_frame.get("id", ""))
-	for other_idx in range(frames.size()):
-		if other_idx == idx:
-			continue
-		var other_frame: Dictionary = frames[other_idx]
-		var links: Dictionary = other_frame.get("links", {})
-		for layer_id_variant in links.keys():
-			if str(links[layer_id_variant]) == removed_id:
-				var materialized: Dictionary = _resolve_cel_map(asset, other_idx, str(layer_id_variant)).duplicate(true)
-				links.erase(layer_id_variant)
-				var other_layers: Dictionary = other_frame.get("layers", {})
-				other_layers[str(layer_id_variant)] = materialized
-				other_frame["layers"] = other_layers
-			other_frame["links"] = links
 	var previous_active_idx: int = active_frame_idx
 	frames.remove_at(idx)
+	_prune_cel_contents(asset)
 	if idx < previous_active_idx:
 		active_frame_idx = previous_active_idx - 1
 	elif idx == previous_active_idx:
@@ -1422,19 +1397,22 @@ func resize_active_asset(new_w: int, new_h: int, anchor: String = "center") -> v
 	var dy: int = int(floor(float(ch - old_h) * 0.5)) if anchor == "center" else 0
 	asset["width"] = cw
 	asset["height"] = ch
-	for f in (asset["frames"] as Array):
-		var fl: Dictionary = (f as Dictionary)["layers"]
-		for lid in fl.keys():
-			var old_m: Dictionary = fl[lid]
-			var new_m: Dictionary = {}
-			for k in old_m.keys():
-				var parts: PackedStringArray = str(k).split(",")
-				if parts.size() == 2:
-					var nx: int = int(parts[0]) + dx
-					var ny: int = int(parts[1]) + dy
-					if nx >= 0 and nx < cw and ny >= 0 and ny < ch:
-						new_m["%d,%d" % [nx, ny]] = old_m[k]
-			fl[lid] = new_m
+	var contents: Dictionary = asset.get("cel_contents", {})
+	for content_id_variant in contents.keys():
+		var content_id: String = str(content_id_variant)
+		var old_pixels: Dictionary = contents[content_id]
+		var resized_pixels: Dictionary = {}
+		for pixel_key in old_pixels.keys():
+			var parts: PackedStringArray = str(pixel_key).split(",")
+			if parts.size() != 2:
+				continue
+			var nx: int = int(parts[0]) + dx
+			var ny: int = int(parts[1]) + dy
+			if nx >= 0 and nx < cw and ny >= 0 and ny < ch:
+				resized_pixels["%d,%d" % [nx, ny]] = old_pixels[pixel_key]
+		old_pixels.clear()
+		for resized_key in resized_pixels.keys():
+			old_pixels[resized_key] = resized_pixels[resized_key]
 	for sd in (asset.get("placed_slots", []) as Array):
 		var slot: Dictionary = sd
 		slot["x"] = clampi(int(slot.get("x", 0)) + dx, 0, cw - 1)
