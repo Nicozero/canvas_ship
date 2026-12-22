@@ -21,6 +21,8 @@ func _initialize() -> void:
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_make_unique_preserves_art",
+		"test_legacy_link_chain_migrates_to_shared_content",
+		"test_resize_preserves_shared_content_identity",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
 		"test_malformed_link_cycles_recover_local_pixels",
 		"test_layer_ids_are_repaired_without_losing_cel_data",
@@ -770,5 +772,54 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	_expect(ship_preview.get_pixel(normal_display_pixel.x, normal_display_pixel.y).is_equal_approx(Color("#12AB34")), "assembled ship component render shows the edited pixel")
 	canvas.free()
 	state.finish_edit_slot()
+	return true
+
+
+func test_legacy_link_chain_migrates_to_shared_content() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	while (asset["frames"] as Array).size() > 1:
+		(asset["frames"] as Array).pop_back()
+	asset.erase("cel_contents")
+	var base_frame: Dictionary = asset["frames"][0]
+	base_frame.erase("cels")
+	base_frame["links"] = {}
+	state.set_active_frame(0, false)
+	state.add_frame(false)
+	state.add_frame(false)
+	var frames: Array = asset["frames"]
+	var first: Dictionary = frames[0]
+	var middle: Dictionary = frames[1]
+	var last: Dictionary = frames[2]
+	for frame in frames:
+		(frame as Dictionary).erase("cels")
+		(frame as Dictionary)["layers"] = {layer_id: {}}
+	last["layers"][layer_id] = {"7,8": "#abcdef"}
+	first["links"] = {layer_id: str(middle.get("id", ""))}
+	middle["links"] = {layer_id: str(last.get("id", ""))}
+	state.ensure_frame_layers(asset)
+	var shared_id: String = state._get_cel_content_id(asset, 0, layer_id)
+	_expect(not shared_id.is_empty(), "legacy link chain receives a stable content ID")
+	_expect(shared_id == state._get_cel_content_id(asset, 1, layer_id) and shared_id == state._get_cel_content_id(asset, 2, layer_id), "all legacy chain frames reference the same payload")
+	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("7,8", "")) == "#abcdef", "legacy chain migration preserves the source pixels")
+	state.init_defaults()
+	return true
+
+func test_resize_preserves_shared_content_identity() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["2,3"] = "#abcdef"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "frames share content before resize")
+	var original_id: String = state._get_cel_content_id(asset, 0, layer_id)
+	state.resize_active_asset(40, 40, "center")
+	asset = state.get_active_asset()
+	_expect(state._get_cel_content_id(asset, 0, layer_id) == original_id and state._get_cel_content_id(asset, 1, layer_id) == original_id, "resize retains shared content identity")
+	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("6,7", "")) == "#abcdef", "resize shifts shared pixels once")
+	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("6,7", "")) == "#abcdef", "all frames still resolve the resized shared pixels")
+	state.init_defaults()
 	return true
 
