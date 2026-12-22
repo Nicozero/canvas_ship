@@ -798,6 +798,7 @@ func test_legacy_link_chain_migrates_to_shared_content() -> bool:
 	last["layers"][layer_id] = {"7,8": "#abcdef"}
 	first["links"] = {layer_id: str(middle.get("id", ""))}
 	middle["links"] = {layer_id: str(last.get("id", ""))}
+	asset.erase("cel_contents")
 	state.ensure_frame_layers(asset)
 	var shared_id: String = state._get_cel_content_id(asset, 0, layer_id)
 	_expect(not shared_id.is_empty(), "legacy link chain receives a stable content ID")
