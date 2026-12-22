@@ -277,32 +277,47 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#070b13"))
 	if state == null:
 		return
-	var asset: Dictionary = state.get_active_asset()
+	var context: Dictionary = _component_edit_context()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 
-	# Outer shadow & crisp frame
 	draw_rect(_grid_rect.grow(2.0), Color("#2c3e5e"), false, 2.0)
 	if _checker_tex != null:
 		draw_texture_rect(_checker_tex, _grid_rect, false)
-	if _onion_tex != null:
-		draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
-	if _onion_next_tex != null:
-		draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
-	if _back_slots_tex != null:
-		draw_texture_rect(_back_slots_tex, _grid_rect, false)
-	if _active_layers_tex != null:
-		draw_texture_rect(_active_layers_tex, _grid_rect, false)
-	if _front_slots_tex != null:
-		draw_texture_rect(_front_slots_tex, _grid_rect, false)
+	if not context.is_empty():
+		if _back_slots_tex != null:
+			draw_texture_rect(_back_slots_tex, _grid_rect, false, Color(1.0, 1.0, 1.0, 0.42))
+		var component_rect: Rect2 = _component_display_rect(false)
+		if _onion_tex != null:
+			draw_texture_rect(_onion_tex, component_rect, false, Color(0.25, 0.85, 1.0, 0.22))
+		if _onion_next_tex != null:
+			draw_texture_rect(_onion_next_tex, component_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		if _active_layers_tex != null:
+			draw_texture_rect(_active_layers_tex, component_rect, false)
+		if _mirrored_component_tex != null:
+			draw_texture_rect(_mirrored_component_tex, _component_display_rect(true), false)
+	else:
+		if _onion_tex != null:
+			draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
+		if _onion_next_tex != null:
+			draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
+		if _back_slots_tex != null:
+			draw_texture_rect(_back_slots_tex, _grid_rect, false)
+		if _active_layers_tex != null:
+			draw_texture_rect(_active_layers_tex, _grid_rect, false)
+		if _front_slots_tex != null:
+			draw_texture_rect(_front_slots_tex, _grid_rect, false)
 
-	# Shape drag live preview
+	# Shape drag preview uses component-local pixels, mapped back onto the ship.
 	if _drawing and state.active_tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
 		var preview_pts: Array = _compute_shape_points(state.active_tool, _start_px, _hover_px)
 		var col: Color = Color(state.active_color)
 		col.a = 0.82
 		for pt in preview_pts:
 			var pv: Vector2i = pt
+			if not context.is_empty():
+				pv = _component_local_to_display(pv, _editing_mirror_copy)
 			var pr: Rect2 = Rect2(
 				_grid_rect.position.x + float(pv.x) * _cell_size,
 				_grid_rect.position.y + float(pv.y) * _cell_size,
@@ -310,7 +325,6 @@ func _draw() -> void:
 			)
 			draw_rect(pr, col)
 
-	# Pixel grid overlay
 	if state.show_grid and _cell_size >= 5.0:
 		var grid_col: Color = Color(1.0, 1.0, 1.0, 0.08)
 		for gx in range(1, w):
@@ -320,24 +334,35 @@ func _draw() -> void:
 			var ly: float = _grid_rect.position.y + float(gy) * _cell_size
 			draw_line(Vector2(_grid_rect.position.x, ly), Vector2(_grid_rect.end.x, ly), grid_col, 1.0)
 
-	# Symmetry guide lines
-	if state.get_asset_symmetry(asset, "x"):
-		var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
-		draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
-	if state.get_asset_symmetry(asset, "y"):
-		var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
-		draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
-
-	# Highlight selected placed slot anchor(s)
-	var sel_id: String = str(state.selected_placed_id)
-	if not sel_id.is_empty():
-		var sd: Dictionary = state.get_placed_slot(asset, sel_id)
-		if not sd.is_empty():
-			var ax: int = int(sd.get("x", 0))
-			var ay: int = int(sd.get("y", 0))
-			_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
-			if bool(sd.get("mirror_x", false)):
-				_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
+	if not context.is_empty():
+		var component: Dictionary = context["component"]
+		var component_rect: Rect2 = _component_display_rect(false)
+		if state.get_asset_symmetry(component, "x"):
+			var component_mx: float = component_rect.position.x + component_rect.size.x * 0.5
+			draw_line(Vector2(component_mx, component_rect.position.y), Vector2(component_mx, component_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+		if state.get_asset_symmetry(component, "y"):
+			var component_my: float = component_rect.position.y + component_rect.size.y * 0.5
+			draw_line(Vector2(component_rect.position.x, component_my), Vector2(component_rect.end.x, component_my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+		var selected_slot: Dictionary = context["slot"]
+		_draw_anchor_marker(int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.WARN)
+		if bool(selected_slot.get("mirror_x", false)):
+			_draw_anchor_marker(w - 1 - int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.ACCENT)
+	else:
+		if state.get_asset_symmetry(asset, "x"):
+			var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
+			draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+		if state.get_asset_symmetry(asset, "y"):
+			var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
+			draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+		var sel_id: String = str(state.selected_placed_id)
+		if not sel_id.is_empty():
+			var sd: Dictionary = state.get_placed_slot(asset, sel_id)
+			if not sd.is_empty():
+				var ax: int = int(sd.get("x", 0))
+				var ay: int = int(sd.get("y", 0))
+				_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
+				if bool(sd.get("mirror_x", false)):
+					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
 
 func _draw_anchor_marker(px: int, py: int, color: Color) -> void:
 	var c: Vector2 = Vector2(
