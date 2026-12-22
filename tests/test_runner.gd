@@ -1112,6 +1112,7 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
 	asset = state.get_active_asset()
 	placed = state.get_placed_slot(asset, str(placed.get("id", "")))
+	_expect((asset.get("placed_slots", []) as Array).size() == 1, "metadata fixture has one mounted component")
 	placed["rotation"] = 2
 	placed["animation_mode"] = "reverse"
 	placed["frame_offset"] = 1
