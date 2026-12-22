@@ -323,4 +323,16 @@ The workspace export batch passed the complete Godot 4.8 workflow (run #865). Th
 
 ## Immediate next task
 
-Integrate project Save/Load actions into the workspace through injected ProjectRepository, ProjectDtoAdapter, and asset-normalizer dependencies. Keep legacy DTO normalization outside the editor view, test reload into a fresh session, and ensure the action does not retain stale command history. The production editor remains untouched; physical device validation remains separate.
+The project persistence and export batch passed the full Godot 4.8 workflow (run #876). The Save/Open menu test verified project replacement, stable shared-cel identity, and history clearing; the export and timeline round-trip tests also passed in the same run.
+
+## Progress update — Workspace project persistence
+
+- Added a compact File menu with Save Project and Open Project actions.
+- ProjectRepository, ProjectDtoAdapter, and the legacy asset normalizer are injected into the workspace; the view does not instantiate or own legacy normalization state.
+- Open Project binds a fresh project graph, resets transient session selection, and clears command history to prevent stale commands targeting replaced documents.
+- The default workspace project path is user://projects/dankyanz_project.json; explicit-path save/load methods remain available for app composition and tests.
+- Added a smoke test that saves through the actual File menu, mutates the live graph, opens the saved project, verifies stable shared-cel IDs, and confirms undo history is empty.
+
+## Immediate next task
+
+Implement the currently visible Fill and Pick tools as real canvas operations. Use a reversible fill command, constrain flood fill to the active layer/cel, route color sampling through the active frame, and add deterministic tests for undo/redo and linked-cel behavior before enabling these tools in the toolbar. The production editor remains untouched; physical device validation remains separate.
