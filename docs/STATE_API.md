@@ -181,6 +181,6 @@ Before changing state behavior:
 
 ## Read and mutation boundaries
 
-UI-facing `get_*` methods are read-only. They may return a safe fallback or a locally clamped selection, but they must not normalize the source asset, rewrite selection indices, clear an unresolved edit context, or change the active profile. Normalize project/profile/library/component data at `init_defaults()`, `_apply_bundle()`, and explicit asset-creation/import boundaries. Use mutation methods such as `set_active_frame()` to commit selection changes.
+UI-facing `get_*` methods are read-only. They may return a safe fallback or a locally clamped selection, but they must not normalize the source asset, rewrite selection indices, clear an unresolved edit context, or change the active profile. Normalize project/profile/library/component data at `init_defaults()`, `_apply_bundle()`, and explicit asset-creation/import boundaries. The project-wide ID high-water mark is scanned at both default initialization and bundle load so preset IDs cannot be reused. Use mutation methods such as `set_active_frame()` to commit selection changes.
 
 Undo snapshot creation copies the current asset without writing the playhead into the live asset. Snapshot restoration validates the data dictionary and its profile/component reference before applying it; malformed or stale history entries are ignored.
