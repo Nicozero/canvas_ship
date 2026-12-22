@@ -31,7 +31,7 @@ project.godot
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -53,6 +53,7 @@ project.godot
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/animation_playback_smoke.gd | Verifies that canvas playback advances the editable frame while the independent live preview keeps its own playhead and timing. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
