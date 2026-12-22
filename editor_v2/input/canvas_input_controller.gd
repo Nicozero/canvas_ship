@@ -6,8 +6,10 @@ extends RefCounted
 signal stroke_committed(pixel_count: int, input_callback_usec: int, command_usec: int)
 
 const PixelStrokeCommandScript = preload("res://editor_v2/commands/pixel_stroke_command.gd")
+const PixelFillCommandScript = preload("res://editor_v2/commands/pixel_fill_command.gd")
+const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
 const CANVAS_GESTURE_OWNER: String = "canvas"
-const BRUSH_COLOR: String = "#ffffff"
+var _compositor: RefCounted = AssetCompositorScript.new()
 
 var session: RefCounted
 var history: RefCounted
@@ -97,17 +99,11 @@ func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, c
 	if is_gesture_active() or session == null or history == null:
 		return false
 	var tool: String = str(session.get("active_tool"))
-	if tool != "brush" and tool != "erase":
+	if tool not in ["brush", "erase", "fill", "pick"]:
 		return false
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
-	if asset == null or bool(session.call("is_active_layer_locked")):
+	if asset == null:
 		return false
-	if not bool(session.call("begin_gesture", CANVAS_GESTURE_OWNER)):
-		return false
-
-	_pointer_kind = pointer_kind
-	_gesture_started_usec = Time.get_ticks_usec()
-	_touch_index = touch_index
 	_frame_index = int(session.call("get_active_frame_index"))
 	_layer_id = str(session.get("active_layer_id"))
 	_tool_id = tool
@@ -115,11 +111,26 @@ func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, c
 	_document_width = int(asset.get("width"))
 	_document_height = int(asset.get("height"))
 	_canvas_size = canvas_control.size
+	if _frame_index < 0 or _document_width <= 0 or _document_height <= 0 or _canvas_size.x <= 0.0 or _canvas_size.y <= 0.0:
+		_reset_gesture()
+		return false
+
+	if tool == "pick":
+		return _pick_composite_color(asset, position)
+	if not _is_active_layer_editable(asset):
+		_reset_gesture()
+		return false
+	if tool == "fill":
+		return _apply_fill(asset, position)
+	if not bool(session.call("begin_gesture", CANVAS_GESTURE_OWNER)):
+		_reset_gesture()
+		return false
+
+	_pointer_kind = pointer_kind
+	_gesture_started_usec = Time.get_ticks_usec()
+	_touch_index = touch_index
 	_last_pixel = Vector2i(-1, -1)
 	_pixel_changes.clear()
-	if _frame_index < 0 or _document_width <= 0 or _document_height <= 0 or _canvas_size.x <= 0.0 or _canvas_size.y <= 0.0:
-		cancel_gesture()
-		return false
 	if not _append_position(position):
 		cancel_gesture()
 		return false
@@ -165,7 +176,7 @@ func _position_to_pixel(position: Vector2) -> Vector2i:
 
 
 func _append_pixel(pixel: Vector2i) -> void:
-	var color: String = "" if _tool_id == "erase" else BRUSH_COLOR
+	var color: String = "" if _tool_id == "erase" else str(session.get("active_color"))
 	_pixel_changes.append({
 		"frame_index": _frame_index,
 		"layer_id": _layer_id,
@@ -211,3 +222,61 @@ func _reset_gesture() -> void:
 	_canvas_size = Vector2.ZERO
 	_last_pixel = Vector2i(-1, -1)
 	_pixel_changes.clear()
+
+
+
+func _is_active_layer_editable(asset: RefCounted) -> bool:
+	for layer in (asset.get("layers") as Array):
+		if str((layer as Object).get("id")) == _layer_id:
+			return bool((layer as Object).get("visible")) and not bool((layer as Object).get("locked"))
+	return false
+
+
+func _pick_composite_color(asset: RefCounted, position: Vector2) -> bool:
+	var pixel: Vector2i = _position_to_pixel(position)
+	if pixel.x < 0 or pixel.y < 0:
+		_reset_gesture()
+		return false
+	var image: Image = _compositor.call("render_frame", asset, _frame_index) as Image
+	if image == null or image.is_empty():
+		_reset_gesture()
+		return false
+	var sampled_color: Color = image.get_pixel(pixel.x, pixel.y)
+	if sampled_color.a > 0.05:
+		session.call("set_active_color", "#" + sampled_color.to_html(false))
+	_reset_gesture()
+	return true
+
+
+func _apply_fill(asset: RefCounted, position: Vector2) -> bool:
+	var pixel: Vector2i = _position_to_pixel(position)
+	if pixel.x < 0 or pixel.y < 0:
+		_reset_gesture()
+		return false
+	if not bool(session.call("begin_gesture", CANVAS_GESTURE_OWNER)):
+		_reset_gesture()
+		return false
+	var gesture_start: int = Time.get_ticks_usec()
+	var command: RefCounted = PixelFillCommandScript.new()
+	var configured: bool = bool(command.call(
+		"configure",
+		_frame_index,
+		_layer_id,
+		pixel.x,
+		pixel.y,
+		str(session.get("active_color"))
+	))
+	var committed: bool = false
+	last_command_usec = 0
+	var change_count: int = 0
+	if configured:
+		var command_start: int = Time.get_ticks_usec()
+		committed = bool(history.call("execute", command, asset))
+		last_command_usec = Time.get_ticks_usec() - command_start
+		change_count = int(command.call("get_change_count"))
+	session.call("end_gesture", CANVAS_GESTURE_OWNER)
+	last_stroke_started_usec = gesture_start if committed else 0
+	_reset_gesture()
+	if committed:
+		call_deferred("_emit_stroke_committed", change_count)
+	return true
