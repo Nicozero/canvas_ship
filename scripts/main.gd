@@ -342,6 +342,17 @@ func _notification(what: int) -> void:
 			_save_timer.stop()
 		_flush_project_save()
 
+func _ensure_playtest_overlay() -> PlaytestOverlay:
+	if playtest != null and is_instance_valid(playtest):
+		return playtest
+	playtest = PlaytestOverlay.new()
+	add_child(playtest)
+	playtest.setup(state)
+	return playtest
+
+func _open_playtest_sandbox() -> void:
+	_ensure_playtest_overlay().open_playtest()
+
 func _init_overlays() -> void:
 	ctx_menu = ContextMenu.new()
 	ctx_menu.action_timing_callback = Callable(self, "_record_button_action_duration")
@@ -372,10 +383,6 @@ func _init_overlays() -> void:
 		_show_toast(msg)
 		_queue_sync_all()
 	)
-
-	playtest = PlaytestOverlay.new()
-	add_child(playtest)
-	playtest.setup(state)
 
 	studio_dialog = StudioDialog.new()
 	add_child(studio_dialog)
@@ -884,7 +891,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
 		return
 	# Let the playtest overlay own Escape while it is active.
-	if playtest != null and playtest._running:
+	if playtest != null and is_instance_valid(playtest) and playtest._running:
 		return
 	ctx_menu.close_menu()
 	_radial_tools.close_fan()
@@ -1319,7 +1326,7 @@ func _open_top_menu() -> void:
 		_queue_sync_all()
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
-		{"label": "Playtest Sandbox", "callback": func() -> void: playtest.open_playtest()},
+		{"label": "Playtest Sandbox", "callback": _open_playtest_sandbox},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
 		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
