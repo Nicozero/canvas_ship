@@ -31,7 +31,7 @@ project.godot
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds panels, timeline, canvas host, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, undo/redo, migration, persistence, compositing and JSON operations. |
 | scripts/core/presets.gd | Starter palette, ASCII sprite decoder, slot metadata, premade assets/templates and radial defaults. |
 | scripts/core/theme_factory.gd | Shared theme colors and reusable styling helpers. |

@@ -189,8 +189,10 @@ Work in coherent batches. Each batch should change the real product code, add re
 **Progress note — 2026-12-22**
 
 - Headless Godot 4.8 import, GDScript compilation, regression tests, canvas/radial touch smoke, Playtest smoke, main-scene smoke, and timeline integration smoke are passing in CI.
-- The timeline integration smoke now exercises shared-cel frame selection, active markers, shared borders, and thumbnail refresh across linked frames.
-- The timeline presentation has been extracted into `scripts/ui/timeline_view.gd`; `main.gd` routes editor actions through callbacks.
+- The timeline integration smoke exercises shared-cel frame selection, active markers, shared borders, and thumbnail refresh across linked frames. State regression tests also cover frame clipboard paste, independent cel content, exposure timing, and undo.
+- Timeline presentation is extracted into `scripts/ui/timeline_view.gd`; `main.gd` routes editor actions through callbacks.
+- Frame-strip and inspector controls are reused when their visible data is unchanged. Canvas composite/onion refreshes use render signatures, with explicit invalidation for in-place pixel changes.
+- Brush interpolation and committed shape stamping avoid intermediate point arrays; preview geometry still uses point arrays.
 - Physical Android/desktop acceptance, complete manual workflows, independent scroll ergonomics, and broader destructive-operation end-to-end coverage remain outstanding.
 
 ### Batch C — Animation authoring and directional movement
