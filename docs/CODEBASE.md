@@ -4,7 +4,7 @@ This guide describes the repository as inspected in Godot 4.8. It is a code-navi
 
 ## Runtime flow
 
-The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and opens scenes/main.tscn, whose root script constructs the Asset Studio UI at runtime.
+The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and preloads scenes/main.tscn in the background. Selecting R&D opens the already-loaded PackedScene; the editor then initializes its canvas first and spreads frame-strip, timeline, inspector and preview construction over separate frames. The editor emits startup_completed after those views are usable, and AndroidTestReporter records the menu-tap-to-ready duration.
 
 ```text
 project.godot
@@ -31,10 +31,10 @@ project.godot
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
 | scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, records startup/navigation checks and runtime performance samples, and writes reports/android/latest_report.md plus per-scene PNGs. |
 | scenes/main_menu.tscn | Main menu scene root. |
-| scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings overlay, and editor navigation. |
+| scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings and loading overlays, background-preloads the editor scene, and reports menu-tap-to-ready timing. |
 | scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Initial synchronization is staged across frames: canvas first, then frame strip, timeline, inspector and preview. Emits startup_completed with menu-tap-to-ready duration. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
