@@ -1011,6 +1011,17 @@ func _build_layers_list() -> void:
 		)
 		hb.add_child(eye_b)
 
+		var lock_b: Button = Button.new()
+		var is_locked: bool = bool(ld.get("locked", false))
+		lock_b.text = "🔒" if is_locked else "🔓"
+		lock_b.tooltip_text = "Unlock layer" if is_locked else "Lock layer against pixel edits"
+		lock_b.custom_minimum_size = Vector2(36, 38)
+		ThemeFactory.style_button(lock_b, is_locked, ThemeFactory.WARN, 13, 2, 2)
+		lock_b.pressed.connect(func() -> void:
+			state.set_layer_locked(layer_id, not bool(ld.get("locked", false)))
+		)
+		hb.add_child(lock_b)
+
 		var sel_b: Button = Button.new()
 		sel_b.text = str(ld.get("name", "Layer %d" % (i + 1)))
 		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
