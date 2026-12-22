@@ -190,7 +190,8 @@ func _position_to_pixel(position: Vector2) -> Vector2i:
 	)
 	var scale_factor: float = base_scale * maxf(float(session.get("zoom")), 0.0001)
 	var rendered_size: Vector2 = Vector2(_document_width, _document_height) * scale_factor
-	var image_origin: Vector2 = (_canvas_size - rendered_size) * 0.5 + (session.get("pan") as Vector2)
+	var pan_offset: Vector2 = session.get("pan")
+	var image_origin: Vector2 = (_canvas_size - rendered_size) * 0.5 + pan_offset
 	var local_position: Vector2 = position - image_origin
 	if local_position.x < 0.0 or local_position.y < 0.0 or local_position.x >= rendered_size.x or local_position.y >= rendered_size.y:
 		return Vector2i(-1, -1)
@@ -241,7 +242,7 @@ func _begin_pan(pointer_kind: String, touch_index: int, position: Vector2, butto
 	_touch_index = touch_index
 	_pan_button_index = button_index
 	_pan_start_position = position
-	_pan_start_offset = session.get("pan") as Vector2
+	_pan_start_offset = session.get("pan")
 	return true
 
 
