@@ -326,6 +326,11 @@ func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 func has_cel_pixels(asset: Dictionary, frame_idx: int, layer_id: String) -> bool:
 	return not _resolve_cel_map(asset, frame_idx, layer_id).is_empty()
 
+## Returns an isolated copy of a cel's pixels for read-only UI operations.
+## Mutating the returned dictionary never changes the asset's stored cel content.
+func get_cel_pixels_copy(asset: Dictionary, frame_idx: int, layer_id: String) -> Dictionary:
+	return _resolve_cel_map(asset, frame_idx, layer_id).duplicate(true)
+
 func copy_active_cel() -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
