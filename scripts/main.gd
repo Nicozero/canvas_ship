@@ -1547,7 +1547,7 @@ func _open_frame_menu() -> void:
 		for layer_variant in asset.get("layers", []):
 			var layer: Dictionary = layer_variant
 			var layer_id: String = str(layer.get("id", ""))
-			copied_layers[layer_id] = state._resolve_cel_map(asset, fi, layer_id).duplicate(true)
+			copied_layers[layer_id] = state.get_cel_pixels_copy(asset, fi, layer_id)
 		state.clipboard_frame = {
 			"layers": copied_layers,
 			"duration_ticks": state.get_frame_exposure_ticks(frames[fi])
@@ -1606,7 +1606,7 @@ func _open_frame_menu() -> void:
 		{"label": "Reverse Frame Order", "disabled": frames.size() <= 1, "callback": func() -> void: state.reverse_frames()},
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
 		{"label": "Make Active Layer Cel Unique", "disabled": state.is_active_layer_locked(asset) or not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
-		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty() or state.is_active_layer_locked(asset), "callback": cb_clear_cel},
+		{"label": "Clear Active Layer Cel", "disabled": not state.has_cel_pixels(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))) or state.is_active_layer_locked(asset), "callback": cb_clear_cel},
 		{"label": "Copy Active Layer Cel", "callback": cb_copy_cel},
 		{"label": "Paste Active Layer Cel", "disabled": state.clipboard_cel.is_empty() or state.is_active_layer_locked(asset), "callback": cb_paste_cel},
 		{"label": "Copy Frame", "callback": cb_copy},
