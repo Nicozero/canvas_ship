@@ -89,6 +89,19 @@ Required behavior:
 - Legacy projects migrate to stable cel-content IDs without changing rendered pixels.
 - Selection and navigation must keep the active frame/cel visible without fighting manual scrolling.
 
+## Canvas and preview playback
+
+Playback follows Aseprite's separation between the main sprite editor and its Preview Window:
+
+- The main Play/Pause controls advance the actual editable canvas playhead and frame selection. The frame-strip play control is an equivalent canvas playback control.
+- Canvas playback obeys the selected Loop, Once, or Ping-Pong mode. Manually selecting a frame stops canvas playback at that frame.
+- The floating live preview has an independent playhead and clock. While visible, it loops continuously and does not start, stop, or rewind when canvas playback or frame selection changes.
+- The preview uses the previewed asset's own FPS and per-frame exposure durations. When editing a mounted component, it previews the assembled ship using the ship's frames and timing rather than the component's timing.
+- The preview's sync control is the explicit operation that aligns its playhead with the current canvas frame (or the ship frame while editing a mounted component).
+- Hiding the preview pauses its background work; reopening it resumes from its own playhead. Collapsing its image does not couple it to canvas playback.
+
+The Playtest Sandbox remains a separate gameplay test tool and is opened from the Studio menu, not from the animation Play button.
+
 ## Component and ship editing
 
 Keep three separate entities:
