@@ -103,24 +103,37 @@ func update_frame_pixels(asset: Dictionary, frame_idx: int, target: Image, point
 		})
 	var width: int = target.get_width()
 	var height: int = target.get_height()
+	# Reuse 1x1 RGBA8 scratch images. Normal blending delegates to Image.blend_rect
+	# so its exact alpha rounding matches the full renderer; non-normal modes write
+	# each layer result back through RGBA8 between layers, matching set_pixel().
+	var source_pixel: Image = Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	var destination_pixel: Image = Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
 	for point_variant in points:
 		var point: Vector2i = point_variant
 		if point.x < 0 or point.y < 0 or point.x >= width or point.y >= height:
 			continue
 		var pixel_key: String = "%d,%d" % [point.x, point.y]
-		var destination: Color = Color(0.0, 0.0, 0.0, 0.0)
+		destination_pixel.set_pixel(0, 0, Color(0.0, 0.0, 0.0, 0.0))
 		for layer_data in composite_layers:
 			var pixel_map: Dictionary = layer_data["pixels"]
 			var hex_color: String = str(pixel_map.get(pixel_key, ""))
 			if hex_color.is_empty():
 				continue
 			var source: Color = Color(hex_color)
-			var source_alpha: float = source.a * float(layer_data["opacity"])
+			var opacity: float = float(layer_data["opacity"])
+			var blend_mode: String = str(layer_data["blend_mode"])
+			if blend_mode == "normal":
+				source.a *= opacity
+				source_pixel.set_pixel(0, 0, source)
+				destination_pixel.blend_rect(source_pixel, Rect2i(0, 0, 1, 1), Vector2i.ZERO)
+				continue
+			var source_alpha: float = source.a * opacity
 			if source_alpha <= 0.0:
 				continue
+			var destination: Color = destination_pixel.get_pixel(0, 0)
 			var destination_alpha: float = destination.a
 			var blended_rgb: Color = source
-			match str(layer_data["blend_mode"]):
+			match blend_mode:
 				"multiply":
 					blended_rgb = Color(destination.r * source.r, destination.g * source.g, destination.b * source.b, 1.0)
 				"screen":
@@ -139,15 +152,15 @@ func update_frame_pixels(asset: Dictionary, frame_idx: int, target: Image, point
 					)
 			var output_alpha: float = source_alpha + destination_alpha * (1.0 - source_alpha)
 			if output_alpha <= 0.0:
-				destination = Color(0.0, 0.0, 0.0, 0.0)
+				destination_pixel.set_pixel(0, 0, Color(0.0, 0.0, 0.0, 0.0))
 				continue
 			var output_rgb: Color = (
 				destination * (destination_alpha * (1.0 - source_alpha)) +
 				source * (source_alpha * (1.0 - destination_alpha)) +
 				blended_rgb * (destination_alpha * source_alpha)
 			) / output_alpha
-			destination = Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha)
-		target.set_pixel(point.x, point.y, destination)
+			destination_pixel.set_pixel(0, 0, Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha))
+		target.set_pixel(point.x, point.y, destination_pixel.get_pixel(0, 0))
 
 func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
 	state.ensure_frame_layers(asset)
