@@ -284,6 +284,39 @@ func add_empty_frame(frame_id: String, content_ids_by_layer: Dictionary, insert_
 	return true
 
 
+## Duplicates an exposure while sharing the same stable cel IDs until the user chooses Make Unique.
+func duplicate_frame(source_frame_id: String, duplicate_frame_id: String, insert_index: int = -1) -> bool:
+	var source_index: int = get_frame_index(source_frame_id)
+	if source_index < 0 or duplicate_frame_id.is_empty() or get_frame_index(duplicate_frame_id) >= 0:
+		return false
+	if insert_index < -1 or (insert_index >= 0 and insert_index > frames.size()):
+		return false
+	var duplicate_dto: Dictionary = (frames[source_index] as Object).call("to_dto")
+	duplicate_dto["id"] = duplicate_frame_id
+	var duplicate_exposure: RefCounted = FrameExposureScript.new()
+	if not bool(duplicate_exposure.call("load_dto", duplicate_dto)):
+		return false
+	var target_index: int = source_index + 1 if insert_index < 0 else insert_index
+	frames.insert(target_index, duplicate_exposure)
+	if frame_idx >= target_index:
+		frame_idx += 1
+	return true
+
+
+func get_frame_duration(frame_id: String) -> int:
+	var frame_index: int = get_frame_index(frame_id)
+	if frame_index < 0:
+		return 0
+	return int((frames[frame_index] as Object).get("duration_ticks"))
+
+
+func set_frame_duration(frame_id: String, duration_ticks: int) -> bool:
+	var frame_index: int = get_frame_index(frame_id)
+	if frame_index < 0:
+		return false
+	return bool((frames[frame_index] as Object).call("set_duration_ticks", duration_ticks))
+
+
 ## Removes a frame and prunes only cel payloads that have no remaining exposures.
 func remove_frame(frame_id: String) -> bool:
 	if frames.size() <= 1 or frame_id.is_empty():
