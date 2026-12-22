@@ -4,6 +4,10 @@ extends RefCounted
 ## if the primary file is missing, malformed, or fails domain validation.
 
 const AssetDocumentScript = preload("res://editor_v2/domain/asset_document.gd")
+const ProjectDocumentScript = preload("res://editor_v2/domain/project_document.gd")
+
+const ASSET_DTO_FORMAT: String = "dankyanz.editor_v2.asset.v1"
+const PROJECT_DTO_FORMAT: String = "dankyanz.editor_v2.project.v1"
 
 func save_document(path: String, document: RefCounted) -> Dictionary:
 	if path.is_empty() or document == null:
@@ -13,6 +17,11 @@ func save_document(path: String, document: RefCounted) -> Dictionary:
 		return {"ok": false, "error": "Document validation failed: %s" % str(validation_errors)}
 
 	var dto: Dictionary = document.call("to_dto")
+	if dto.is_empty():
+		return {"ok": false, "error": "Document did not produce a valid DTO."}
+	var document_format: String = str(dto.get("format", ""))
+	if document_format not in [ASSET_DTO_FORMAT, PROJECT_DTO_FORMAT]:
+		return {"ok": false, "error": "Unsupported Editor v2 document format."}
 	var json_text: String = JSON.stringify(dto)
 	var temp_path: String = path + ".tmp"
 	var backup_path: String = path + ".bak"
@@ -56,7 +65,8 @@ func save_document(path: String, document: RefCounted) -> Dictionary:
 	return {
 		"ok": true,
 		"bytes": json_text.to_utf8_buffer().size(),
-		"document_id": str(document.get("id")),
+		"document_id": str(dto.get("id", "")),
+		"document_format": document_format,
 	}
 
 
@@ -99,10 +109,23 @@ func _load_from_path(path: String) -> Dictionary:
 	if typeof(parser.data) != TYPE_DICTIONARY:
 		return {"ok": false, "error": "Document root must be a JSON object."}
 
-	var document: RefCounted = AssetDocumentScript.new()
-	if not bool(document.call("load_dto", parser.data as Dictionary)):
+	var dto: Dictionary = parser.data as Dictionary
+	var document_format: String = str(dto.get("format", ""))
+	var document: RefCounted
+	match document_format:
+		ASSET_DTO_FORMAT:
+			document = AssetDocumentScript.new()
+		PROJECT_DTO_FORMAT:
+			document = ProjectDocumentScript.new()
+		_:
+			return {"ok": false, "error": "Unsupported Editor v2 document format."}
+	if not bool(document.call("load_dto", dto)):
 		return {"ok": false, "error": "Document graph or DTO version is invalid."}
-	return {"ok": true, "document": document}
+	return {
+		"ok": true,
+		"document": document,
+		"document_format": document_format,
+	}
 
 
 func _remove_file_if_present(path: String) -> bool:
