@@ -78,6 +78,7 @@ var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
+var _frame_thumbnail_cache: Dictionary = {}
 var _timeline_scroll: ScrollContainer
 var _timeline_rows: VBoxContainer
 var _timeline_frame_buttons: Array[Button] = []
@@ -767,9 +768,15 @@ func _rebuild_frame_strip() -> void:
 		thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var frame_image: Image = state.render_asset_frame_image(asset, i)
-		if frame_image != null and not frame_image.is_empty():
-			thumbnail.texture = ImageTexture.create_from_image(frame_image)
+		var cache_key: String = _get_frame_thumbnail_cache_key(asset, frame_data)
+		if _frame_thumbnail_cache.has(cache_key):
+			thumbnail.texture = _frame_thumbnail_cache[cache_key] as Texture2D
+		else:
+			var frame_image: Image = state.render_asset_frame_image(asset, i)
+			if frame_image != null and not frame_image.is_empty():
+				var frame_texture: ImageTexture = ImageTexture.create_from_image(frame_image)
+				_frame_thumbnail_cache[cache_key] = frame_texture
+				thumbnail.texture = frame_texture
 		fb.add_child(thumbnail)
 
 		if is_act:
@@ -1641,9 +1648,34 @@ func _on_redo() -> void:
 		_show_toast("Redone")
 
 func _on_pixels_modified() -> void:
+	# Cel dictionaries are edited in place, so their content IDs do not change
+	# while drawing. Invalidate thumbnails here, after the committed stroke.
+	_frame_thumbnail_cache.clear()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
 	_refresh_preview_texture()
+
+func _get_frame_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary) -> String:
+	var layer_signature: Array = []
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		layer_signature.append([
+			str(layer.get("id", "")),
+			bool(layer.get("visible", true)),
+			float(layer.get("opacity", 1.0)),
+			str(layer.get("blend_mode", "normal"))
+		])
+	var cel_signature: Dictionary = frame_data.get("cels", {})
+	return "%s:%s:%d:%d:%d:%d:%d:%d" % [
+		str(asset.get("id", "")),
+		str(frame_data.get("id", "")),
+		int(asset.get("width", 32)),
+		int(asset.get("height", 32)),
+		hash(cel_signature),
+		hash(layer_signature),
+		hash(asset.get("placed_slots", [])),
+		hash(frame_data.get("duration_ticks", 1))
+	]
 
 func _on_radial_tool_action(tool_id: String) -> void:
 	match tool_id:
