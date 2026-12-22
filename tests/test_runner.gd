@@ -22,6 +22,7 @@ func _initialize() -> void:
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
 		"test_layer_blend_modes_composite_and_persist",
+		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1214,6 +1215,33 @@ func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	_expect(not bool(duplicated_layer.get("locked", true)), "duplicating a locked layer creates an unlocked editable copy")
 	state.init_defaults()
 	return true
+
+func test_pixel_canvas_flood_fill_region_and_boundaries() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var pixels: Dictionary = state.get_active_pixel_map(asset)
+	pixels.clear()
+	# Enclose a 3x3 empty region with a solid border so the expected fill is exact.
+	for x in range(1, 6):
+		pixels["%d,1" % x] = "#000000"
+		pixels["%d,5" % x] = "#000000"
+	for y in range(1, 6):
+		pixels["1,%d" % y] = "#000000"
+		pixels["5,%d" % y] = "#000000"
+	var canvas = PixelCanvasScript.new()
+	canvas.setup(state)
+	canvas._begin_stroke_context(asset)
+	canvas._flood_fill(Vector2i(2, 2), "#00ff00")
+	for y in range(2, 5):
+		for x in range(2, 5):
+			_expect(str(pixels.get("%d,%d" % [x, y], "")) == "#00ff00", "flood fill colors enclosed cell %d,%d" % [x, y])
+	_expect(str(pixels.get("0,0", "")) == "", "flood fill does not cross the enclosing border")
+	_expect(str(pixels.get("1,2", "")) == "#000000", "flood fill preserves boundary pixels")
+	canvas._clear_stroke_context()
+	canvas.free()
+	state.init_defaults()
+	return true
+
 
 func test_pixel_canvas_rejects_brush_strokes_on_locked_layers() -> bool:
 	state.init_defaults()
