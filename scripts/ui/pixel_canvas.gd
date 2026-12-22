@@ -371,24 +371,30 @@ func _draw() -> void:
 		if _back_slots_tex != null:
 			draw_texture_rect(_back_slots_tex, _grid_rect, false, Color(1.0, 1.0, 1.0, 0.42))
 		var component_rect: Rect2 = _component_display_rect(false)
-		if _onion_tex != null:
-			draw_texture_rect(_onion_tex, component_rect, false, Color(0.25, 0.85, 1.0, 0.22))
-		if _onion_next_tex != null:
-			draw_texture_rect(_onion_next_tex, component_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		for onion_index in range(_onion_prev_layers.size() - 1, -1, -1):
+			var previous_layer: Dictionary = _onion_prev_layers[onion_index]
+			draw_texture_rect(previous_layer["texture"], component_rect, false, Color(0.25, 0.85, 1.0, float(previous_layer["alpha"])))
+		for onion_index in range(_onion_next_layers.size() - 1, -1, -1):
+			var next_layer: Dictionary = _onion_next_layers[onion_index]
+			draw_texture_rect(next_layer["texture"], component_rect, false, Color(1.0, 0.45, 0.22, float(next_layer["alpha"])))
 		if _active_layers_tex != null:
 			draw_texture_rect(_active_layers_tex, component_rect, false)
 		var mirrored_rect: Rect2 = _component_display_rect(true)
-		if _mirrored_onion_tex != null:
-			draw_texture_rect(_mirrored_onion_tex, mirrored_rect, false, Color(0.25, 0.85, 1.0, 0.22))
-		if _mirrored_onion_next_tex != null:
-			draw_texture_rect(_mirrored_onion_next_tex, mirrored_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		for onion_index in range(_mirrored_onion_prev_layers.size() - 1, -1, -1):
+			var mirrored_previous: Dictionary = _mirrored_onion_prev_layers[onion_index]
+			draw_texture_rect(mirrored_previous["texture"], mirrored_rect, false, Color(0.25, 0.85, 1.0, float(mirrored_previous["alpha"])))
+		for onion_index in range(_mirrored_onion_next_layers.size() - 1, -1, -1):
+			var mirrored_next: Dictionary = _mirrored_onion_next_layers[onion_index]
+			draw_texture_rect(mirrored_next["texture"], mirrored_rect, false, Color(1.0, 0.45, 0.22, float(mirrored_next["alpha"])))
 		if _mirrored_component_tex != null:
 			draw_texture_rect(_mirrored_component_tex, mirrored_rect, false)
 	else:
-		if _onion_tex != null:
-			draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
-		if _onion_next_tex != null:
-			draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
+		for onion_index in range(_onion_prev_layers.size() - 1, -1, -1):
+			var previous_layer: Dictionary = _onion_prev_layers[onion_index]
+			draw_texture_rect(previous_layer["texture"], _grid_rect, false, Color(0.25, 0.85, 1.0, float(previous_layer["alpha"])))
+		for onion_index in range(_onion_next_layers.size() - 1, -1, -1):
+			var next_layer: Dictionary = _onion_next_layers[onion_index]
+			draw_texture_rect(next_layer["texture"], _grid_rect, false, Color(1.0, 0.45, 0.22, float(next_layer["alpha"])))
 		if _back_slots_tex != null:
 			draw_texture_rect(_back_slots_tex, _grid_rect, false)
 		if _active_layers_tex != null:
