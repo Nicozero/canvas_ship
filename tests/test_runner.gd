@@ -1280,6 +1280,7 @@ func test_pixel_canvas_texture_refresh_signature() -> bool:
 	var opacity_signature: String = canvas._get_texture_refresh_signature()
 	_expect(opacity_signature != initial_signature, "layer opacity invalidates the composite texture signature")
 	state.onion_skin = true
+	state.onion_skin_prev_frames = 1
 	_expect(canvas._get_texture_refresh_signature() != opacity_signature, "onion-skin settings invalidate overlay texture signatures")
 	var frames: Array = asset.get("frames", [])
 	if frames.size() < 2:
@@ -1287,7 +1288,7 @@ func test_pixel_canvas_texture_refresh_signature() -> bool:
 		asset = state.get_active_asset()
 		frames = asset.get("frames", [])
 	state.set_active_frame(0, false)
-	state.share_active_cel_with_frames([1])
+	_expect(state.share_active_cel_with_frames([1]) > 0, "onion signature fixture shares the source cel with a neighbor")
 	state.set_active_frame(1, false)
 	var shared_onion_signature: String = canvas._get_texture_refresh_signature()
 	state.set_active_frame(0, false)
