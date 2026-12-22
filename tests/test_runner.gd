@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_premade_template_clone_is_independent_and_custom",
 		"test_layer_lock_blocks_pixel_and_cel_mutations",
 		"test_layer_opacity_compositing_and_merge_safety",
+		"test_undo_restores_editor_selection_and_tool",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1208,6 +1209,26 @@ func test_pixel_canvas_rejects_brush_strokes_on_locked_layers() -> bool:
 	canvas._pointer_down(screen_point)
 	_expect(not canvas._drawing and not state.get_active_pixel_map(asset).has("2,2"), "locked layer rejects brush input without changing pixels")
 	canvas.free()
+	state.init_defaults()
+	return true
+
+
+func test_undo_restores_editor_selection_and_tool() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	asset["placed_slots"] = [{"id": "placed_test", "slot_type": "accessory", "item_id": "test_part", "x": 4, "y": 4}]
+	state.selected_placed_id = "placed_test"
+	state.active_tool = "rect"
+	state.push_undo()
+	asset["placed_slots"].clear()
+	state.selected_placed_id = ""
+	state.active_tool = "erase"
+	_expect(state.undo(), "undo succeeds for editor selection snapshot")
+	_expect(str(state.selected_placed_id) == "placed_test", "undo restores selected placed slot")
+	_expect(str(state.active_tool) == "rect", "undo restores active tool")
+	_expect(state.redo(), "redo succeeds for editor selection snapshot")
+	_expect(str(state.selected_placed_id) == "", "redo restores cleared slot selection")
+	_expect(str(state.active_tool) == "erase", "redo restores changed active tool")
 	state.init_defaults()
 	return true
 
