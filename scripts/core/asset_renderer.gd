@@ -7,12 +7,10 @@ var state: RefCounted
 func setup(studio_state: RefCounted) -> void:
 	state = studio_state
 
-func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String, pixel_map: Dictionary) -> Image:
+func make_layer_image(asset: Dictionary, pixel_map: Dictionary) -> Image:
 	var width: int = int(asset.get("width", 32))
 	var height: int = int(asset.get("height", 32))
 	var image: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
-	if asset.get("frames", []).is_empty():
-		return image
 	for key in pixel_map.keys():
 		var parts: PackedStringArray = str(key).split(",")
 		if parts.size() != 2:
