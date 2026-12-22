@@ -1547,6 +1547,10 @@ func _on_pixels_modified() -> void:
 	# lightweight indicators immediate, but debounce artwork-heavy dependent views.
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
+	# Slot dragging also emits pixels_modified; refresh its editable row only on release.
+	if _inspector_tab == "slots" and state.active_tool == "slot_move":
+		_inspector_view.invalidate_structure()
+		_rebuild_inspector()
 	if _frame_strip_view != null and _frame_strip_view.frame_thumbnail_count() != frames.size():
 		_rebuild_frame_strip()
 	_queue_pixel_dependent_view_refresh(asset)
@@ -1560,6 +1564,8 @@ func _queue_pixel_dependent_view_refresh(asset: Dictionary) -> void:
 	var asset_id: String = str(asset.get("id", ""))
 	if asset_id != _pending_pixel_refresh_asset_id:
 		_pending_pixel_refresh_frames.clear()
+		_pending_pixel_preview_refresh = false
+		_pending_pixel_onion_refresh = false
 		_pending_pixel_refresh_asset_id = asset_id
 	var active_layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(active_layer.get("id", ""))
