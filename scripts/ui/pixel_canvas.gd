@@ -23,6 +23,7 @@ var _drawing: bool = false
 var _panning: bool = false
 var _dragging_slot: bool = false
 var _slot_drag_refresh_pending: bool = false
+var _active_layer_refresh_pending: bool = false
 var _last_px: Vector2i = Vector2i(-1, -1)
 var _start_px: Vector2i = Vector2i(-1, -1)
 var _hover_px: Vector2i = Vector2i(-1, -1)
@@ -325,6 +326,18 @@ func _update_cached_texture(existing: ImageTexture, img: Image) -> ImageTexture:
 	return existing
 
 func _refresh_active_layer_texture() -> void:
+	# Brush input can arrive many times in one frame. Rendering the complete
+	# layer composite for every event repeats the same expensive work, so keep
+	# pixel edits immediate and coalesce only the visual refresh.
+	if state == null or _active_layer_refresh_pending:
+		return
+	_active_layer_refresh_pending = true
+	call_deferred("_flush_active_layer_texture_refresh")
+
+func _flush_active_layer_texture_refresh() -> void:
+	if not _active_layer_refresh_pending:
+		return
+	_active_layer_refresh_pending = false
 	if state == null:
 		return
 	if not _component_edit_context().is_empty():
@@ -716,8 +729,9 @@ func _pointer_down(pos: Vector2) -> void:
 		state.push_undo()
 		_flood_fill(px, str(state.active_color))
 		_drawing = false
-		state.save_to_disk()
 		_refresh_active_layer_texture()
+		_flush_active_layer_texture_refresh()
+		state.save_to_disk()
 		pixels_modified.emit()
 		return
 
@@ -816,9 +830,11 @@ func _pointer_up(_pos: Vector2) -> void:
 		for pt in pts:
 			_stamp_pixel(pt, str(state.active_color))
 		_refresh_active_layer_texture()
+		_flush_active_layer_texture_refresh()
 		state.save_to_disk()
 		pixels_modified.emit()
 	elif _undo_pushed_for_stroke:
+		_flush_active_layer_texture_refresh()
 		state.save_to_disk()
 		pixels_modified.emit()
 	_drawing = false
