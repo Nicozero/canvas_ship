@@ -196,9 +196,9 @@ func _image_difference_ratio(first: Image, second: Image) -> float:
 	var total_pixels: int = first.get_width() * first.get_height()
 	for y in range(first.get_height()):
 		for x in range(first.get_width()):
-			if first.get_pixel(x, y).get_luminance() - second.get_pixel(x, y).get_luminance() > 0.025:
-				changed_pixels += 1
-			elif absf(first.get_pixel(x, y).get_luminance() - second.get_pixel(x, y).get_luminance()) > 0.025:
+			var first_luminance: float = first.get_pixel(x, y).get_luminance()
+			var second_luminance: float = second.get_pixel(x, y).get_luminance()
+			if absf(first_luminance - second_luminance) > 0.025:
 				changed_pixels += 1
 	return float(changed_pixels) / float(total_pixels)
 
