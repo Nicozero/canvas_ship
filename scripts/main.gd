@@ -85,6 +85,7 @@ var _frame_buttons: Array[Button] = []
 var _frame_active_marks: Array[Label] = []
 var _frame_thumbnails: Array[TextureRect] = []
 var _frame_panel_styles: Array[StyleBoxFlat] = []
+var _frame_strip_structure_signature: String = ""
 var _frame_thumbnail_cache: Dictionary = {}
 var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_view: TimelineView
@@ -736,15 +737,67 @@ func _sync_radials() -> void:
 	_radial_tools.configure("tools", "left", TOOL_ITEMS, state.radial_config.get("tools", {}), state.active_tool, dist, show_l)
 	_radial_pal.configure("palette", "right", pal_items, state.radial_config.get("palette", {}), state.active_color, dist, show_l)
 
+func _get_frame_strip_structure_signature(asset: Dictionary) -> String:
+	var frame_signature: Array = []
+	for frame_variant in asset.get("frames", []):
+		var frame: Dictionary = frame_variant
+		frame_signature.append([
+			str(frame.get("id", "")),
+			hash(frame.get("cels", {})),
+			state.get_frame_exposure_ticks(frame)
+		])
+	var layer_signature: Array = []
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		layer_signature.append([
+			str(layer.get("id", "")),
+			bool(layer.get("visible", true)),
+			float(layer.get("opacity", 1.0)),
+			str(layer.get("blend_mode", "normal"))
+		])
+	var slot_signature: Array = []
+	for slot_variant in asset.get("placed_slots", []):
+		var slot: Dictionary = slot_variant
+		slot_signature.append([
+			str(slot.get("id", "")),
+			str(slot.get("slot_type", "")),
+			str(slot.get("item_id", "")),
+			int(slot.get("x", 0)),
+			int(slot.get("y", 0)),
+			bool(slot.get("visible", true)),
+			int(slot.get("rotation", 0)),
+			bool(slot.get("mirror_x", false)),
+			str(slot.get("z_order", "front")),
+			str(slot.get("animation_mode", "sync")),
+			int(slot.get("frame_offset", 0))
+		])
+	return str(hash([
+		str(asset.get("id", "")),
+		int(asset.get("width", 32)),
+		int(asset.get("height", 32)),
+		int(asset.get("fps", 8)),
+		state.active_layer_idx,
+		_inspector_tab,
+		frame_signature,
+		layer_signature,
+		slot_signature
+	]))
+
 func _rebuild_frame_strip() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var signature: String = _get_frame_strip_structure_signature(asset)
+	if signature == _frame_strip_structure_signature and _frame_buttons.size() == frames.size():
+		_update_frame_strip_playback_button()
+		_update_frame_strip_selection()
+		return
+	_frame_strip_structure_signature = signature
 	for c in _frame_scroll_box.get_children():
 		c.queue_free()
 	_frame_buttons.clear()
 	_frame_active_marks.clear()
 	_frame_thumbnails.clear()
 	_frame_panel_styles.clear()
-	var asset: Dictionary = state.get_active_asset()
-	var frames: Array = asset.get("frames", [])
 	_update_frame_strip_playback_button()
 	for i in range(frames.size()):
 		var frame_data: Dictionary = frames[i]
@@ -1461,10 +1514,19 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
 		{"label": "Merge Down", "disabled": idx >= layers.size() - 1 or merge_locked, "callback": func() -> void: state.merge_layer_down(idx)},
-		{"label": "Flip Horizontal", "disabled": layer_locked, "callback": func() -> void: state.flip_active_layer(true)},
-		{"label": "Flip Vertical", "disabled": layer_locked, "callback": func() -> void: state.flip_active_layer(false)},
+		{"label": "Flip Horizontal", "disabled": layer_locked, "callback": func() -> void:
+			_invalidate_frame_strip_render_cache()
+			state.flip_active_layer(true)
+		},
+		{"label": "Flip Vertical", "disabled": layer_locked, "callback": func() -> void:
+			_invalidate_frame_strip_render_cache()
+			state.flip_active_layer(false)
+		},
 		{"type": "header", "label": "Shift Layer 1px"},
-		{"type": "dpad", "disabled": layer_locked, "callback": func(dv: Vector2i) -> void: state.shift_active_layer(dv.x, dv.y)},
+		{"type": "dpad", "disabled": layer_locked, "callback": func(dv: Vector2i) -> void:
+			_invalidate_frame_strip_render_cache()
+			state.shift_active_layer(dv.x, dv.y)
+		},
 		{"type": "divider"},
 		{"type": "danger", "label": "Delete Layer", "disabled": layers.size() <= 1, "callback": func() -> void: state.delete_layer(idx)},
 	]
@@ -1487,6 +1549,8 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		state.save_to_disk()
 		_pixel_canvas.refresh_textures()
 		_refresh_preview_texture()
+		_invalidate_frame_strip_render_cache()
+		_rebuild_frame_strip()
 		_sync_obj_bar()
 		_rebuild_inspector()
 	var cb_mirror: Callable = func() -> void:
@@ -1596,11 +1660,18 @@ func _open_canvas_context_menu(global_pos: Vector2) -> void:
 	ctx_menu.open_menu(global_pos, entries)
 
 # ---------- ACTION CALLBACKS ----------
+func _invalidate_frame_strip_render_cache() -> void:
+	_frame_strip_structure_signature = ""
+	_frame_thumbnail_cache.clear()
+	_asset_thumbnail_cache.clear()
+
 func _on_undo() -> void:
+	_invalidate_frame_strip_render_cache()
 	if state.undo():
 		_show_toast("Undone")
 
 func _on_redo() -> void:
+	_invalidate_frame_strip_render_cache()
 	if state.redo():
 		_show_toast("Redone")
 
