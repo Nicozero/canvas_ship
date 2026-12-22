@@ -233,14 +233,12 @@ func _begin_press(position: Vector2) -> void:
 func _move_press(position: Vector2) -> void:
 	if not _pressing:
 		return
-	_press_curr = position
 	var delta := position - _press_start
 	if delta.length() >= swipe_distance:
 		_swiping = true
 		_swipe_item_id = _item_for_swipe(delta)
 	else:
 		_swiping = false
-		_swipe_dir = ""
 		_swipe_item_id = ""
 	queue_redraw()
 
@@ -284,7 +282,6 @@ func _end_press(position: Vector2) -> void:
 		_fan_open = not _fan_open
 		_rebuild_fan_buttons()
 	_swiping = false
-	_swipe_dir = ""
 	_swipe_item_id = ""
 	queue_redraw()
 
