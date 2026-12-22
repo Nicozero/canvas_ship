@@ -411,9 +411,9 @@ func _on_toggle_gyro() -> void:
 	_gyro_input = Vector2.ZERO
 	if _gyro_enabled:
 		_calibrate_gyro(false)
-		_show_gyro_notice("Gyro control ON — tilt to steer.")
+		_show_gyro_notice("Tilt control ON — tilt the device to steer.")
 	else:
-		_show_gyro_notice("Gyro control OFF.")
+		_show_gyro_notice("Tilt control OFF.")
 	_refresh_buttons()
 
 func _on_calibrate_gyro() -> void:
@@ -429,7 +429,7 @@ func _calibrate_gyro(show_notice: bool) -> void:
 	_gyro_neutral = Input.get_accelerometer()
 	_gyro_input = Vector2.ZERO
 	if show_notice:
-		_show_gyro_notice("Gyro calibrated. Hold the device in your neutral position.")
+		_show_gyro_notice("Accelerometer calibrated. Hold the device in its neutral position.")
 
 func _show_gyro_notice(message: String) -> void:
 	_hud_lbl.text = message
@@ -465,7 +465,7 @@ func _refresh_buttons() -> void:
 	ThemeFactory.style_button(_scale_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
 	_speed_btn.text = "BG %d×" % int(_bg_speed)
 	ThemeFactory.style_button(_speed_btn, false, ThemeFactory.ACCENT, 11, 4, 4)
-	_gyro_btn.text = "Gyro: %s" % ("ON" if _gyro_enabled else "OFF")
+	_gyro_btn.text = "Tilt: %s" % ("ON" if _gyro_enabled else "OFF")
 	ThemeFactory.style_button(_gyro_btn, _gyro_enabled, ThemeFactory.ACCENT_WARM, 10, 3, 4)
 	_gyro_calibrate_btn.text = "Calibrate"
 	_gyro_calibrate_btn.disabled = not _gyro_available
