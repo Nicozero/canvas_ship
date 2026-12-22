@@ -26,6 +26,9 @@ func _initialize() -> void:
 		"test_frame_clipboard_state_api",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
+		"test_state_queries_do_not_mutate_editor_selection",
+		"test_state_snapshot_rejects_malformed_payloads",
+		"test_id_counter_restores_from_project_data",
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
@@ -1509,6 +1512,61 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 	_expect(state.redo(), "redo succeeds for editor selection snapshot")
 	_expect(str(state.selected_placed_id) == "", "redo restores cleared slot selection")
 	_expect(str(state.active_tool) == "erase", "redo restores changed active tool")
+	state.init_defaults()
+	return true
+
+
+func test_state_queries_do_not_mutate_editor_selection() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.active_layer_idx = 999
+	var selected_layer: Dictionary = state.get_active_layer_dict(asset)
+	_expect(not selected_layer.is_empty(), "layer query safely resolves an out-of-range selection")
+	_expect(state.active_layer_idx == 999, "layer query does not rewrite the stored selection")
+	state.active_frame_idx = 999
+	var selected_frame: Dictionary = state.get_active_frame_dict(asset)
+	_expect(not selected_frame.is_empty(), "frame query safely resolves an out-of-range selection")
+	_expect(state.active_frame_idx == 999, "frame query does not rewrite the stored playhead")
+	_expect(int(asset.get("frame_idx", 0)) == 0, "frame query does not write frame_idx into the asset")
+	var empty_asset: Dictionary = {"frames": []}
+	_expect(state.get_active_frame_dict(empty_asset).is_empty(), "frame query safely handles an empty frame array")
+	state.active_profile_id = "missing_profile"
+	_expect(not state.get_active_asset().is_empty(), "invalid active profile has a read-only fallback asset")
+	_expect(state.active_profile_id == "missing_profile", "asset query does not rewrite an invalid profile selection")
+	state.active_profile_id = "ship"
+	state.editing_slot = {"edit_mode": "library", "slot_type": "gun", "item_id": "missing_item"}
+	var editing_slot_before: Dictionary = state.editing_slot.duplicate(true)
+	_expect(not state.get_active_asset().is_empty(), "unresolved edit target falls back without crashing")
+	_expect(state.editing_slot == editing_slot_before, "asset query does not silently clear an unresolved edit session")
+	state.init_defaults()
+	return true
+
+func test_state_snapshot_rejects_malformed_payloads() -> bool:
+	state.init_defaults()
+	var before: Dictionary = state.get_active_asset().duplicate(true)
+	state._apply_snapshot({})
+	state._apply_snapshot({"data": []})
+	state._apply_snapshot({"is_slot": true, "data": before})
+	_expect(state.get_active_asset() == before, "malformed snapshots do not mutate the active asset")
+	state.init_defaults()
+	return true
+
+func test_id_counter_restores_from_project_data() -> bool:
+	state.init_defaults()
+	state._apply_bundle({"id_counter": 900})
+	_expect(state._id_counter >= 900, "persisted ID counter is restored from project data")
+	var generated_id: String = state.next_id("test")
+	_expect(generated_id.ends_with("_901"), "next ID advances beyond the restored counter")
+	var legacy_profiles: Dictionary = state.profiles.duplicate(true)
+	var ship: Dictionary = legacy_profiles["ship"]
+	ship["id"] = "legacy_123_975"
+	legacy_profiles["ship"] = ship
+	state._apply_bundle({
+		"profiles": legacy_profiles,
+		"profile_order": state.profile_order.duplicate(),
+		"active_profile_id": "ship",
+	})
+	_expect(state._id_counter >= 975, "legacy project IDs advance the counter when no counter field exists")
 	state.init_defaults()
 	return true
 
