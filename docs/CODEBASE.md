@@ -100,6 +100,6 @@ godot --headless --path . --script res://tests/test_runner.gd
 
 The README states that the regression runner exits non-zero when a check fails. Check the current CI workflow for the exact automated job matrix.
 
-## Compatibility note
+## Persistence naming
 
-The current project display name is DANKYANZ in project.godot and the main menu. The persistence constant in state.gd still uses user://starforge_studio_v1.json. This is a legacy save filename; changing it casually could make existing local saves appear to be missing.
+Local editor state is stored at `user://dankyanz_studio_v1.json`. This filename is specific to the current DANKYANZ identity. JSON import still recognizes the previous `starforge.*` format identifiers so older development exports remain importable.
