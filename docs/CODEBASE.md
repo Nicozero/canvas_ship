@@ -56,7 +56,7 @@ project.godot
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
-| tests/button_visual_smoke.gd | Renders normal, hover, pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
+| tests/button_visual_smoke.gd | Renders normal, hover, mouse-pressed, touch-pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
