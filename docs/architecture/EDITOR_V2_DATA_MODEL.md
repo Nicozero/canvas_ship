@@ -149,6 +149,17 @@ Nested component attachments are not recursive in this first pass. The composito
 
 ## First workspace view
 
-`editor_v2/views/editor_workspace.tscn` is an isolated Control-based workspace shell. It binds an EditorSession and CommandHistory, presents the canvas preview, tool buttons, layer list, frame strip, and immediate undo/redo actions. It does not yet replace `scenes/main.tscn` or implement canvas pointer drawing.
+\`editor_v2/views/editor_workspace.tscn\` is an isolated Control-based Editor v2 workspace; it does not yet replace \`scenes/main.tscn\`.
 
-The view rebuilds frame/layer controls only when their stable-ID structure changes and rerenders pixels only when the active profile/frame changes or a command completes. UI controls use touch-sized buttons and keyboard/gamepad focus. `tests/editor_v2_workspace_smoke.gd` checks portrait and landscape geometry plus action routing.
+The workspace now supports:
+
+- Mouse/touch brush and erase strokes, four-connected fill, composite color picking, and a session-level active color.
+- Reversible Make Unique, layer visibility/lock, frame/layer reorder and removal, shared-cel frame duplication, and 1–24 tick frame durations.
+- Duration-aware looping playback and adjacent-frame onion-skin references. Playback is transient and does not create history commands; onion overlays are separate from the current image and export path.
+- Project Save/Open through the repository/DTO adapter and selected-frame PNG export through \`AssetCompositor\`.
+- Bounded frame-texture caching. Pixel edits and compositing changes invalidate the cache; playback and onion-skin navigation reuse cached textures.
+- Touch-sized controls, scrollable layer/timeline regions, and responsive portrait/landscape layouts.
+
+\`EditorSession\` owns transient tool/color, playback, onion-skin, zoom/pan, and selection state; these UI states are not serialized as asset content. Stable frame/layer/cel IDs remain in the domain documents.
+
+The workspace still needs a pixel-accurate zoom/pan viewport, optional pixel grid, keyboard shortcuts, and final integration into the production main scene. Headless coverage includes \`editor_v2_canvas_input_smoke.gd\`, \`editor_v2_fill_command_smoke.gd\`, \`editor_v2_make_unique_smoke.gd\`, \`editor_v2_layer_flags_smoke.gd\`, \`editor_v2_timeline_structure_smoke.gd\`, \`editor_v2_frame_timing_smoke.gd\`, and \`editor_v2_animation_preview_smoke.gd\`. Physical Android touch/display latency remains a separate acceptance check.
