@@ -193,7 +193,12 @@ func make_cel_unique(frame_index: int, layer_id: String, new_content_id: String)
 func set_cel_content_id(frame_index: int, layer_id: String, content_id: String) -> bool:
 	if frame_index < 0 or frame_index >= frames.size() or layer_id.is_empty():
 		return false
-	if not cel_contents.has(content_id):
+	var layer_exists: bool = false
+	for layer in layers:
+		if str((layer as Object).get("id")) == layer_id:
+			layer_exists = true
+			break
+	if not layer_exists or not cel_contents.has(content_id):
 		return false
 	var old_content_id: String = get_cel_content_id(frame_index, layer_id)
 	if old_content_id.is_empty():
