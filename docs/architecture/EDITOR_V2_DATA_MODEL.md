@@ -76,9 +76,13 @@ The Editor v2 DTO stores frame-to-cel IDs and one cel payload dictionary. It omi
 
 The component fixture carries its migrated custom library into the restored state so mounted-instance rendering is compared with the same source asset.
 
+## Completed architecture gates
+
+The DTO adapter passed all six reference fixtures with JSON-normalized document-field/reference parity and identical rendered frame bytes. The reversible command/history layer and repository persistence service are implemented and covered by headless tests. The create/draw/undo/redo/save/reload/export vertical slice also passes in Godot 4.8 CI (PR #80, workflow run 754). The production UI and state model remain unchanged; this evidence does not approve UI cutover or replace physical-device validation.
+
 ## Next architecture gate
 
-The DTO adapter must pass all six fixtures with exact document-field/reference parity and identical rendered frame bytes. After that, implement a command/history layer and a repository service around the typed graph. Only then begin the create/draw/undo/save/reload vertical slice; no production UI cutover yet.
+Begin Phase 3 with timeline operations expressed as reversible commands. Preserve stable frame/layer/cel IDs and shared-cel references; add behavior tests for frame and layer creation, deletion, reordering, exposure duration, Make Unique, and transaction-safe undo/redo. Do not implement UI wiring until the domain command semantics and persistence round-trips pass.
 
 
 ## Command and history prototype
