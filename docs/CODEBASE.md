@@ -4,7 +4,7 @@ This guide describes the repository as inspected in Godot 4.8. It is a code-navi
 
 ## Runtime flow
 
-The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and preloads scenes/main.tscn in the background. Selecting R&D opens the already-loaded PackedScene; the editor then initializes its canvas first and spreads frame-strip, timeline, inspector and preview construction over separate frames. The editor emits startup_completed after those views are usable, and AndroidTestReporter records the menu-tap-to-ready duration.
+The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and preloads scenes/main.tscn in the background. Selecting R&D opens the already-loaded PackedScene; the editor then initializes its canvas first and spreads frame-strip, timeline, inspector and preview construction over separate frames. The editor emits startup_completed after those views are usable, records phase durations for state loading, workspace construction and each initial view, and avoids compositing the initial canvas twice. AndroidTestReporter records both total menu-tap-to-ready duration and the phase breakdown.
 
 ```text
 project.godot
