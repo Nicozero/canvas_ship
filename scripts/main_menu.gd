@@ -114,7 +114,7 @@ func _build_menu() -> void:
 	play_button.pressed.connect(_open_play)
 	actions.add_child(play_button)
 
-	var editor_button := _make_menu_button("R&D  ·  EDITOR", false, ThemeFactory.ACCENT, 58)
+	var editor_button := _make_menu_button("R&D (EDITOR)", false, ThemeFactory.ACCENT, 58)
 	editor_button.pressed.connect(_open_editor)
 	actions.add_child(editor_button)
 
