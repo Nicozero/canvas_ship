@@ -926,25 +926,28 @@ func _open_cel_share_menu(anchor: Control) -> void:
 	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
 	var shared_frames: Array[int] = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id)
+	var layer_locked: bool = state.is_layer_locked(asset, layer_id)
 	var menu: PopupMenu = PopupMenu.new()
 	add_child(menu)
 	menu.add_item("Copy Cel", -4)
 	menu.add_item("Paste Cel", -5)
-	menu.set_item_disabled(1, state.clipboard_cel.is_empty())
+	menu.set_item_disabled(1, state.clipboard_cel.is_empty() or state.is_active_layer_locked(asset))
 	menu.add_separator()
 	if frames.size() > 1:
 		menu.add_item("Share this cel with all frames", -1)
-		menu.set_item_disabled(menu.item_count - 1, shared_frames.size() >= frames.size() - 1)
+		menu.set_item_disabled(menu.item_count - 1, layer_locked or shared_frames.size() >= frames.size() - 1)
 		for frame_index in range(frames.size()):
 			if frame_index == state.active_frame_idx:
 				continue
 			var already_shared: bool = shared_frames.has(frame_index)
 			menu.add_item(("✓ " if already_shared else "") + "Share with Frame %d" % (frame_index + 1), frame_index + 1)
-			menu.set_item_disabled(menu.item_count - 1, already_shared)
+			menu.set_item_disabled(menu.item_count - 1, layer_locked or already_shared)
 	if state.is_cel_linked(asset, state.active_frame_idx, layer_id):
 		menu.add_separator()
 		menu.add_item("Make Unique (preserve artwork)", -2)
+		menu.set_item_disabled(menu.item_count - 1, layer_locked)
 	menu.add_item("Clear Active Cel", -3)
+	menu.set_item_disabled(menu.item_count - 1, layer_locked)
 	menu.id_pressed.connect(func(choice: int) -> void:
 		if choice == -4:
 			_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
@@ -1017,6 +1020,18 @@ func _build_layers_list() -> void:
 		)
 		hb.add_child(eye_b)
 
+		var lock_b: Button = Button.new()
+		var layer_id: String = str(ld.get("id", ""))
+		var is_locked: bool = bool(ld.get("locked", false))
+		lock_b.text = "🔒" if is_locked else "🔓"
+		lock_b.tooltip_text = "Unlock layer" if is_locked else "Lock layer against pixel edits"
+		lock_b.custom_minimum_size = Vector2(36, 38)
+		ThemeFactory.style_button(lock_b, is_locked, ThemeFactory.WARN, 13, 2, 2)
+		lock_b.pressed.connect(func() -> void:
+			state.set_layer_locked(layer_id, not bool(ld.get("locked", false)))
+		)
+		hb.add_child(lock_b)
+
 		var sel_b: Button = Button.new()
 		sel_b.text = str(ld.get("name", "Layer %d" % (i + 1)))
 		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -1033,7 +1048,6 @@ func _build_layers_list() -> void:
 
 		var link_b: Button = Button.new()
 		var active_frame: int = state.active_frame_idx
-		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
 		link_b.text = "Shared…" if cel_linked else "Cel…"
 		link_b.tooltip_text = "Copy, paste, share, make unique, or clear this cel"
@@ -1375,7 +1389,7 @@ func _open_frame_menu() -> void:
 		for layer_variant in asset.get("layers", []):
 			var layer_data: Dictionary = layer_variant
 			var layer_id: String = str(layer_data.get("id", ""))
-			if not layer_id.is_empty():
+			if not layer_id.is_empty() and not state.is_layer_locked(asset, layer_id):
 				state._set_cel_pixels(asset, target_index, layer_id, copied_layers.get(layer_id, {}).duplicate(true))
 		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
 		state._prune_cel_contents(asset)
@@ -1412,10 +1426,10 @@ func _open_frame_menu() -> void:
 		{"label": "Duplicate Entire Sequence", "callback": func() -> void: state.duplicate_frame_sequence()},
 		{"label": "Reverse Frame Order", "disabled": frames.size() <= 1, "callback": func() -> void: state.reverse_frames()},
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
-		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
-		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty(), "callback": cb_clear_cel},
+		{"label": "Make Active Layer Cel Unique", "disabled": state.is_active_layer_locked(asset) or not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
+		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty() or state.is_active_layer_locked(asset), "callback": cb_clear_cel},
 		{"label": "Copy Active Layer Cel", "callback": cb_copy_cel},
-		{"label": "Paste Active Layer Cel", "disabled": state.clipboard_cel.is_empty(), "callback": cb_paste_cel},
+		{"label": "Paste Active Layer Cel", "disabled": state.clipboard_cel.is_empty() or state.is_active_layer_locked(asset), "callback": cb_paste_cel},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
@@ -1435,15 +1449,17 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 			state.rename_layer(idx, new_nm)
 			_show_toast("Layer → %s" % new_nm)
 		studio_dialog.open_rename("Rename Layer", cur_nm, on_layer_renamed)
+	var layer_locked: bool = bool((layers[idx] as Dictionary).get("locked", false))
+	var merge_locked: bool = layer_locked or (idx < layers.size() - 1 and bool((layers[idx + 1] as Dictionary).get("locked", false)))
 	var entries: Array = [
 		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
 		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
-		{"label": "Merge Down", "disabled": idx >= layers.size() - 1, "callback": func() -> void: state.merge_layer_down(idx)},
-		{"label": "Flip Horizontal", "callback": func() -> void: state.flip_active_layer(true)},
-		{"label": "Flip Vertical", "callback": func() -> void: state.flip_active_layer(false)},
+		{"label": "Merge Down", "disabled": idx >= layers.size() - 1 or merge_locked, "callback": func() -> void: state.merge_layer_down(idx)},
+		{"label": "Flip Horizontal", "disabled": layer_locked, "callback": func() -> void: state.flip_active_layer(true)},
+		{"label": "Flip Vertical", "disabled": layer_locked, "callback": func() -> void: state.flip_active_layer(false)},
 		{"type": "header", "label": "Shift Layer 1px"},
-		{"type": "dpad", "callback": func(dv: Vector2i) -> void: state.shift_active_layer(dv.x, dv.y)},
+		{"type": "dpad", "disabled": layer_locked, "callback": func(dv: Vector2i) -> void: state.shift_active_layer(dv.x, dv.y)},
 		{"type": "divider"},
 		{"type": "danger", "label": "Delete Layer", "disabled": layers.size() <= 1, "callback": func() -> void: state.delete_layer(idx)},
 	]

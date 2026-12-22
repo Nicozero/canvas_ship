@@ -116,7 +116,7 @@ The redesign must retain:
 - [x] Mark every frame that references the selected cel content in the frame strip.
 
 ### Phase 2 — Timeline-first editing
-- [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.
+- [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, direct frame/layer selection, and layer locking.
 - [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
 - [x] Keep frame/playhead selection separate from cel selection.
 - [x] Add cel actions for Copy, Paste as independent artwork, sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.

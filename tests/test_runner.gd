@@ -17,6 +17,8 @@ func _initialize() -> void:
 		"test_asset_browser_search_matches_name_and_id",
 		"test_library_usage_protects_mounted_and_referenced_assets",
 		"test_premade_template_clone_is_independent_and_custom",
+		"test_layer_lock_blocks_pixel_and_cel_mutations",
+		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
@@ -1157,6 +1159,54 @@ func test_premade_template_clone_is_independent_and_custom() -> bool:
 	_expect(str(state._resolve_cel_map(clone, 0, source_layer_id).get("2,2", "")) == "#abcdef", "template copy preserves the source artwork")
 	state._resolve_cel_map(clone, 0, source_layer_id)["3,3"] = "#123456"
 	_expect(not state._resolve_cel_map(premade, 0, source_layer_id).has("3,3"), "editing the custom template copy does not modify the premade source")
+	state.init_defaults()
+	return true
+
+
+func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.get_active_pixel_map(asset)["2,2"] = "#abcdef"
+	_expect(state.set_layer_locked(layer_id, true), "layer can be locked")
+	_expect(state.is_layer_locked(asset, layer_id) and state.is_active_layer_locked(asset), "layer lock state is queryable")
+	var before: Dictionary = state.get_active_pixel_map(asset).duplicate(true)
+	_expect(not state.clear_active_cel(), "locked layer cannot clear its active cel")
+	var share_targets: Array[int] = [1]
+	_expect(state.share_active_cel_with_frames(share_targets) == 0, "locked layer cannot change cel sharing references")
+	_expect(not state.link_active_cel_to_frame(1), "legacy share entry point also respects layer locks")
+	_expect(state.copy_active_cel(), "locked layer can still be copied")
+	_expect(not state.paste_active_cel(), "locked layer cannot paste a cel")
+	state.flip_active_layer(true)
+	state.shift_active_layer(1, 0)
+	_expect(state.get_active_pixel_map(asset) == before, "flip and shift leave locked layer pixels unchanged")
+	_expect(state.set_layer_locked(layer_id, false), "layer can be unlocked")
+	_expect(not state.is_active_layer_locked(asset), "unlocked layer permits pixel edits")
+	state.add_layer()
+	var new_layer: Dictionary = state.get_active_layer_dict(asset)
+	_expect(not bool(new_layer.get("locked", true)), "new layers start unlocked")
+	state.set_layer_locked(layer_id, true)
+	state.duplicate_layer(1)
+	var duplicated_layer: Dictionary = state.get_active_layer_dict(asset)
+	_expect(not bool(duplicated_layer.get("locked", true)), "duplicating a locked layer creates an unlocked editable copy")
+	state.init_defaults()
+	return true
+
+func test_pixel_canvas_rejects_brush_strokes_on_locked_layers() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var canvas = PixelCanvasScript.new()
+	canvas.size = Vector2(320, 320)
+	canvas.setup(state)
+	var screen_point: Vector2 = canvas._grid_rect.position + Vector2(2.5, 2.5) * canvas._cell_size
+	state.set_layer_locked(layer_id, true)
+	state.active_tool = "brush"
+	canvas._pointer_down(screen_point)
+	_expect(not canvas._drawing and not state.get_active_pixel_map(asset).has("2,2"), "locked layer rejects brush input without changing pixels")
+	canvas.free()
 	state.init_defaults()
 	return true
 
