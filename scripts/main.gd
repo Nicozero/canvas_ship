@@ -18,6 +18,7 @@ const StudioDialog = preload("res://scripts/ui/studio_dialog.gd")
 const TimelineView = preload("res://scripts/ui/timeline_view.gd")
 const FrameStripView = preload("res://scripts/ui/frame_strip_view.gd")
 const InspectorView = preload("res://scripts/ui/inspector_view.gd")
+const PerformanceOverlay = preload("res://scripts/ui/performance_overlay.gd")
 
 const SYNC_HEADER := StudioState.UI_HEADER
 const SYNC_RADIALS := StudioState.UI_RADIALS
@@ -56,6 +57,11 @@ var studio_dialog: StudioDialog
 var _sync_all_pending: bool = false
 var _sync_domains_pending: int = 0
 var _sync_domains_queued: bool = false
+var _performance_overlay: PerformanceOverlay
+var _perf_full_sync_count: int = 0
+var _perf_scoped_sync_count: int = 0
+var _perf_last_sync_ms: float = 0.0
+var _perf_max_sync_ms: float = 0.0
 
 # Restarted on each save request; one JSON write occurs after edits settle.
 var _save_timer: Timer
@@ -146,9 +152,25 @@ func _ready() -> void:
 
 	_init_overlays()
 	_build_ui()
+	_setup_performance_overlay()
 	resized.connect(_apply_layout_orientation)
 	_apply_layout_orientation()
 	_sync_all()
+
+func _setup_performance_overlay() -> void:
+	if not OS.is_debug_build():
+		return
+	_performance_overlay = PerformanceOverlay.new()
+	_performance_overlay.setup(Callable(self, "_get_performance_snapshot"))
+	add_child(_performance_overlay)
+
+func _get_performance_snapshot() -> Dictionary:
+	return {
+		"full_sync_count": _perf_full_sync_count,
+		"scoped_sync_count": _perf_scoped_sync_count,
+		"last_sync_ms": _perf_last_sync_ms,
+		"max_sync_ms": _perf_max_sync_ms
+	}
 
 ## Debounce repeated persistence requests while keeping the state model scene-tree independent.
 func _queue_project_save() -> void:
@@ -644,6 +666,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey:
 		return
 	var key_event: InputEventKey = event
+	if key_event.pressed and not key_event.echo and key_event.keycode == KEY_F3 and _performance_overlay != null:
+		_performance_overlay.toggle_overlay()
+		get_viewport().set_input_as_handled()
+		return
 	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
 		return
 	# Let the playtest overlay own Escape while it is active.
@@ -744,8 +770,11 @@ func _flush_queued_sync_domains() -> void:
 		return
 	var domains: int = _sync_domains_pending
 	_sync_domains_pending = 0
-	if not is_inside_tree():
+	if domains == 0 or not is_inside_tree():
 		return
+	var sync_started_usec: int = Time.get_ticks_usec() if _performance_overlay != null else 0
+	if _performance_overlay != null:
+		_perf_scoped_sync_count += 1
 	if (domains & SYNC_HEADER) != 0:
 		_sync_header()
 	if (domains & SYNC_RADIALS) != 0:
@@ -769,6 +798,9 @@ func _flush_queued_sync_domains() -> void:
 		_refresh_preview_texture()
 	if (domains & SYNC_LAYOUT) != 0:
 		_apply_layout_orientation()
+	if _performance_overlay != null:
+		_perf_last_sync_ms = float(Time.get_ticks_usec() - sync_started_usec) / 1000.0
+		_perf_max_sync_ms = maxf(_perf_max_sync_ms, _perf_last_sync_ms)
 
 func _sync_header() -> void:
 	var asset: Dictionary = state.get_active_asset()
@@ -790,6 +822,9 @@ func _sync_header() -> void:
 			_edit_bullet_chip.text = "Bullet: %s" % str(bullet_item.get("name", "Pulse"))
 
 func _sync_all() -> void:
+	var sync_started_usec: int = Time.get_ticks_usec() if _performance_overlay != null else 0
+	if _performance_overlay != null:
+		_perf_full_sync_count += 1
 	_sync_header()
 	_sync_radials()
 	_sync_obj_bar()
@@ -799,6 +834,9 @@ func _sync_all() -> void:
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
 	_apply_layout_orientation()
+	if _performance_overlay != null:
+		_perf_last_sync_ms = float(Time.get_ticks_usec() - sync_started_usec) / 1000.0
+		_perf_max_sync_ms = maxf(_perf_max_sync_ms, _perf_last_sync_ms)
 
 func _sync_radials() -> void:
 	var dist: float = float(state.radial_config.get("swipe_distance", 38.0))
@@ -1063,6 +1101,11 @@ func _open_top_menu() -> void:
 			{"label": "Land", "value": "landscape"},
 		], "callback": cb_layout},
 	]
+	if _performance_overlay != null:
+		entries.insert(4, {
+			"label": "Performance Diagnostics (F3)",
+			"callback": func() -> void: _performance_overlay.toggle_overlay()
+		})
 	ctx_menu.open_menu(_top_more_btn.get_global_rect().end, entries)
 
 func _open_frame_menu() -> void:

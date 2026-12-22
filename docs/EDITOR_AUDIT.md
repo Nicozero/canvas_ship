@@ -98,7 +98,7 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 
 ## Validation limitations
 
-Godot 4.8 CI confirms headless import, script compilation, regression tests, and smoke checks. It does not establish Android gyro calibration, touch ergonomics, actual frame-time performance, memory behavior on constrained devices, export/install correctness, or thermal behavior. Those require target-device testing and profiling.
+Godot 4.8 CI confirms headless import, script compilation, regression tests, and smoke checks. A debug-only Performance Diagnostics overlay now exposes FPS, process/physics time, static memory, object/node counts, render calls/primitives, and full/scoped editor sync timing. It provides measurements on the device but does not itself establish acceptable Android gyro calibration, touch ergonomics, frame-time performance, memory behavior, export/install correctness, or thermal behavior; those still require target-device testing.
 
 ## Decision
 
