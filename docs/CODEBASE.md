@@ -29,7 +29,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, records startup/navigation checks and runtime performance samples, and writes reports/android/latest_report.md plus per-scene PNGs. |
+| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, and the editor performance snapshot. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
 | scenes/main.tscn | Asset Studio scene root. |
