@@ -172,14 +172,14 @@ func init_defaults() -> void:
 	redo_stack.clear()
 	for profile_variant in profiles.values():
 		if typeof(profile_variant) == TYPE_DICTIONARY:
-			ensure_frame_layers(profile_variant)
+			_normalize_asset_tree(profile_variant)
 	for slot_type in libraries.keys():
 		var items_variant: Variant = libraries[slot_type]
 		if typeof(items_variant) != TYPE_ARRAY:
 			continue
 		for item_variant in items_variant:
 			if typeof(item_variant) == TYPE_DICTIONARY:
-				ensure_frame_layers(item_variant)
+				_normalize_asset_tree(item_variant)
 	_advance_id_counter_from_value(profiles)
 	_advance_id_counter_from_value(libraries)
 
@@ -637,6 +637,21 @@ func make_active_cel_unique() -> bool:
 func unlink_active_cel() -> bool:
 	return make_active_cel_unique()
 
+## Normalizes an asset and all mounted instance overrides at load/import boundaries.
+## Do not call this from hot UI query paths.
+func _normalize_asset_tree(asset: Dictionary) -> void:
+	ensure_frame_layers(asset)
+	var slots_variant: Variant = asset.get("placed_slots", [])
+	if typeof(slots_variant) != TYPE_ARRAY:
+		return
+	for slot_variant in slots_variant:
+		if typeof(slot_variant) != TYPE_DICTIONARY:
+			continue
+		var override_variant: Variant = (slot_variant as Dictionary).get("asset_override", {})
+		if typeof(override_variant) == TYPE_DICTIONARY and not (override_variant as Dictionary).is_empty():
+			_normalize_asset_tree(override_variant)
+
+
 func ensure_frame_layers(asset: Dictionary) -> void:
 	if not asset.has("width"):
 		asset["width"] = 32
@@ -722,8 +737,6 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			slot_data["animation_mode"] = "sync"
 		slot_data["frame_offset"] = int(slot_data.get("frame_offset", 0))
 		var override_variant: Variant = slot_data.get("asset_override", {})
-		if typeof(override_variant) == TYPE_DICTIONARY and not (override_variant as Dictionary).is_empty():
-			ensure_frame_layers(override_variant)
 	layers = asset["layers"]
 	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
@@ -845,21 +858,21 @@ func _apply_snapshot(snap: Dictionary) -> void:
 			if placed_slot.is_empty():
 				return
 			# Normalize the detached copy only after its target has been validated.
-			ensure_frame_layers(data)
+			_normalize_asset_tree(data)
 			placed_slot["asset_override"] = data
 		else:
 			var slot_type: String = str(ref.get("slot_type", ""))
 			var item_id: String = str(ref.get("item_id", ""))
 			if find_library_item(slot_type, item_id).is_empty():
 				return
-			ensure_frame_layers(data)
+			_normalize_asset_tree(data)
 			_replace_library_item(slot_type, item_id, data)
 		editing_slot = ref.duplicate(true)
 	else:
 		var profile_id: String = str(snap.get("profile_id", ""))
 		if profile_id.is_empty() or not profiles.has(profile_id) or typeof(profiles[profile_id]) != TYPE_DICTIONARY:
 			return
-		ensure_frame_layers(data)
+		_normalize_asset_tree(data)
 		profiles[profile_id] = data
 		active_profile_id = profile_id
 		editing_slot = {}
@@ -2029,17 +2042,17 @@ func _apply_bundle(d: Dictionary) -> void:
 		_id_counter = maxi(_id_counter, int(persisted_id_counter))
 	for profile_variant in profiles.values():
 		if typeof(profile_variant) == TYPE_DICTIONARY:
-			ensure_frame_layers(profile_variant)
+			_normalize_asset_tree(profile_variant)
 	for slot_type in libraries.keys():
 		var items_variant: Variant = libraries[slot_type]
 		if typeof(items_variant) != TYPE_ARRAY:
 			continue
 		for item_variant in items_variant:
 			if typeof(item_variant) == TYPE_DICTIONARY:
-				ensure_frame_layers(item_variant)
+				_normalize_asset_tree(item_variant)
 	for template_variant in custom_templates:
 		if typeof(template_variant) == TYPE_DICTIONARY:
-			ensure_frame_layers(template_variant)
+			_normalize_asset_tree(template_variant)
 	_advance_id_counter_from_value(profiles)
 	_advance_id_counter_from_value(libraries)
 	_advance_id_counter_from_value(custom_templates)
