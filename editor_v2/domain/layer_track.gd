@@ -13,7 +13,7 @@ func load_dto(dto: Dictionary) -> bool:
 	if next_id.is_empty():
 		return false
 	id = next_id
-	name = str(dto.get("name", "Layer")).strip_edges()
+	name = str(dto.get("name", "Layer")).strip_edges().left(48)
 	if name.is_empty():
 		name = "Layer"
 	visible = bool(dto.get("visible", true))
