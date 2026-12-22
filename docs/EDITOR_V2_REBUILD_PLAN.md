@@ -443,6 +443,16 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 - Smoke coverage now checks focus/selection changes, undo/redo, RGBA8 compositor output, asset DTO round-trip, and full project repository save/reload.
 - Added the layer-inspector smoke to CI. Godot 4.8 workflow run #1214 passed, including all Editor v2 tests, 471 legacy regression tests, responsive layout, and main-scene smoke.
 
+## Progress update — compact Editor v2 workspace
+
+- Added a single vertical scroll region around the side inspector so layer rows and property controls no longer force the canvas below the viewport.
+- Compact portrait layouts keep the canvas and inspector stacked; the inspector becomes vertically scrollable instead of imposing its full content height.
+- Compact landscape layouts hide the separate header, move header and timeline actions into the horizontally scrollable toolbar, and retain the frame strip.
+- Responsive breakpoints use the actual viewport rectangle rather than the workspace Control's potentially overflowed size.
+- Preserved 44 px touch targets and verified panel bounds at 360×640, 320×568, 640×360, and 568×320, plus the existing 720×1280 and 1280×720 sizes.
+- Full Godot 4.8 workflow run #1239 passed: all Editor v2 checks, 471 regression tests, touch/multitouch, performance and input-latency smoke tests, responsive production layout, and main-scene smoke.
+
 ## Immediate next task
 
-Validate the Editor v2 workspace at compact portrait and landscape sizes. The inspector, timeline, toolbar, and canvas must remain usable without clipping or overlapping; add automated bounds and focus checks before physical Android acceptance.
+Build a mounted-component inspector for the ship editor. It should expose stable-ID component selection, placement coordinates, and the shared-library versus per-instance override context, with reversible commands and project save/reload coverage. Keep component editing separate from gameplay balance/cost rules.
+

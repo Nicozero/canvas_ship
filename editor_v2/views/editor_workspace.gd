@@ -36,13 +36,21 @@ var _canvas_input: RefCounted = CanvasInputControllerScript.new()
 
 var _root_vbox: VBoxContainer
 var _header_panel: PanelContainer
+var _header_row: HBoxContainer
 var _toolbar_panel: PanelContainer
+var _toolbar_scroll: ScrollContainer
+var _toolbar_row: HBoxContainer
 var _workspace: BoxContainer
 var _canvas_panel: PanelContainer
 var _canvas_viewport: Control
 var _canvas_grid_overlay: Control
 var _side_panel: PanelContainer
+var _side_scroll: ScrollContainer
 var _timeline_panel: PanelContainer
+var _timeline_heading: HBoxContainer
+var _frame_scroll: ScrollContainer
+var _compact_controls_in_toolbar: bool = false
+var _compact_header_controls_in_toolbar: bool = false
 var _canvas_texture: TextureRect
 var _onion_previous_texture: TextureRect
 var _onion_next_texture: TextureRect
@@ -322,9 +330,30 @@ func get_timeline_panel() -> PanelContainer:
 func get_header_panel() -> PanelContainer:
 	return _header_panel
 
+func get_header_row() -> Control:
+	return _header_row
+
 
 func get_toolbar_panel() -> PanelContainer:
 	return _toolbar_panel
+
+func get_side_scroll() -> ScrollContainer:
+	return _side_scroll
+
+
+func get_timeline_heading() -> Control:
+	return _timeline_heading
+
+
+func get_toolbar_row() -> Control:
+	return _toolbar_row
+
+func get_toolbar_scroll() -> ScrollContainer:
+	return _toolbar_scroll
+
+
+func get_frame_scroll() -> ScrollContainer:
+	return _frame_scroll
 
 
 func _build_ui() -> void:
@@ -360,22 +389,22 @@ func _build_header() -> void:
 	ThemeFactory.style_panel(_header_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_header_panel)
 
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_header_panel.add_child(row)
+	_header_row = HBoxContainer.new()
+	_header_row.add_theme_constant_override("separation", 6)
+	_header_panel.add_child(_header_row)
 	_profile_label = ThemeFactory.make_label("DANKYANZ / EDITOR V2", 15, ThemeFactory.ACCENT)
 	_profile_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_profile_label)
+	_header_row.add_child(_profile_label)
 
 	_undo_button = _make_button("Undo", Vector2(68, 44))
 	_undo_button.pressed.connect(_on_undo_pressed)
-	row.add_child(_undo_button)
+	_header_row.add_child(_undo_button)
 	_redo_button = _make_button("Redo", Vector2(68, 44))
 	_redo_button.pressed.connect(_on_redo_pressed)
-	row.add_child(_redo_button)
+	_header_row.add_child(_redo_button)
 	_export_button = _make_button("Export", Vector2(82, 44))
 	_export_button.pressed.connect(_on_export_pressed)
-	row.add_child(_export_button)
+	_header_row.add_child(_export_button)
 	_project_menu_button = MenuButton.new()
 	_project_menu_button.text = "File"
 	_project_menu_button.custom_minimum_size = Vector2(54, 44)
@@ -385,7 +414,7 @@ func _build_header() -> void:
 	_project_menu_button.get_popup().add_item("Open Project", 2)
 	_project_menu_button.get_popup().id_pressed.connect(_on_project_menu_item_pressed)
 	ThemeFactory.style_button(_project_menu_button, false, ThemeFactory.ACCENT, 12, 8, 4)
-	row.add_child(_project_menu_button)
+	_header_row.add_child(_project_menu_button)
 
 
 func _build_toolbar() -> void:
@@ -394,22 +423,22 @@ func _build_toolbar() -> void:
 	ThemeFactory.style_panel(_toolbar_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_toolbar_panel)
 
-	var toolbar_scroll: ScrollContainer = ScrollContainer.new()
-	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_toolbar_panel.add_child(toolbar_scroll)
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 5)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toolbar_scroll.add_child(row)
+	_toolbar_scroll = ScrollContainer.new()
+	_toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_toolbar_panel.add_child(_toolbar_scroll)
+	_toolbar_row = HBoxContainer.new()
+	_toolbar_row.add_theme_constant_override("separation", 5)
+	_toolbar_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_toolbar_scroll.add_child(_toolbar_row)
 	for definition in TOOL_DEFINITIONS:
 		var tool_id: String = str(definition["id"])
 		var button: Button = _make_button(str(definition["label"]), Vector2(76, 44))
 		button.toggle_mode = true
 		button.pressed.connect(_on_tool_pressed.bind(tool_id))
-		row.add_child(button)
+		_toolbar_row.add_child(button)
 		_tool_buttons[tool_id] = button
 	_color_picker_button = ColorPickerButton.new()
 	_color_picker_button.color = Color("#ffffff")
@@ -417,7 +446,7 @@ func _build_toolbar() -> void:
 	_color_picker_button.tooltip_text = "Active drawing color"
 	_color_picker_button.focus_mode = Control.FOCUS_ALL
 	_color_picker_button.color_changed.connect(_on_color_picker_changed)
-	row.add_child(_color_picker_button)
+	_toolbar_row.add_child(_color_picker_button)
 
 
 func _build_workspace() -> void:
@@ -502,9 +531,24 @@ func _build_workspace() -> void:
 	ThemeFactory.style_panel(_side_panel, ThemeFactory.BG_PANEL)
 	_workspace.add_child(_side_panel)
 
+	# The side panel content can exceed the available height on compact devices.
+	# A plain Control viewport prevents the scroll content's minimum size from
+	# propagating back into the workspace and forcing the canvas off-screen.
+	var side_viewport: Control = Control.new()
+	side_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_viewport.clip_contents = true
+	_side_panel.add_child(side_viewport)
+	_side_scroll = ScrollContainer.new()
+	_side_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side_viewport.add_child(_side_scroll)
 	var side_column: VBoxContainer = VBoxContainer.new()
+	side_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	side_column.add_theme_constant_override("separation", 6)
-	_side_panel.add_child(side_column)
+	_side_scroll.add_child(side_column)
 	var layer_heading: HBoxContainer = HBoxContainer.new()
 	layer_heading.add_theme_constant_override("separation", 4)
 	side_column.add_child(layer_heading)
@@ -518,17 +562,11 @@ func _build_workspace() -> void:
 	_make_unique_button.tooltip_text = "Make selected cel unique"
 	_make_unique_button.pressed.connect(_on_make_unique_pressed)
 	layer_heading.add_child(_make_unique_button)
-	var layer_scroll: ScrollContainer = ScrollContainer.new()
-	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	layer_scroll.custom_minimum_size = Vector2(0, 84)
-	layer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	layer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	side_column.add_child(layer_scroll)
 	_layer_list = VBoxContainer.new()
 	_layer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_layer_list.add_theme_constant_override("separation", 4)
-	layer_scroll.add_child(_layer_list)
+	side_column.add_child(_layer_list)
 
 	var inspector_separator: HSeparator = HSeparator.new()
 	side_column.add_child(inspector_separator)
@@ -594,15 +632,15 @@ func _build_timeline() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override("separation", 5)
 	_timeline_panel.add_child(column)
-	var heading: HBoxContainer = HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 4)
-	column.add_child(heading)
+	_timeline_heading = HBoxContainer.new()
+	_timeline_heading.add_theme_constant_override("separation", 4)
+	column.add_child(_timeline_heading)
 	_timeline_title_label = ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM)
-	heading.add_child(_timeline_title_label)
+	_timeline_heading.add_child(_timeline_title_label)
 	_status_label = ThemeFactory.make_label("No project", 11, ThemeFactory.TEXT_MUTED)
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	heading.add_child(_status_label)
+	_timeline_heading.add_child(_status_label)
 	_duration_spinbox = SpinBox.new()
 	_duration_spinbox.min_value = 1.0
 	_duration_spinbox.max_value = 24.0
@@ -612,30 +650,30 @@ func _build_timeline() -> void:
 	_duration_spinbox.custom_minimum_size = Vector2(76, 44)
 	_duration_spinbox.tooltip_text = "Selected frame duration in ticks"
 	_duration_spinbox.value_changed.connect(_on_frame_duration_changed)
-	heading.add_child(_duration_spinbox)
+	_timeline_heading.add_child(_duration_spinbox)
 	_onion_skin_button = _make_button("Onion", Vector2(60, 44))
 	_onion_skin_button.toggle_mode = true
 	_onion_skin_button.tooltip_text = "Show adjacent frames as editing guides"
 	_onion_skin_button.pressed.connect(_on_onion_skin_pressed)
-	heading.add_child(_onion_skin_button)
+	_timeline_heading.add_child(_onion_skin_button)
 	_play_button = _make_button("Play", Vector2(56, 44))
 	_play_button.toggle_mode = true
 	_play_button.pressed.connect(_on_play_pressed)
-	heading.add_child(_play_button)
+	_timeline_heading.add_child(_play_button)
 	_add_frame_button = _make_button("+ Frame", Vector2(92, 44))
 	_add_frame_button.pressed.connect(_on_add_frame_pressed)
-	heading.add_child(_add_frame_button)
+	_timeline_heading.add_child(_add_frame_button)
 
-	var frame_scroll: ScrollContainer = ScrollContainer.new()
-	frame_scroll.custom_minimum_size = Vector2(0, 92)
-	frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	frame_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(frame_scroll)
+	_frame_scroll = ScrollContainer.new()
+	_frame_scroll.custom_minimum_size = Vector2(0, 92)
+	_frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(_frame_scroll)
 	_frame_row = HBoxContainer.new()
 	_frame_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_frame_row.add_theme_constant_override("separation", 5)
-	frame_scroll.add_child(_frame_row)
+	_frame_scroll.add_child(_frame_row)
 
 
 func _make_button(label: String, minimum_size: Vector2) -> Button:
@@ -652,8 +690,12 @@ func _make_button(label: String, minimum_size: Vector2) -> Button:
 func _apply_responsive_layout() -> void:
 	if _workspace == null:
 		return
-	var portrait: bool = size.y > size.x
-	var compact_header: bool = size.x < 520.0
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var portrait: bool = viewport_size.y > viewport_size.x
+	var compact_header: bool = viewport_size.x < 520.0
+	var compact_portrait: bool = portrait and viewport_size.x < 520.0
+	var compact_landscape: bool = not portrait and viewport_size.y < 400.0
+	_profile_label.visible = viewport_size.x >= 340.0 and not compact_landscape
 	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
 	_status_label.visible = not compact_header
 	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
@@ -673,9 +715,59 @@ func _apply_responsive_layout() -> void:
 		var tool_button: Button = tool_button_variant as Button
 		tool_button.custom_minimum_size = Vector2(64 if compact_header else 76, 44)
 	_color_picker_button.custom_minimum_size = Vector2(44 if compact_header else 48, 44)
+
+	# On compact screens the timeline controls move into the horizontally
+	# scrolling toolbar, leaving the frame strip visible without a wide heading.
+	var compact_controls_in_toolbar: bool = compact_header or compact_landscape
+	if compact_controls_in_toolbar != _compact_controls_in_toolbar:
+		var timeline_controls: Array[Control] = [
+			_duration_spinbox,
+			_onion_skin_button,
+			_play_button,
+			_add_frame_button,
+		]
+		var target_parent: Control = _toolbar_row if compact_controls_in_toolbar else _timeline_heading
+		for timeline_control in timeline_controls:
+			if timeline_control.get_parent() != target_parent:
+				var old_parent: Node = timeline_control.get_parent()
+				if old_parent != null:
+					old_parent.remove_child(timeline_control)
+				target_parent.add_child(timeline_control)
+		_compact_controls_in_toolbar = compact_controls_in_toolbar
+	_timeline_heading.visible = not compact_controls_in_toolbar
+	if compact_landscape != _compact_header_controls_in_toolbar:
+		var header_controls: Array[Control] = [
+			_undo_button,
+			_redo_button,
+			_export_button,
+			_project_menu_button,
+		]
+		var header_target: Control = _toolbar_row if compact_landscape else _header_row
+		for header_control in header_controls:
+			if header_control.get_parent() != header_target:
+				var old_header_parent: Node = header_control.get_parent()
+				if old_header_parent != null:
+					old_header_parent.remove_child(header_control)
+				header_target.add_child(header_control)
+		_compact_header_controls_in_toolbar = compact_landscape
+	_header_panel.visible = not compact_landscape
+
+	if compact_landscape:
+		_frame_scroll.custom_minimum_size.y = 56.0
+		_timeline_panel.custom_minimum_size.y = 72.0
+		_canvas_panel.custom_minimum_size = Vector2(180, 80 if viewport_size.y < 340.0 else 120)
+	elif compact_portrait:
+		_frame_scroll.custom_minimum_size.y = 56.0
+		_timeline_panel.custom_minimum_size.y = 72.0
+		_canvas_panel.custom_minimum_size = Vector2(180, 180)
+	else:
+		_frame_scroll.custom_minimum_size.y = 92.0
+		_timeline_panel.custom_minimum_size.y = 164.0
+		_canvas_panel.custom_minimum_size = Vector2(180, 180)
+
 	_workspace.vertical = portrait
 	if portrait:
-		_side_panel.custom_minimum_size = Vector2(0, 208)
+		_side_panel.custom_minimum_size = Vector2(0, 84 if compact_portrait else 332)
 		_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_side_panel.size_flags_vertical = Control.SIZE_FILL
 		_canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -703,7 +795,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null:
 		return
-	_profile_label.text = "DANKYANZ" if size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
+	_profile_label.text = "DANKYANZ" if get_viewport_rect().size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection(asset)

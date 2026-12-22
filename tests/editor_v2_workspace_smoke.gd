@@ -14,7 +14,11 @@ var failed: int = 0
 
 func _initialize() -> void:
 	await _verify_workspace_size(Vector2i(720, 1280), true)
+	await _verify_workspace_size(Vector2i(360, 640), true)
+	await _verify_workspace_size(Vector2i(320, 568), true)
 	await _verify_workspace_size(Vector2i(1280, 720), false)
+	await _verify_workspace_size(Vector2i(640, 360), false)
+	await _verify_workspace_size(Vector2i(568, 320), false)
 	print("Editor v2 workspace smoke: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -65,6 +69,46 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 
 	var axis_layout: BoxContainer = workspace.call("get_workspace") as BoxContainer
 	_expect(axis_layout.vertical == portrait, "workspace switches to the correct orientation")
+	var compact_portrait: bool = portrait and viewport_size.x < 520
+	var compact_landscape: bool = not portrait and viewport_size.y < 400
+	if viewport_size.x < 340:
+		_expect(not (workspace.get("_profile_label") as Control).visible, "profile label hides below 340px to protect narrow header width")
+	var side_scroll: ScrollContainer = workspace.call("get_side_scroll") as ScrollContainer
+	_expect(side_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "side inspector can scroll when its content exceeds the viewport")
+	var toolbar_scroll: ScrollContainer = workspace.call("get_toolbar_scroll") as ScrollContainer
+	_expect(toolbar_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "toolbar scrolls horizontally when compact actions overflow")
+	if compact_portrait or compact_landscape:
+		_expect(toolbar_scroll.get_h_scroll_bar().max_value > toolbar_scroll.get_h_scroll_bar().page, "compact toolbar exposes a horizontal scroll range")
+	if compact_portrait or compact_landscape:
+		_expect(side_scroll.get_v_scroll_bar().max_value > side_scroll.get_v_scroll_bar().page, "compact side inspector exposes a vertical scroll range")
+	var timeline_heading: Control = workspace.call("get_timeline_heading") as Control
+	var toolbar_row: Control = workspace.call("get_toolbar_row") as Control
+	var frame_scroll: ScrollContainer = workspace.call("get_frame_scroll") as ScrollContainer
+	if compact_portrait or compact_landscape:
+		_expect(not timeline_heading.visible, "compact screens hide the wide timeline heading")
+		for timeline_control in [
+			workspace.get("_duration_spinbox"),
+			workspace.get("_onion_skin_button"),
+			workspace.get("_play_button"),
+			workspace.get("_add_frame_button"),
+		]:
+			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact screens move timeline actions into the scrollable toolbar")
+		_expect(frame_scroll.size.y >= 44.0, "compact screens preserve touch-sized frame buttons")
+	if compact_landscape:
+		_expect(not (workspace.call("get_header_panel") as Control).visible, "compact landscape hides the separate header panel")
+		for header_control in [
+			workspace.get("_undo_button"),
+			workspace.get("_redo_button"),
+			workspace.get("_export_button"),
+			workspace.get("_project_menu_button"),
+		]:
+			_expect((header_control as Control).get_parent() == toolbar_row, "compact landscape keeps header actions reachable in the toolbar scroll")
+	else:
+		_expect((workspace.call("get_header_panel") as Control).visible, "header panel returns outside compact landscape")
+		_expect((workspace.get("_undo_button") as Control).get_parent() == workspace.call("get_header_row"), "header actions return to their original row")
+	if not compact_portrait and not compact_landscape:
+		_expect(timeline_heading.visible, "timeline heading returns outside compact layouts")
+		_expect((workspace.get("_play_button") as Control).get_parent() == timeline_heading, "timeline actions return to the timeline heading")
 	var canvas: Control = workspace.call("get_canvas_panel") as Control
 	var side: Control = workspace.call("get_side_panel") as Control
 	if portrait:
