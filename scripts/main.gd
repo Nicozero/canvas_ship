@@ -1532,12 +1532,9 @@ func _on_redo() -> void:
 		_show_toast("Redone")
 
 func _on_pixels_modified() -> void:
-	# Cel dictionaries are edited in place, so their content IDs do not change
-	# while drawing. Invalidate cached views and refresh every frame that shares
-	# the edited layer's cel content, without rebuilding the frame-strip controls.
-	if _frame_strip_view != null:
-		_frame_strip_view.clear_thumbnail_cache()
-	_asset_thumbnail_cache.clear()
+	# A pixel edit changes cel artwork, not the timeline's frame/layer structure.
+	# Mirror Aseprite's dirty-area approach: refresh only dependent pixel views and
+	# update the existing cel indicators in place instead of rebuilding controls.
 	if _inspector_tab == "slots":
 		_inspector_view.invalidate_structure()
 		_rebuild_inspector()
@@ -1556,13 +1553,16 @@ func _on_pixels_modified() -> void:
 		for frame_index in affected_frames:
 			_refresh_frame_thumbnail(frame_index)
 	if _timeline_view != null:
-		_timeline_view.invalidate_structure()
-	_rebuild_timeline()
+		_timeline_view.refresh_pixel_state()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
 	if state.onion_skin:
 		_pixel_canvas.refresh_textures()
-	_refresh_preview_texture()
+	# The collapsed preview is not visible; avoid invalidating and rendering its
+	# full ship/component composite for every isolated brush tap.
+	if not _preview_collapsed:
+		_asset_thumbnail_cache.clear()
+		_refresh_preview_texture()
 
 func _refresh_frame_thumbnail(frame_index: int) -> void:
 	if _frame_strip_view != null:
