@@ -535,6 +535,7 @@ func _build_timeline() -> void:
 	_duration_spinbox.max_value = 24.0
 	_duration_spinbox.step = 1.0
 	_duration_spinbox.value = 1.0
+	_duration_spinbox.focus_mode = Control.FOCUS_ALL
 	_duration_spinbox.custom_minimum_size = Vector2(76, 44)
 	_duration_spinbox.tooltip_text = "Selected frame duration in ticks"
 	_duration_spinbox.value_changed.connect(_on_frame_duration_changed)
@@ -1110,6 +1111,93 @@ func _input(event: InputEvent) -> void:
 		is_pointer_release = not screen_touch.pressed and screen_touch.index >= 0
 	if is_pointer_release and _canvas_input.handle_input(event, _canvas_viewport):
 		get_viewport().set_input_as_handled()
+
+
+## Keyboard shortcuts are processed only after focused GUI controls get first refusal.
+func _shortcut_input(event: InputEvent) -> void:
+	if handle_shortcut(event):
+		get_viewport().set_input_as_handled()
+
+
+## Public dispatcher keeps the real shortcut path directly testable.
+func handle_shortcut(event: InputEvent) -> bool:
+	if not event is InputEventKey:
+		return false
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo or key_event.alt_pressed or has_text_input_focus():
+		return false
+	var keycode: Key = key_event.keycode
+	var command_modifier: bool = key_event.is_command_or_control_pressed()
+	if command_modifier:
+		if keycode == KEY_Z:
+			if key_event.shift_pressed:
+				_on_redo_pressed()
+			else:
+				_on_undo_pressed()
+			return true
+		if keycode == KEY_Y:
+			_on_redo_pressed()
+			return true
+		return false
+	if key_event.ctrl_pressed or key_event.meta_pressed:
+		return false
+
+	match keycode:
+		KEY_B:
+			_select_tool_shortcut("brush")
+		KEY_E:
+			_select_tool_shortcut("erase")
+		KEY_F:
+			_select_tool_shortcut("fill")
+		KEY_I:
+			_select_tool_shortcut("pick")
+		KEY_H:
+			_select_tool_shortcut("hand")
+		KEY_LEFT:
+			_step_frame_shortcut(-1)
+		KEY_RIGHT:
+			_step_frame_shortcut(1)
+		KEY_SPACE:
+			_toggle_playback_shortcut()
+		KEY_EQUAL, KEY_KP_ADD:
+			_on_zoom_in_pressed()
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_on_zoom_out_pressed()
+		KEY_0, KEY_KP_0:
+			_on_zoom_fit_pressed()
+		KEY_G:
+			_grid_button.button_pressed = not _grid_button.button_pressed
+			_on_grid_pressed()
+		KEY_O:
+			_onion_skin_button.button_pressed = not _onion_skin_button.button_pressed
+			_on_onion_skin_pressed()
+		_:
+			return false
+	return true
+
+
+func has_text_input_focus() -> bool:
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	return focus_owner is LineEdit or focus_owner is TextEdit or focus_owner is SpinBox
+
+
+func _select_tool_shortcut(tool_id: String) -> void:
+	if session != null:
+		session.call("set_tool", tool_id)
+
+
+func _step_frame_shortcut(direction: int) -> void:
+	if session == null:
+		return
+	_stop_playback()
+	session.call("step_frame", direction)
+
+
+func _toggle_playback_shortcut() -> void:
+	if session == null:
+		return
+	_play_button.button_pressed = not bool(session.get("is_playing"))
+	_on_play_pressed()
 
 
 
