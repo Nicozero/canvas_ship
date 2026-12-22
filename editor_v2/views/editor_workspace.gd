@@ -400,29 +400,67 @@ func _build_workspace() -> void:
 	ThemeFactory.style_panel(_canvas_panel, ThemeFactory.BG_INPUT, ThemeFactory.BORDER_BRIGHT)
 	_workspace.add_child(_canvas_panel)
 
-	var canvas_center: CenterContainer = CenterContainer.new()
-	canvas_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_canvas_panel.add_child(canvas_center)
+	var canvas_column: VBoxContainer = VBoxContainer.new()
+	canvas_column.add_theme_constant_override("separation", 4)
+	_canvas_panel.add_child(canvas_column)
+	var canvas_heading: HBoxContainer = HBoxContainer.new()
+	canvas_heading.add_theme_constant_override("separation", 4)
+	canvas_column.add_child(canvas_heading)
+	var canvas_title: Label = ThemeFactory.make_label("CANVAS", 12, ThemeFactory.TEXT_DIM)
+	canvas_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_heading.add_child(canvas_title)
+	_zoom_out_button = _make_button("−", Vector2(40, 40))
+	_zoom_out_button.tooltip_text = "Zoom out"
+	_zoom_out_button.pressed.connect(_on_zoom_out_pressed)
+	canvas_heading.add_child(_zoom_out_button)
+	_zoom_label = ThemeFactory.make_label("100%", 11, ThemeFactory.TEXT_PRIMARY)
+	_zoom_label.custom_minimum_size = Vector2(44, 40)
+	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	canvas_heading.add_child(_zoom_label)
+	_zoom_in_button = _make_button("+", Vector2(40, 40))
+	_zoom_in_button.tooltip_text = "Zoom in"
+	_zoom_in_button.pressed.connect(_on_zoom_in_pressed)
+	canvas_heading.add_child(_zoom_in_button)
+	_zoom_fit_button = _make_button("Fit", Vector2(44, 40))
+	_zoom_fit_button.tooltip_text = "Fit canvas and reset pan"
+	_zoom_fit_button.pressed.connect(_on_zoom_fit_pressed)
+	canvas_heading.add_child(_zoom_fit_button)
+	_grid_button = _make_button("Grid", Vector2(48, 40))
+	_grid_button.toggle_mode = true
+	_grid_button.tooltip_text = "Show pixel grid at high zoom"
+	_grid_button.pressed.connect(_on_grid_pressed)
+	canvas_heading.add_child(_grid_button)
+
+	_canvas_viewport = Control.new()
+	_canvas_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_viewport.clip_contents = true
+	_canvas_viewport.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas_viewport.gui_input.connect(_on_canvas_gui_input)
+	_canvas_viewport.resized.connect(_apply_canvas_transform)
+	canvas_column.add_child(_canvas_viewport)
+
 	_onion_previous_texture = _make_onion_texture(Color(1.0, 0.25, 0.25, 0.28))
-	canvas_center.add_child(_onion_previous_texture)
+	_canvas_viewport.add_child(_onion_previous_texture)
 	_onion_next_texture = _make_onion_texture(Color(0.25, 0.55, 1.0, 0.28))
-	canvas_center.add_child(_onion_next_texture)
+	_canvas_viewport.add_child(_onion_next_texture)
 	_canvas_texture = TextureRect.new()
 	_canvas_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_canvas_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_canvas_texture.stretch_mode = TextureRect.STRETCH_SCALE
 	_canvas_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_canvas_texture.custom_minimum_size = Vector2(128, 128)
-	_canvas_texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_canvas_texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_STOP
-	_canvas_texture.gui_input.connect(_on_canvas_gui_input)
+	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_viewport.add_child(_canvas_texture)
+	_canvas_grid_overlay = CanvasGridOverlayScript.new()
+	_canvas_grid_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_viewport.add_child(_canvas_grid_overlay)
 	_canvas_input.stroke_committed.connect(_on_canvas_stroke_committed)
-	canvas_center.add_child(_canvas_texture)
 	_canvas_placeholder = ThemeFactory.make_label("CREATE OR OPEN A SHIP", 14, ThemeFactory.TEXT_MUTED)
+	_canvas_placeholder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_canvas_placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	canvas_center.add_child(_canvas_placeholder)
+	_canvas_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_viewport.add_child(_canvas_placeholder)
 
 	_side_panel = PanelContainer.new()
 	_side_panel.custom_minimum_size = Vector2(224, 180)
