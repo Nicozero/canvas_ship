@@ -10,6 +10,7 @@ const SCHEMA_VERSION := 3
 const MAX_UNDO := 40
 
 const Presets = preload("res://scripts/core/presets.gd")
+const AssetRenderer = preload("res://scripts/core/asset_renderer.gd")
 
 signal state_changed
 signal status_message(text: String)
@@ -58,8 +59,11 @@ var _id_counter: int = 100
 # Optional scene-tree-owned debounce callback; standalone state saves synchronously.
 var _save_scheduler: Callable = Callable()
 var _save_pending: bool = false
+var _asset_renderer: RefCounted
 
 func _init() -> void:
+	_asset_renderer = AssetRenderer.new()
+	_asset_renderer.setup(self)
 	init_defaults()
 	load_from_disk()
 
@@ -1357,184 +1361,31 @@ func get_placed_slot_asset(asset: Dictionary, placed_slot: Dictionary) -> Dictio
 	return find_library_item(str(placed_slot.get("slot_type", "")), str(placed_slot.get("item_id", "")))
 
 # ---------- COMPOSITING TO GODOT IMAGE ----------
+## Public rendering API delegates pixel composition to AssetRenderer.
 func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Image:
-	var w: int = int(asset.get("width", 32))
-	var h: int = int(asset.get("height", 32))
-	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 	var frames: Array = asset.get("frames", [])
 	if frames.is_empty():
-		return img
-	var fi: int = posmod(frame_idx, frames.size())
-	var fd: Dictionary = frames[fi]
-	var px_map: Dictionary = _resolve_cel_map(asset, fi, layer_id)
-	for key in px_map.keys():
-		var parts: PackedStringArray = str(key).split(",")
-		if parts.size() != 2:
-			continue
-		var px: int = int(parts[0])
-		var py: int = int(parts[1])
-		if px >= 0 and px < w and py >= 0 and py < h:
-			var hex: String = str(px_map[key])
-			if not hex.is_empty():
-				img.set_pixel(px, py, Color(hex))
-	return img
+		return _asset_renderer.make_layer_image(asset, {})
+	var safe_frame_idx: int = posmod(frame_idx, frames.size())
+	return _asset_renderer.make_layer_image(asset, _resolve_cel_map(asset, safe_frame_idx, layer_id))
 
 func _blend_layer_image(target: Image, source: Image, opacity: float, blend_mode: String) -> void:
-	var alpha_multiplier: float = clampf(opacity, 0.0, 1.0)
-	if alpha_multiplier <= 0.0:
-		return
-	if blend_mode == "normal":
-		var normal_source: Image = source
-		if alpha_multiplier < 0.999:
-			normal_source = source.duplicate()
-			for py in range(source.get_height()):
-				for px in range(source.get_width()):
-					var source_color: Color = normal_source.get_pixel(px, py)
-					source_color.a *= alpha_multiplier
-					normal_source.set_pixel(px, py, source_color)
-		target.blend_rect(normal_source, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ZERO)
-		return
-	for py in range(source.get_height()):
-		for px in range(source.get_width()):
-			var source_color: Color = source.get_pixel(px, py)
-			var source_alpha: float = source_color.a * alpha_multiplier
-			if source_alpha <= 0.0:
-				continue
-			var destination_color: Color = target.get_pixel(px, py)
-			var destination_alpha: float = destination_color.a
-			var blended_rgb: Color = source_color
-			match blend_mode:
-				"multiply":
-					blended_rgb = Color(destination_color.r * source_color.r, destination_color.g * source_color.g, destination_color.b * source_color.b, 1.0)
-				"screen":
-					blended_rgb = Color(
-						1.0 - (1.0 - destination_color.r) * (1.0 - source_color.r),
-						1.0 - (1.0 - destination_color.g) * (1.0 - source_color.g),
-						1.0 - (1.0 - destination_color.b) * (1.0 - source_color.b),
-						1.0
-					)
-				"add":
-					blended_rgb = Color(
-						minf(1.0, destination_color.r + source_color.r),
-						minf(1.0, destination_color.g + source_color.g),
-						minf(1.0, destination_color.b + source_color.b),
-						1.0
-					)
-				_:
-					blended_rgb = source_color
-			var output_alpha: float = source_alpha + destination_alpha * (1.0 - source_alpha)
-			if output_alpha <= 0.0:
-				continue
-			var output_rgb: Color = (
-				destination_color * (destination_alpha * (1.0 - source_alpha)) +
-				source_color * (source_alpha * (1.0 - destination_alpha)) +
-				blended_rgb * (destination_alpha * source_alpha)
-			) / output_alpha
-			target.set_pixel(px, py, Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha))
+	_asset_renderer.blend_layer_image(target, source, opacity, blend_mode)
 
 func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
-	ensure_frame_layers(asset)
-	var w: int = int(asset.get("width", 32))
-	var h: int = int(asset.get("height", 32))
-	var out: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
-
-	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "back"):
-		_blit_placed_slots(out, asset, frame_idx, "back", exclude_placed_id)
-
-	if slot_z_filter.is_empty():
-		var layers: Array = asset.get("layers", [])
-		for i in range(layers.size() - 1, -1, -1):
-			var l: Dictionary = layers[i]
-			if not bool(l.get("visible", true)):
-				continue
-			var layer_opacity: float = clampf(float(l.get("opacity", 1.0)), 0.0, 1.0)
-			if layer_opacity <= 0.0:
-				continue
-			var l_img: Image = make_layer_image(asset, frame_idx, str(l.get("id", "")))
-			_blend_layer_image(out, l_img, layer_opacity, str(l.get("blend_mode", "normal")))
-
-	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "front"):
-		_blit_placed_slots(out, asset, frame_idx, "front", exclude_placed_id)
-	return out
+	return _asset_renderer.render_asset_frame_image(asset, frame_idx, include_slots, slot_z_filter, exclude_placed_id)
 
 func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_order: String, exclude_placed_id: String = "") -> void:
-	var w: int = target.get_width()
-	var h: int = target.get_height()
-	var slots: Array = asset.get("placed_slots", [])
-	for s in slots:
-		var sd: Dictionary = s
-		if str(sd.get("id", "")) == exclude_placed_id:
-			continue
-		if not bool(sd.get("visible", true)) or str(sd.get("z_order", "front")) != z_order:
-			continue
-		var item: Dictionary = get_placed_slot_asset(asset, sd)
-		if item.is_empty():
-			continue
-		var item_frames: Array = item.get("frames", [])
-		var s_fi: int = get_placed_component_frame_index(sd, frame_idx, item_frames.size())
-		var source_img: Image = render_asset_frame_image(item, s_fi, false)
-		var rotation: int = posmod(int(sd.get("rotation", 0)), 4)
-		var s_img: Image = transform_component_image(source_img, rotation)
-		var sw: int = s_img.get_width()
-		var sh: int = s_img.get_height()
-		var ax: int = int(sd.get("x", 0))
-		var ay: int = int(sd.get("y", 0))
-		var ox: int = ax - int(sw / 2.0)
-		var oy: int = ay - int(sh / 2.0)
-		_blend_clipped(target, s_img, ox, oy, w, h)
-		if bool(sd.get("mirror_x", false)):
-			var mx: int = w - 1 - ax
-			var m_img: Image = transform_component_image(source_img, rotation, true)
-			var mox: int = mx - int(sw / 2.0)
-			_blend_clipped(target, m_img, mox, oy, w, h)
+	_asset_renderer.blit_placed_slots(target, asset, frame_idx, z_order, exclude_placed_id)
 
 func _blend_clipped(dst: Image, src: Image, ox: int, oy: int, dw: int, dh: int) -> void:
-	var sw: int = src.get_width()
-	var sh: int = src.get_height()
-	for sy in range(sh):
-		var dy: int = oy + sy
-		if dy < 0 or dy >= dh:
-			continue
-		for sx in range(sw):
-			var dx: int = ox + sx
-			if dx < 0 or dx >= dw:
-				continue
-			var sc: Color = src.get_pixel(sx, sy)
-			if sc.a <= 0.001:
-				continue
-			var dc: Color = dst.get_pixel(dx, dy)
-			dst.set_pixel(dx, dy, dc.blend(sc))
+	_asset_renderer.blend_clipped(dst, src, ox, oy, dw, dh)
 
 func get_gun_muzzles(asset: Dictionary) -> Array:
-	var out: Array = []
-	var w: int = int(asset.get("width", 32))
-	var slots: Array = asset.get("placed_slots", [])
-	for s in slots:
-		var sd: Dictionary = s
-		if str(sd.get("slot_type", "")) != "gun" or not bool(sd.get("visible", true)):
-			continue
-		var gx: int = int(sd.get("x", 0))
-		var gy: int = int(sd.get("y", 0))
-		var bid: String = get_effective_bullet_id(sd)
-		out.append({"pos": Vector2(gx, gy - 4), "bullet_id": bid})
-		if bool(sd.get("mirror_x", false)):
-			var mx: int = w - 1 - gx
-			if mx != gx:
-				out.append({"pos": Vector2(mx, gy - 4), "bullet_id": bid})
-	return out
+	return _asset_renderer.get_gun_muzzles(asset)
 
 func render_spritesheet_image(asset: Dictionary, scale_mult: int = 1) -> Image:
-	var frames: Array = asset.get("frames", [])
-	var count: int = maxi(1, frames.size())
-	var w: int = int(asset.get("width", 32))
-	var h: int = int(asset.get("height", 32))
-	var sheet: Image = Image.create_empty(w * count, h, false, Image.FORMAT_RGBA8)
-	for i in range(count):
-		var fi: Image = render_asset_frame_image(asset, i, true)
-		sheet.blit_rect(fi, Rect2i(0, 0, w, h), Vector2i(i * w, 0))
-	if scale_mult > 1:
-		sheet.resize(sheet.get_width() * scale_mult, sheet.get_height() * scale_mult, Image.INTERPOLATE_NEAREST)
-	return sheet
+	return _asset_renderer.render_spritesheet_image(asset, scale_mult)
 
 # ---------- LAYER & FRAME HELPERS ----------
 func add_layer() -> void:

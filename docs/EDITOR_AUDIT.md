@@ -40,7 +40,7 @@ The frame strip is especially notable: `_rebuild_frame_strip()` queues every chi
 
 This is not proof that either file must be split immediately. It does increase the cost of safe changes and makes ownership boundaries harder to enforce.
 
-**Recommendation:** extract cohesive modules incrementally behind the existing public API. Candidate state services are cel storage/operations, asset compositing/export, and persistence/migration. Candidate UI modules are timeline view/controller and frame-strip view. Avoid a large one-shot rewrite.
+**Recommendation:** extract cohesive modules incrementally behind the existing public API. Candidate state services are cel storage/operations and persistence/migration. Asset compositing/export has been extracted into `scripts/core/asset_renderer.gd` behind the existing StudioState rendering API. Candidate UI modules are timeline view/controller and frame-strip view. Avoid a large one-shot rewrite.
 
 ### P2 — UI reaches into a private cel resolver
 

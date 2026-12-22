@@ -139,7 +139,7 @@ Rendering, hit-testing, in-canvas coordinate mapping, onion skin, and baking mus
 | `export_bundle_json()` | Serializes the full project bundle. |
 | `import_json_text(raw)` | Validates and imports supported asset/bundle formats, including legacy Starforge identifiers. |
 
-The state model owns compositing and serialization so the canvas, preview, and export paths share the same canonical behavior.
+StudioState preserves these public rendering APIs and delegates pixel composition to `scripts/core/asset_renderer.gd`. The renderer handles layer image construction, blend-mode compositing, mounted-component placement, clipping, muzzle extraction, and spritesheet generation. StudioState remains the source of truth for cel lookup, component references, transforms, and asset normalization.
 
 ## Profiles, templates, and persistence
 
