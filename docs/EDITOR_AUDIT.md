@@ -57,7 +57,7 @@ Independent component keyframes or clocks remain deferred. Do not imply timing s
 
 ### P3 — Canvas interaction boundary
 
-The canvas remains a dense interaction boundary. Cached stroke context, packed flood fill, direct line/shape stamping, and coalesced texture refreshes reduce avoidable work, but touch ergonomics and frame-time behavior still require target-device validation.
+The canvas remains a dense interaction boundary. Cached stroke context, packed flood fill, direct line/shape stamping, batched rectangle previews, and coalesced texture refreshes reduce avoidable work. The debug diagnostics overlay can isolate canvas refresh cost from the rest of the editor, but touch ergonomics and frame-time behavior still require target-device validation.
 
 **Recommendation:** profile the canvas on target Android hardware before extracting gesture state or rewriting its rendering path.
 
