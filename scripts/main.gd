@@ -106,6 +106,8 @@ var _preview_frame: int = 0
 var _preview_direction: int = 1
 var _preview_finished: bool = false
 var _anim_direction: int = 1
+var _layout_initialized: bool = false
+var _last_layout_is_land: bool = false
 
 func _ready() -> void:
 	theme = ThemeFactory.make_app_theme()
@@ -564,6 +566,9 @@ func _apply_layout_orientation() -> void:
 		is_land = false
 	elif state.layout_override == "landscape":
 		is_land = true
+	var layout_changed: bool = not _layout_initialized or is_land != _last_layout_is_land
+	_layout_initialized = true
+	_last_layout_is_land = is_land
 
 	_workspace.vertical = not is_land
 	if is_land:
@@ -575,8 +580,9 @@ func _apply_layout_orientation() -> void:
 		_side_panel.custom_minimum_size = Vector2(0, 290)
 		_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_side_panel.size_flags_vertical = Control.SIZE_FILL
-		_side_panel.size_flags_stretch_ratio = 0.0
-	_pixel_canvas.call_deferred("fit_view")
+		_canvas_host.size_flags_stretch_ratio = 0.0
+	if layout_changed:
+		_pixel_canvas.call_deferred("fit_view")
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey:
