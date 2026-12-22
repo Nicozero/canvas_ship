@@ -217,7 +217,7 @@ func _rebuild() -> void:
 		_add_item_card(item)
 
 	if shown == 0:
-		var empty_message: String = "No assets match \"%s\"." % query if not query.is_empty() else "No custom items yet. Tap + NEW or Clone a premade."
+		var empty_message: String = "No assets match \"%s\"." % query if not query.is_empty() else "No custom items yet. Tap + BLANK or Use Template."
 		if _tab == "premade" and query.is_empty():
 			empty_message = "No premade assets in this category."
 		var empty_lbl: Label = ThemeFactory.make_label(
