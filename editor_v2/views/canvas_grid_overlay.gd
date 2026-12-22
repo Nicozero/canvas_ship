@@ -10,6 +10,7 @@ var _grid_visible: bool = false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
 
 
 func configure(width: int, height: int, scale_factor: float, enabled: bool) -> void:
