@@ -293,8 +293,8 @@ The canvas input batch passed the full Godot 4.8 workflow (run #815): import, al
 
 - Added global pointer-release handling so a stroke can finish when the pointer leaves the canvas before release.
 - Canceled touch gestures discard pending edits and release the session gesture owner; pointer-downs outside the rendered artwork are rejected without leaving a stuck gesture.
-- Added pointer-down-to-RenderingServer.frame_post_draw timing after the refreshed canvas is submitted for a completed render frame. This is a renderer completion proxy, not physical display scan-out or Android presentation latency.
-- Extended the canvas input smoke test for canceled/out-of-bounds gestures and the new timing metric.
+- Added pointer-down-to-RenderingServer.frame_post_draw timing after the refreshed canvas is submitted for a completed render frame. Headless CI captures the gesture start and verifies that the measurement is pending or completed; the headless renderer does not emit a completed draw callback, so actual frame-completion timing remains a desktop/device validation item. This metric is a renderer completion proxy, not physical display scan-out or Android presentation latency.
+- Extended the canvas input smoke test for canceled/out-of-bounds gestures, global release handling, and headless-aware frame-timing state.
 
 ## Immediate next task
 
