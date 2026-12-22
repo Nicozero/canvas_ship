@@ -82,6 +82,7 @@ var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _frame_active_marks: Array[Label] = []
+var _frame_thumbnails: Array[TextureRect] = []
 var _frame_thumbnail_cache: Dictionary = {}
 var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_scroll: ScrollContainer
@@ -743,6 +744,7 @@ func _rebuild_frame_strip() -> void:
 		c.queue_free()
 	_frame_buttons.clear()
 	_frame_active_marks.clear()
+	_frame_thumbnails.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	_update_frame_strip_playback_button()
@@ -807,6 +809,7 @@ func _rebuild_frame_strip() -> void:
 				_frame_thumbnail_cache[cache_key] = frame_texture
 				thumbnail.texture = frame_texture
 		fb.add_child(thumbnail)
+		_frame_thumbnails.append(thumbnail)
 
 		var active_mark: Label = ThemeFactory.make_label("▶", 11, ThemeFactory.ACCENT)
 		active_mark.position = Vector2(5, 3)
@@ -1722,14 +1725,45 @@ func _on_redo() -> void:
 
 func _on_pixels_modified() -> void:
 	# Cel dictionaries are edited in place, so their content IDs do not change
-	# while drawing. Invalidate the cached views after the committed stroke.
+	# while drawing. Invalidate cached views and refresh every frame that shares
+	# the edited layer's cel content, without rebuilding the frame-strip controls.
 	_frame_thumbnail_cache.clear()
 	_asset_thumbnail_cache.clear()
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	if _frame_thumbnails.size() != frames.size():
+		_rebuild_frame_strip()
+	else:
+		var affected_frames: Array[int] = [state.active_frame_idx]
+		var active_layer: Dictionary = state.get_active_layer_dict(asset)
+		var layer_id: String = str(active_layer.get("id", ""))
+		if not layer_id.is_empty():
+			for shared_index in state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id):
+				if not affected_frames.has(shared_index):
+					affected_frames.append(shared_index)
+		for frame_index in affected_frames:
+			_refresh_frame_thumbnail(frame_index)
 	_timeline_structure_signature = ""
 	_rebuild_timeline()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
 	_refresh_preview_texture()
+
+func _refresh_frame_thumbnail(frame_index: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	if frame_index < 0 or frame_index >= frames.size() or frame_index >= _frame_thumbnails.size():
+		return
+	var frame_data: Dictionary = frames[frame_index]
+	var cache_key: String = _get_frame_thumbnail_cache_key(asset, frame_data)
+	var frame_texture: Texture2D = _frame_thumbnail_cache.get(cache_key) as Texture2D
+	if frame_texture == null:
+		var frame_image: Image = state.render_asset_frame_image(asset, frame_index)
+		if frame_image == null or frame_image.is_empty():
+			return
+		frame_texture = ImageTexture.create_from_image(frame_image)
+		_frame_thumbnail_cache[cache_key] = frame_texture
+	_frame_thumbnails[frame_index].texture = frame_texture
 
 func _get_frame_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary) -> String:
 	return _get_asset_thumbnail_cache_key(asset, frame_data, true)
