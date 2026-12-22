@@ -57,12 +57,14 @@ Treat these as separate concepts:
 2. Ship design: hull, attachment-slot definitions, and mounted component instances.
 3. Mounted instance: reference to a component asset plus placement and optional instance-specific overrides.
 
-A ship workspace must support selecting a mounted gun, thruster, or accessory and editing it in context:
-- Move/rotate/mirror and adjust attachment placement without changing source artwork.
-- Edit component pixels and animation while the assembled ship remains visible as context.
-- Edit the shared source asset when the user explicitly chooses to edit the library component.
-- Create an instance override or Make Unique when customization should affect only one mounted instance.
-- Preserve component animation independently from hull animation, with configurable synchronized, independent, or offset playback.
+The editor now supports a first version of mounted-component editing:
+- [x] Select a mounted component and choose Edit Shared Component or Make Unique and Edit Instance.
+- [x] Edit the component's pixels/animation in the component editor while the live preview keeps the assembled ship visible.
+- [x] Store instance-specific artwork as an override on the mounted slot; rendering and baking resolve that override.
+- [x] Preserve the selected mounted instance when returning to ship editing.
+- [ ] Move/rotate/mirror and adjust attachment placement without changing source artwork.
+- [ ] Improve in-canvas component selection and direct in-place drawing; the current component editor uses the full canvas for the component and the preview card for ship context.
+- [ ] Add richer component playback synchronization and offset controls.
 - Keep slot definitions separate from component artwork.
 
 ### Component library and templates

@@ -108,11 +108,21 @@ func is_editing_slot() -> bool:
 
 func get_active_asset() -> Dictionary:
 	if is_editing_slot():
-		var st: String = str(editing_slot.get("slot_type", ""))
-		var iid: String = str(editing_slot.get("item_id", ""))
-		var found: Dictionary = find_library_item(st, iid)
-		if not found.is_empty():
-			return found
+		if str(editing_slot.get("edit_mode", "library")) == "instance":
+			var return_profile: String = str(editing_slot.get("return_profile", active_profile_id))
+			var placed_id: String = str(editing_slot.get("placed_id", ""))
+			var ship: Dictionary = profiles.get(return_profile, {})
+			var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
+			var override_asset: Variant = placed_slot.get("asset_override", {})
+			if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
+				ensure_frame_layers(override_asset)
+				return override_asset
+		else:
+			var st: String = str(editing_slot.get("slot_type", ""))
+			var iid: String = str(editing_slot.get("item_id", ""))
+			var found: Dictionary = find_library_item(st, iid)
+			if not found.is_empty():
+				return found
 		editing_slot = {}
 	if not profiles.has(active_profile_id) or typeof(profiles.get(active_profile_id)) != TYPE_DICTIONARY:
 		var fallback_id: String = ""
@@ -503,9 +513,16 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	var data: Dictionary = (snap["data"] as Dictionary).duplicate(true)
 	if bool(snap.get("is_slot", false)):
 		var ref: Dictionary = snap["slot_ref"]
-		var st: String = str(ref.get("slot_type", ""))
-		var iid: String = str(ref.get("item_id", ""))
-		_replace_library_item(st, iid, data)
+		if str(ref.get("edit_mode", "library")) == "instance":
+			var return_profile: String = str(ref.get("return_profile", active_profile_id))
+			var ship: Dictionary = profiles.get(return_profile, {})
+			var placed_slot: Dictionary = get_placed_slot(ship, str(ref.get("placed_id", "")))
+			if not placed_slot.is_empty():
+				placed_slot["asset_override"] = data
+		else:
+			var st: String = str(ref.get("slot_type", ""))
+			var iid: String = str(ref.get("item_id", ""))
+			_replace_library_item(st, iid, data)
 		editing_slot = ref.duplicate(true)
 	else:
 		var pid: String = str(snap.get("profile_id", "ship"))
@@ -588,7 +605,7 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 	var item: Dictionary = find_library_item(slot_type, item_id)
 	if item.is_empty():
 		return {}
-	# Editing a premade automatically duplicates it into Custom
+	# Editing a premade from the library creates a reusable custom copy.
 	if bool(item.get("premade", false)):
 		item = clone_item_to_custom(slot_type, item_id)
 		status_message.emit("Duplicated premade → %s" % str(item.get("name", "")))
@@ -602,6 +619,7 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 		"slot_type": slot_type,
 		"item_id": str(item.get("id", "")),
 		"return_profile": ret_prof,
+		"edit_mode": "library",
 	}
 	ensure_frame_layers(item)
 	active_layer_idx = 0
@@ -609,9 +627,60 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 	state_changed.emit()
 	return item
 
+func begin_edit_placed_slot(placed_id: String, make_unique: bool = false) -> Dictionary:
+	if is_editing_slot():
+		finish_edit_slot()
+	var ship: Dictionary = get_active_asset()
+	var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
+	if placed_slot.is_empty():
+		return {}
+	var slot_type: String = str(placed_slot.get("slot_type", ""))
+	var item_id: String = str(placed_slot.get("item_id", ""))
+	var source_item: Dictionary = find_library_item(slot_type, item_id)
+	if source_item.is_empty():
+		return {}
+	var return_profile: String = active_profile_id
+	ship["frame_idx"] = active_frame_idx
+	var edit_mode: String = "library"
+	var edit_item: Dictionary = source_item
+	if make_unique:
+		if not placed_slot.has("asset_override") or typeof(placed_slot.get("asset_override")) != TYPE_DICTIONARY:
+			push_undo()
+			var instance_copy: Dictionary = source_item.duplicate(true)
+			instance_copy["id"] = next_id("instance")
+			instance_copy["name"] = "%s Variant" % str(source_item.get("name", "Component"))
+			instance_copy["premade"] = false
+			placed_slot["asset_override"] = instance_copy
+		edit_item = placed_slot["asset_override"]
+		edit_mode = "instance"
+	elif bool(source_item.get("premade", false)):
+		push_undo()
+		edit_item = clone_item_to_custom(slot_type, item_id)
+		if edit_item.is_empty():
+			return {}
+		placed_slot["item_id"] = str(edit_item.get("id", ""))
+		placed_slot["name"] = str(edit_item.get("name", "Component"))
+		item_id = str(edit_item.get("id", ""))
+		status_message.emit("Created editable component copy.")
+	editing_slot = {
+		"slot_type": slot_type,
+		"item_id": item_id,
+		"return_profile": return_profile,
+		"edit_mode": edit_mode,
+		"placed_id": placed_id,
+	}
+	ensure_frame_layers(edit_item)
+	active_layer_idx = 0
+	active_frame_idx = int(edit_item.get("frame_idx", 0))
+	selected_placed_id = placed_id
+	save_to_disk()
+	state_changed.emit()
+	return edit_item
+
 func finish_edit_slot() -> void:
 	if not is_editing_slot():
 		return
+	var placed_id: String = str(editing_slot.get("placed_id", ""))
 	var edited_asset: Dictionary = get_active_asset()
 	ensure_frame_layers(edited_asset)
 	edited_asset["frame_idx"] = active_frame_idx
@@ -619,6 +688,8 @@ func finish_edit_slot() -> void:
 	editing_slot = {}
 	active_layer_idx = 0
 	_restore_active_frame_index()
+	if not placed_id.is_empty():
+		selected_placed_id = placed_id
 	save_to_disk()
 	state_changed.emit()
 
@@ -672,10 +743,7 @@ func bake_placed_slot(placed_id: String) -> bool:
 		status_message.emit("Show the active layer before baking.")
 		return false
 
-	var slot_asset: Dictionary = find_library_item(
-		str(slot.get("slot_type", "")),
-		str(slot.get("item_id", ""))
-	)
+	var slot_asset: Dictionary = get_placed_slot_asset(asset, slot)
 	if slot_asset.is_empty():
 		status_message.emit("The placed part's source asset is missing.")
 		return false
@@ -760,7 +828,8 @@ func get_effective_bullet_id(placed_gun: Dictionary) -> String:
 	var ov: String = str(placed_gun.get("bullet_override_id", ""))
 	if not ov.is_empty() and not find_library_item("bullet", ov).is_empty():
 		return ov
-	var gun_item: Dictionary = find_library_item("gun", str(placed_gun.get("item_id", "")))
+	var override_asset: Variant = placed_gun.get("asset_override", {})
+	var gun_item: Dictionary = override_asset if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty() else find_library_item("gun", str(placed_gun.get("item_id", "")))
 	var bid: String = str(gun_item.get("bullet_id", "pulse_orb"))
 	if not find_library_item("bullet", bid).is_empty():
 		return bid
@@ -772,6 +841,13 @@ func get_placed_slot(asset: Dictionary, pid: String) -> Dictionary:
 		if str((s as Dictionary).get("id", "")) == pid:
 			return s
 	return {}
+
+func get_placed_slot_asset(asset: Dictionary, placed_slot: Dictionary) -> Dictionary:
+	var override_asset: Variant = placed_slot.get("asset_override", {})
+	if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
+		ensure_frame_layers(override_asset)
+		return override_asset
+	return find_library_item(str(placed_slot.get("slot_type", "")), str(placed_slot.get("item_id", "")))
 
 # ---------- COMPOSITING TO GODOT IMAGE ----------
 func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Image:
@@ -826,9 +902,7 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 		var sd: Dictionary = s
 		if not bool(sd.get("visible", true)) or str(sd.get("z_order", "front")) != z_order:
 			continue
-		var st: String = str(sd.get("slot_type", ""))
-		var iid: String = str(sd.get("item_id", ""))
-		var item: Dictionary = find_library_item(st, iid)
+		var item: Dictionary = get_placed_slot_asset(asset, sd)
 		if item.is_empty():
 			continue
 		var item_frames: Array = item.get("frames", [])
@@ -1162,6 +1236,7 @@ func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
 	var item: Dictionary = find_library_item(str((placed[s_idx] as Dictionary).get("slot_type", "")), new_item_id)
 	(placed[s_idx] as Dictionary)["item_id"] = new_item_id
 	(placed[s_idx] as Dictionary)["name"] = str(item.get("name", "Part"))
+	(placed[s_idx] as Dictionary).erase("asset_override")
 	save_to_disk()
 	state_changed.emit()
 

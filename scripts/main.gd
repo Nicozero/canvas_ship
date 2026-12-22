@@ -56,6 +56,7 @@ var _top_more_btn: Button
 var _edit_banner: PanelContainer
 var _edit_name_input: LineEdit
 var _edit_bullet_chip: Button
+var _edit_mode_lbl: Label
 
 # Canvas & floating widgets
 var _pixel_canvas: PixelCanvas
@@ -251,6 +252,10 @@ func _build_edit_banner(parent: Control) -> void:
 	_bind_btn(done_b, "Finish Editing Slot", "Save changes to this slot item and return to your ship.", func() -> void: state.finish_edit_slot())
 	hb.add_child(done_b)
 
+	_edit_mode_lbl = ThemeFactory.make_label("SHARED", 10, ThemeFactory.WARN)
+	_edit_mode_lbl.custom_minimum_size = Vector2(54, 0)
+	hb.add_child(_edit_mode_lbl)
+
 	_edit_name_input = LineEdit.new()
 	_edit_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_edit_name_input.custom_minimum_size = Vector2(0, 40)
@@ -350,8 +355,8 @@ func _build_canvas_host(parent: Control) -> void:
 	_obj_bar = PanelContainer.new()
 	_obj_bar.visible = false
 	_obj_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_obj_bar.offset_left = -140
-	_obj_bar.offset_right = 140
+	_obj_bar.offset_left = -176
+	_obj_bar.offset_right = 176
 	_obj_bar.offset_bottom = -14
 	_obj_bar.offset_top = -62
 	ThemeFactory.style_panel(_obj_bar, Color(0.05, 0.08, 0.14, 0.94), ThemeFactory.WARN, 10, 6, 4)
@@ -373,6 +378,14 @@ func _build_canvas_host(parent: Control) -> void:
 		var dv: Vector2i = spec[1]
 		nb.pressed.connect(func() -> void: _nudge_selected_slot(dv))
 		ob_hb.add_child(nb)
+
+	var ob_edit: Button = Button.new()
+	ob_edit.text = "Edit"
+	ob_edit.custom_minimum_size = Vector2(48, 34)
+	ThemeFactory.style_button(ob_edit, false, ThemeFactory.WARN, 11, 3, 2)
+	ob_edit.tooltip_text = "Edit the shared component or make an instance-specific variant"
+	ob_edit.pressed.connect(func() -> void: _open_selected_component_edit_menu(ob_edit))
+	ob_hb.add_child(ob_edit)
 
 	var ob_done: Button = Button.new()
 	ob_done.text = "Done"
@@ -623,6 +636,7 @@ func _sync_all() -> void:
 	_edit_banner.visible = state.is_editing_slot()
 	if state.is_editing_slot():
 		_edit_name_input.text = str(asset.get("name", ""))
+		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "LIBRARY"
 		var st: String = str(state.editing_slot.get("slot_type", ""))
 		_edit_bullet_chip.visible = (st == "gun")
 		if st == "gun":
@@ -1490,6 +1504,24 @@ func _toggle_anim_play() -> void:
 		state.save_to_disk()
 	_rebuild_frame_strip()
 
+func _open_selected_component_edit_menu(anchor: Control) -> void:
+	var placed_id: String = str(state.selected_placed_id)
+	if placed_id.is_empty():
+		return
+	var menu: PopupMenu = PopupMenu.new()
+	add_child(menu)
+	menu.add_item("Edit shared component", 0)
+	menu.add_item("Make unique and edit this instance", 1)
+	menu.id_pressed.connect(func(choice: int) -> void:
+		var edited: Dictionary = state.begin_edit_placed_slot(placed_id, choice == 1)
+		if edited.is_empty():
+			_show_toast("Could not open this component for editing.")
+		else:
+			_show_toast("Editing %s in ship context." % str(edited.get("name", "component")))
+		menu.queue_free()
+	)
+	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
+
 func _sync_obj_bar() -> void:
 	if _obj_bar == null:
 		return
@@ -1503,9 +1535,9 @@ func _sync_obj_bar() -> void:
 		_obj_bar.visible = false
 		return
 	var st: String = str(sd.get("slot_type", ""))
-	var iid: String = str(sd.get("item_id", ""))
-	var item: Dictionary = state.find_library_item(st, iid)
-	_obj_bar_lbl.text = "%s (%d,%d)" % [str(item.get("name", st.capitalize())), int(sd.get("x", 0)), int(sd.get("y", 0))]
+	var item: Dictionary = state.get_placed_slot_asset(asset, sd)
+	var variant_mark: String = " • Variant" if sd.has("asset_override") else ""
+	_obj_bar_lbl.text = "%s%s (%d,%d)" % [str(item.get("name", st.capitalize())), variant_mark, int(sd.get("x", 0)), int(sd.get("y", 0))]
 	_obj_bar.visible = true
 
 func _nudge_selected_slot(dv: Vector2i) -> void:
@@ -1526,14 +1558,26 @@ func _nudge_selected_slot(dv: Vector2i) -> void:
 
 func _refresh_preview_texture() -> void:
 	var asset: Dictionary = state.get_active_asset()
+	var preview_asset: Dictionary = asset
+	var preview_frame: int = state.active_frame_idx
+	var show_ship_context: bool = false
+	if state.is_editing_slot() and state.editing_slot.has("placed_id"):
+		var return_profile: String = str(state.editing_slot.get("return_profile", "ship"))
+		var ship_asset: Dictionary = state.profiles.get(return_profile, {})
+		if not ship_asset.is_empty():
+			preview_asset = ship_asset
+			preview_frame = int(ship_asset.get("frame_idx", 0))
+			show_ship_context = true
 	if _preview_toggle_btn != null:
 		var arrow: String = "▸" if _preview_collapsed else "▾"
-		_preview_toggle_btn.text = "%dx%d %s" % [int(asset.get("width", 32)), int(asset.get("height", 32)), arrow]
+		_preview_toggle_btn.text = ("SHIP " + arrow) if show_ship_context else "%dx%d %s" % [int(asset.get("width", 32)), int(asset.get("height", 32)), arrow]
 	if _preview_collapsed:
 		return
-	var frames: Array = asset.get("frames", [])
-	var fi: int = posmod(_preview_frame if frames.size() > 1 else state.active_frame_idx, maxi(1, frames.size()))
-	var img: Image = state.render_asset_frame_image(asset, fi, true)
+	var frames: Array = preview_asset.get("frames", [])
+	var fi: int = posmod(preview_frame, maxi(1, frames.size()))
+	if not show_ship_context and frames.size() > 1:
+		fi = posmod(_preview_frame, frames.size())
+	var img: Image = state.render_asset_frame_image(preview_asset, fi, true)
 	_preview_tex.texture = ImageTexture.create_from_image(img)
 
 func _show_toast(msg: String) -> void:
