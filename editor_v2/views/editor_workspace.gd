@@ -8,6 +8,7 @@ signal document_changed
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
 const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
+const CanvasGridOverlayScript = preload("res://editor_v2/views/canvas_grid_overlay.gd")
 const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
 const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
@@ -24,6 +25,7 @@ const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "erase", "label": "Erase"},
 	{"id": "fill", "label": "Fill"},
 	{"id": "pick", "label": "Pick"},
+	{"id": "hand", "label": "Hand"},
 ]
 
 var session: RefCounted
@@ -36,6 +38,8 @@ var _header_panel: PanelContainer
 var _toolbar_panel: PanelContainer
 var _workspace: BoxContainer
 var _canvas_panel: PanelContainer
+var _canvas_viewport: Control
+var _canvas_grid_overlay: Control
 var _side_panel: PanelContainer
 var _timeline_panel: PanelContainer
 var _canvas_texture: TextureRect
@@ -48,6 +52,11 @@ var _duration_spinbox: SpinBox
 var _onion_skin_button: Button
 var _play_button: Button
 var _timeline_title_label: Label
+var _zoom_out_button: Button
+var _zoom_in_button: Button
+var _zoom_fit_button: Button
+var _zoom_label: Label
+var _grid_button: Button
 var _updating_duration_spin: bool = false
 var _playback_elapsed_seconds: float = 0.0
 var _playback_cycle_duration: float = 0.0
@@ -249,8 +258,16 @@ func get_canvas_panel() -> PanelContainer:
 
 
 ## Exposes the canvas Control for focused input tests and accessibility tooling.
-func get_canvas_control() -> TextureRect:
+func get_canvas_control() -> Control:
+	return _canvas_viewport
+
+
+func get_canvas_texture() -> TextureRect:
 	return _canvas_texture
+
+
+func get_canvas_grid_overlay() -> Control:
+	return _canvas_grid_overlay
 
 
 func get_canvas_input_metrics() -> Dictionary:
@@ -343,9 +360,16 @@ func _build_toolbar() -> void:
 	ThemeFactory.style_panel(_toolbar_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_toolbar_panel)
 
+	var toolbar_scroll: ScrollContainer = ScrollContainer.new()
+	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_toolbar_panel.add_child(toolbar_scroll)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 5)
-	_toolbar_panel.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_scroll.add_child(row)
 	for definition in TOOL_DEFINITIONS:
 		var tool_id: String = str(definition["id"])
 		var button: Button = _make_button(str(definition["label"]), Vector2(76, 44))
