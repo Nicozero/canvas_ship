@@ -116,6 +116,12 @@ func test_scoped_ui_invalidation_domains() -> bool:
 	state.set_active_frame_exposure_ticks(2)
 	_expect((_last_ui_invalidated_domains & (StateScript.UI_FRAME_STRIP | StateScript.UI_PREVIEW)) == (StateScript.UI_FRAME_STRIP | StateScript.UI_PREVIEW), "exposure timing invalidates frame strip and animation preview")
 	_expect((_last_ui_invalidated_domains & StateScript.UI_CANVAS) == 0, "exposure timing avoids canvas texture refresh")
+	state.set_layer_locked(layer_id, false)
+	_last_ui_invalidated_domains = 0
+	state.get_active_pixel_map(asset)["2,2"] = "#abcdef"
+	state.shift_active_layer(1, 0)
+	_expect((_last_ui_invalidated_domains & StateScript.UI_FRAME_STRIP_PIXELS) != 0, "in-place pixel transforms request thumbnail refresh")
+	_expect((_last_ui_invalidated_domains & StateScript.UI_FRAME_STRIP) == 0, "in-place pixel transforms do not request structural frame-strip rebuild")
 	_expect(_full_state_change_count == 0, "scoped edits do not trigger the full state_changed fallback")
 	state.ui_invalidated.disconnect(Callable(self, "_capture_ui_invalidated_domains"))
 	state.state_changed.disconnect(Callable(self, "_count_full_state_change"))
