@@ -17,7 +17,7 @@ func _initialize() -> void:
 		"test_bundle_replacement_resets_transient_state",
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
-		"test_linked_cels_share_pixels_and_unlink_independently",
+		"test_linked_cels_share_pixels_and_unlink_clears_pixels",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
 		"test_malformed_link_cycles_recover_local_pixels",
 		"test_layer_ids_are_repaired_without_losing_cel_data",
@@ -345,7 +345,7 @@ func test_malformed_link_cycles_recover_local_pixels() -> bool:
 	state.init_defaults()
 	return true
 
-func test_linked_cels_share_pixels_and_unlink_independently() -> bool:
+func test_linked_cels_share_pixels_and_unlink_clears_pixels() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	state.ensure_frame_layers(asset)
@@ -365,6 +365,7 @@ func test_linked_cels_share_pixels_and_unlink_independently() -> bool:
 	state.set_active_frame(1, false)
 	_expect(state.unlink_active_cel(), "linked cel can be unlinked")
 	var independent: Dictionary = state.get_active_pixel_map(asset)
+	_expect(independent.is_empty(), "unlink clears the current frame cel instead of preserving linked pixels")
 	independent["6,7"] = "#0000ff"
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(asset).has("6,7"), "unlinked cel edits no longer affect source")
