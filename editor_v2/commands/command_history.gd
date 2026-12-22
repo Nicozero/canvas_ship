@@ -22,28 +22,24 @@ func execute(command: RefCounted, document: RefCounted) -> bool:
 	_trim_oldest()
 	return true
 
-func undo(document: RefCounted = null) -> bool:
+func undo(_document: RefCounted = null) -> bool:
 	if _cursor <= 0:
 		return false
 	var command: RefCounted = _commands[_cursor - 1]
 	var target: RefCounted = _command_targets[_cursor - 1]
 	if target == null or not is_instance_valid(target):
-		target = document
-	if target == null:
 		return false
 	if not bool(command.call("undo", target)):
 		return false
 	_cursor -= 1
 	return true
 
-func redo(document: RefCounted = null) -> bool:
+func redo(_document: RefCounted = null) -> bool:
 	if _cursor >= _commands.size():
 		return false
 	var command: RefCounted = _commands[_cursor]
 	var target: RefCounted = _command_targets[_cursor]
 	if target == null or not is_instance_valid(target):
-		target = document
-	if target == null:
 		return false
 	if not bool(command.call("apply", target)):
 		return false
