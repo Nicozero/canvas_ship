@@ -74,7 +74,8 @@ var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
-var _cel_link_pick_layer_id: String = ""
+var _timeline_rows: VBoxContainer
+var _timeline_cell_buttons: Array[Dictionary] = []
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -455,6 +456,21 @@ func _build_side_panel(parent: Control) -> void:
 	_bind_btn(_frame_more_btn, "Frame Options", "FPS stepper, Onion Skin, Duplicate, Copy/Paste, Reorder, Delete frame.", _open_frame_menu)
 	f_row.add_child(_frame_more_btn)
 
+	# Layer-by-frame timeline: frame selection and cel selection are separate.
+	var timeline_panel: PanelContainer = PanelContainer.new()
+	ThemeFactory.style_panel(timeline_panel, ThemeFactory.BG_CARD, ThemeFactory.BORDER, 8, 5, 5)
+	_side_vb.add_child(timeline_panel)
+	var timeline_scroll: ScrollContainer = ScrollContainer.new()
+	timeline_scroll.custom_minimum_size = Vector2(0, 116)
+	timeline_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timeline_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	timeline_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	timeline_panel.add_child(timeline_scroll)
+	_timeline_rows = VBoxContainer.new()
+	_timeline_rows.add_theme_constant_override("separation", 3)
+	_timeline_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timeline_scroll.add_child(_timeline_rows)
+
 	# Inspector tab switcher: Layers | Slots
 	var tabs: HBoxContainer = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -475,7 +491,6 @@ func _build_side_panel(parent: Control) -> void:
 	_tab_slots_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_slots_btn.custom_minimum_size = Vector2(0, 40)
 	_bind_btn(_tab_slots_btn, "Slots Tab", "Tap Thruster, Gun, or Accessory directly to browse and attach parts.", func() -> void:
-		_cel_link_pick_layer_id = ""
 		_inspector_tab = "slots"
 		_rebuild_inspector()
 	)
@@ -616,6 +631,7 @@ func _sync_all() -> void:
 	_sync_radials()
 	_sync_obj_bar()
 	_rebuild_frame_strip()
+	_rebuild_timeline()
 	_rebuild_inspector()
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
@@ -714,6 +730,85 @@ func _update_frame_strip_selection() -> void:
 		fb.text = "▶" if is_active else ""
 		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 
+func _rebuild_timeline() -> void:
+	if _timeline_rows == null:
+		return
+	for child in _timeline_rows.get_children():
+		child.queue_free()
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var layers: Array = asset.get("layers", [])
+
+	var header: HBoxContainer = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 3)
+	var layer_spacer: Label = ThemeFactory.make_label("Layer", 11, ThemeFactory.TEXT_MUTED)
+	layer_spacer.custom_minimum_size = Vector2(88, 26)
+	header.add_child(layer_spacer)
+	for frame_index in range(frames.size()):
+		var frame_label: Button = Button.new()
+		frame_label.text = str(frame_index + 1)
+		frame_label.custom_minimum_size = Vector2(34, 26)
+		ThemeFactory.style_button(frame_label, frame_index == state.active_frame_idx, ThemeFactory.ACCENT, 10, 1, 1)
+		frame_label.pressed.connect(func() -> void: _select_frame_for_edit(frame_index))
+		header.add_child(frame_label)
+	_timeline_rows.add_child(header)
+
+	for layer_index in range(layers.size()):
+		var layer_data: Dictionary = layers[layer_index]
+		var layer_id: String = str(layer_data.get("id", ""))
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		var layer_button: Button = Button.new()
+		layer_button.text = str(layer_data.get("name", "Layer %d" % (layer_index + 1)))
+		layer_button.custom_minimum_size = Vector2(88, 30)
+		layer_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		layer_button.clip_text = true
+		ThemeFactory.style_button(layer_button, layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 10, 2, 1)
+		layer_button.pressed.connect(func() -> void:
+			state.active_layer_idx = layer_index
+			_rebuild_timeline()
+			_rebuild_inspector()
+		)
+		row.add_child(layer_button)
+
+		for frame_index in range(frames.size()):
+			var linked: bool = state.is_cel_linked(asset, frame_index, layer_id)
+			var populated: bool = not state._resolve_cel_map(asset, frame_index, layer_id).is_empty()
+			var cell: Button = Button.new()
+			cell.text = "↗" if linked else ("●" if populated else "·")
+			cell.tooltip_text = ("Shared cel" if linked else ("Cel" if populated else "Empty cel")) + " · Layer %d · Frame %d" % [layer_index + 1, frame_index + 1]
+			cell.custom_minimum_size = Vector2(34, 30)
+			ThemeFactory.style_button(cell, frame_index == state.active_frame_idx and layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 12, 1, 1)
+			cell.pressed.connect(func() -> void:
+				state.active_layer_idx = layer_index
+				_select_frame_for_edit(frame_index)
+				_rebuild_inspector()
+			)
+			row.add_child(cell)
+		_timeline_rows.add_child(row)
+
+func _open_cel_share_menu(anchor: Control, layer_id: String) -> void:
+	var frames: Array = state.get_active_asset().get("frames", [])
+	if frames.size() <= 1:
+		_show_toast("Add another frame before sharing a cel.")
+		return
+	var menu: PopupMenu = PopupMenu.new()
+	add_child(menu)
+	for frame_index in range(frames.size()):
+		if frame_index != state.active_frame_idx:
+			menu.add_item("Share with Frame %d" % (frame_index + 1), frame_index)
+	menu.id_pressed.connect(func(target_frame: int) -> void:
+		if state.link_active_cel_to_frame(target_frame):
+			_show_toast("Cel shared with Frame %d." % (target_frame + 1))
+		else:
+			_show_toast("Could not share cel with that frame.")
+		_rebuild_timeline()
+		_rebuild_frame_strip()
+		_rebuild_inspector()
+		menu.queue_free()
+	)
+	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
+
 func _rebuild_inspector() -> void:
 	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
 	ThemeFactory.style_button(_tab_slots_btn, _inspector_tab == "slots", ThemeFactory.ACCENT, 14)
@@ -766,8 +861,7 @@ func _build_layers_list() -> void:
 		sel_b.custom_minimum_size = Vector2(0, 38)
 		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		sel_b.pressed.connect(func() -> void:
-			_cel_link_pick_layer_id = ""
-			state.active_layer_idx = i
+				state.active_layer_idx = i
 			_rebuild_frame_strip()
 			_rebuild_inspector()
 		)
@@ -777,30 +871,21 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
-		var active_frame_data: Dictionary = (asset.get("frames", []) as Array)[active_frame]
-		var active_frame_links: Dictionary = active_frame_data.get("links", {})
-		var linked_source_id: String = str(active_frame_links.get(layer_id, "")) if cel_linked else ""
-		var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if cel_linked else -1
-		var picking_this_layer: bool = (_cel_link_pick_layer_id == layer_id)
 		link_b.text = "Unique" if cel_linked else "Share…"
-		link_b.tooltip_text = "Make this frame independent while preserving its pixels" if cel_linked else "Share this cel with another frame"
+		link_b.tooltip_text = "Make this frame independent while preserving its pixels" if cel_linked else "Choose a specific frame to share this cel with"
 		link_b.custom_minimum_size = Vector2(62, 38)
-		ThemeFactory.style_button(link_b, picking_this_layer, ThemeFactory.ACCENT, 13, 2, 2)
+		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 12, 2, 2)
 		link_b.pressed.connect(func() -> void:
 			state.active_layer_idx = i
 			if cel_linked:
-				_cel_link_pick_layer_id = ""
 				if state.make_active_cel_unique():
 					_show_toast("Cel made unique; artwork preserved.")
 				else:
 					_show_toast("Could not make this cel unique.")
 			else:
-				_cel_link_pick_layer_id = "" if picking_this_layer else layer_id
-				if _cel_link_pick_layer_id == layer_id:
-					_show_toast("Choose a frame to share this cel with.")
-				else:
-					_show_toast("Cel sharing cancelled.")
+				_open_cel_share_menu(link_b, layer_id)
 			_rebuild_frame_strip()
+			_rebuild_timeline()
 			_rebuild_inspector()
 		)
 		hb.add_child(link_b)
@@ -1355,41 +1440,7 @@ func _on_template_loaded() -> void:
 	_sync_all()
 
 func _on_frame_strip_pressed(frame_index: int) -> void:
-	if _cel_link_pick_layer_id.is_empty():
-		_select_frame_for_edit(frame_index)
-		return
-	var asset: Dictionary = state.get_active_asset()
-	var frames: Array = asset.get("frames", [])
-	var layers: Array = asset.get("layers", [])
-	var layer_idx: int = -1
-	for i in range(layers.size()):
-		if str((layers[i] as Dictionary).get("id", "")) == _cel_link_pick_layer_id:
-			layer_idx = i
-			break
-	if layer_idx < 0 or frame_index < 0 or frame_index >= frames.size():
-		_cel_link_pick_layer_id = ""
-		_rebuild_frame_strip()
-		_rebuild_inspector()
-		return
-	state.active_layer_idx = layer_idx
-	var current_frame: int = state.active_frame_idx
-	var current_links: Dictionary = (frames[current_frame] as Dictionary).get("links", {})
-	var linked_source_id: String = str(current_links.get(_cel_link_pick_layer_id, ""))
-	var clicked_frame_id: String = str((frames[frame_index] as Dictionary).get("id", ""))
-	_cel_link_pick_layer_id = ""
-	if frame_index == current_frame:
-		_show_toast("Frame linking cancelled.")
-	elif not linked_source_id.is_empty() and clicked_frame_id == linked_source_id:
-		if state.unlink_active_cel():
-			_show_toast("Cel made unique; artwork preserved.")
-		else:
-			_show_toast("Could not unlink this cel.")
-	elif state.link_active_cel_to_frame(frame_index):
-		_show_toast("Layer cel linked to frame %d." % (frame_index + 1))
-	else:
-		_show_toast("Could not link this cel (a cycle may be created).")
-	_rebuild_frame_strip()
-	_rebuild_inspector()
+	_select_frame_for_edit(frame_index)
 
 func _select_frame_for_edit(frame_index: int) -> void:
 	var asset: Dictionary = state.get_active_asset()
@@ -1405,6 +1456,7 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
 	_rebuild_frame_strip()
+	_rebuild_timeline()
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
