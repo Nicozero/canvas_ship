@@ -21,6 +21,7 @@ class ArenaView extends Control:
 			owner_overlay._handle_arena_input(event)
 
 var state: RefCounted = null
+var exit_button_text: String = "← Studio"
 var _root: Control
 var _arena: ArenaView
 var _mode_btn: Button
@@ -108,7 +109,7 @@ func _ready() -> void:
 	top_bar.add_child(top_hb)
 
 	var exit_b: Button = Button.new()
-	exit_b.text = "← Studio"
+	exit_b.text = exit_button_text
 	exit_b.custom_minimum_size = Vector2(88, 36)
 	ThemeFactory.style_button(exit_b, false, ThemeFactory.DANGER, 13)
 	exit_b.pressed.connect(close_playtest)
