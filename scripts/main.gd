@@ -101,6 +101,7 @@ var _tab_layers_btn: Button
 var _tab_slots_btn: Button
 var _inspector_list: VBoxContainer
 var _inspector_tab: String = "layers" # "layers" or "slots"
+var _inspector_structure_signature: String = ""
 
 # Toast
 var _toast_panel: PanelContainer
@@ -1095,9 +1096,63 @@ func _open_cel_share_menu(anchor: Control) -> void:
 	)
 	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
 
+func _get_inspector_structure_signature(asset: Dictionary) -> String:
+	var layer_signature: Array = []
+	var cel_signature: Array = []
+	if _inspector_tab == "layers":
+		for layer_variant in asset.get("layers", []):
+			var layer: Dictionary = layer_variant
+			var layer_id: String = str(layer.get("id", ""))
+			layer_signature.append([
+				layer_id,
+				str(layer.get("name", "")),
+				bool(layer.get("visible", true)),
+				bool(layer.get("locked", false)),
+				float(layer.get("opacity", 1.0)),
+				str(layer.get("blend_mode", "normal"))
+			])
+			cel_signature.append([layer_id, state.is_cel_linked(asset, state.active_frame_idx, layer_id)])
+	var slot_signature: Array = []
+	var library_signature: Array = []
+	if _inspector_tab == "slots":
+		for slot_variant in asset.get("placed_slots", []):
+			var slot: Dictionary = slot_variant
+			slot_signature.append([
+				str(slot.get("id", "")),
+				str(slot.get("slot_type", "")),
+				str(slot.get("item_id", "")),
+				str(slot.get("name", "")),
+				int(slot.get("x", 0)),
+				int(slot.get("y", 0)),
+				bool(slot.get("visible", true))
+			])
+		for slot_type in ["thruster", "gun", "accessory"]:
+			var items: Array = state.libraries.get(slot_type, [])
+			if items.is_empty():
+				library_signature.append([slot_type, ""])
+			else:
+				var first_item: Dictionary = items[0]
+				library_signature.append([slot_type, str(first_item.get("id", "")), str(first_item.get("name", ""))])
+	return str(hash([
+		str(asset.get("id", "")),
+		_inspector_tab,
+		state.active_layer_idx,
+		state.active_frame_idx,
+		str(state.selected_placed_id),
+		layer_signature,
+		cel_signature,
+		slot_signature,
+		library_signature
+	]))
+
 func _rebuild_inspector() -> void:
 	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
 	ThemeFactory.style_button(_tab_slots_btn, _inspector_tab == "slots", ThemeFactory.ACCENT, 14)
+	var asset: Dictionary = state.get_active_asset()
+	var signature: String = _get_inspector_structure_signature(asset)
+	if signature == _inspector_structure_signature:
+		return
+	_inspector_structure_signature = signature
 	for c in _inspector_list.get_children():
 		c.queue_free()
 
@@ -1745,6 +1800,9 @@ func _on_pixels_modified() -> void:
 	# the edited layer's cel content, without rebuilding the frame-strip controls.
 	_frame_thumbnail_cache.clear()
 	_asset_thumbnail_cache.clear()
+	_inspector_structure_signature = ""
+	if _inspector_tab == "slots":
+		_rebuild_inspector()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	if _frame_thumbnails.size() != frames.size():
@@ -1932,6 +1990,7 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	_preview_direction = 1
 	_preview_finished = false
 	state.set_active_frame(selected_index)
+	_rebuild_inspector()
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
 	_update_frame_strip_selection()
