@@ -656,16 +656,18 @@ func _render_active_frame(asset: RefCounted) -> void:
 func _on_undo_pressed() -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("undo", asset)):
-		if not _reconcile_session_selection(asset):
-			_refresh_ui(true)
+		_last_render_key = ""
+		_reconcile_session_selection(asset)
+		_refresh_ui(false)
 		document_changed.emit()
 
 
 func _on_redo_pressed() -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("redo", asset)):
-		if not _reconcile_session_selection(asset):
-			_refresh_ui(true)
+		_last_render_key = ""
+		_reconcile_session_selection(asset)
+		_refresh_ui(false)
 		document_changed.emit()
 
 
