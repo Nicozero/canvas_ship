@@ -759,7 +759,13 @@ func _begin_pinch() -> void:
 		return
 	# The first finger may already have started a brush stroke or slot drag.
 	# A two-finger gesture is navigation, so roll that partial edit back.
-	if (_undo_pushed_for_stroke or _dragging_slot) and state != null:
+	if state != null and _undo_pushed_for_stroke:
+		if state.has_pending_pixel_undo() and state.undo():
+			refresh_textures()
+			pixels_modified.emit()
+		else:
+			state.commit_pixel_undo()
+	elif state != null and _dragging_slot:
 		if state.undo():
 			refresh_textures()
 			pixels_modified.emit()
@@ -887,18 +893,19 @@ func _pointer_down(pos: Vector2) -> void:
 	_last_px = px
 
 	if tool == "fill":
-		state.push_undo()
+		state.push_undo_cel()
 		_flood_fill(px, str(state.active_color))
 		_drawing = false
 		_refresh_active_layer_texture()
 		_flush_active_layer_texture_refresh()
+		state.commit_pixel_undo()
 		state.save_to_disk()
 		pixels_modified.emit()
 		_clear_stroke_context()
 		return
 
 	if tool in ["brush", "erase"]:
-		state.push_undo()
+		state.push_undo_cel()
 		_undo_pushed_for_stroke = true
 		_stamp_pixel(px, "" if tool == "erase" else str(state.active_color))
 		_refresh_active_layer_texture()
@@ -995,14 +1002,16 @@ func _pointer_up(_pos: Vector2) -> void:
 		return
 	var tool: String = str(state.active_tool)
 	if tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
-		state.push_undo()
+		state.push_undo_cel()
 		_stamp_shape(tool, _start_px, _hover_px, str(state.active_color))
 		_refresh_active_layer_texture()
 		_flush_active_layer_texture_refresh()
+		state.commit_pixel_undo()
 		state.save_to_disk()
 		pixels_modified.emit()
 	elif _undo_pushed_for_stroke:
 		_flush_active_layer_texture_refresh()
+		state.commit_pixel_undo()
 		state.save_to_disk()
 		pixels_modified.emit()
 	_drawing = false
@@ -1031,6 +1040,15 @@ func _write_stroke_pixel(px: int, py: int, hex_color: String) -> void:
 	if px < 0 or px >= _stroke_width or py < 0 or py >= _stroke_height:
 		return
 	var key: String = "%d,%d" % [px, py]
+	var has_previous: bool = _stroke_pixel_map.has(key)
+	var previous_color: String = str(_stroke_pixel_map.get(key, ""))
+	if hex_color.is_empty():
+		if not has_previous:
+			return
+	else:
+		if has_previous and previous_color == hex_color:
+			return
+	state.record_undo_pixel(key, _stroke_pixel_map)
 	if hex_color.is_empty():
 		_stroke_pixel_map.erase(key)
 	else:

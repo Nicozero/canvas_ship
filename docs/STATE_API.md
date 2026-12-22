@@ -95,11 +95,14 @@ Layer/frame operations must preserve valid cel references. When adding or changi
 
 ## Undo and redo
 
-- `push_undo()`: captures a snapshot before a logical edit.
+- `push_undo()`: captures a full asset snapshot before a structural or metadata edit.
+- `push_undo_cel()`: starts a sparse pixel-edit history record containing the active cel identity and an initially empty change map.
+- `record_undo_pixel(pixel_key, pixel_map)`: records a pixel's pre-edit value only on its first mutation in the current gesture; absent pixels are represented explicitly.
+- `commit_pixel_undo()`: closes the pixel transaction and drops it when no pixels changed.
 - `can_undo()`, `can_redo()`: query history availability.
-- `undo()`, `redo()`: restore snapshots and notify dependent views.
+- `undo()`, `redo()`: restore full snapshots or apply sparse cel patches, then notify dependent views.
 
-Push one undo snapshot per user-visible operation or gesture, not once per pixel. For a drag gesture, push before the first mutation and commit persistence when the gesture completes.
+Push one history record per user-visible operation or gesture, not once per pixel. Pixel gestures should use the sparse cel-patch API so a one-pixel tap does not deep-copy every frame, layer, slot, and cel in the asset. Structural and metadata edits retain full snapshots. The patch stores only the original values of changed coordinates, mutates the stable cel-content dictionary in place, and therefore preserves linked-exposure aliases during undo/redo. Commit persistence when the gesture completes.
 
 ## Reusable libraries and mounted components
 

@@ -70,6 +70,7 @@ var radial_config: Dictionary = {}
 
 var undo_stack: Array = []
 var redo_stack: Array = []
+var _pixel_undo_active: bool = false
 var _id_counter: int = 100
 
 # Optional scene-tree-owned debounce callback; standalone state saves synchronously.
@@ -170,6 +171,7 @@ func init_defaults() -> void:
 	editing_slot = {}
 	undo_stack.clear()
 	redo_stack.clear()
+	_pixel_undo_active = false
 	for profile_variant in profiles.values():
 		if typeof(profile_variant) == TYPE_DICTIONARY:
 			_normalize_asset_tree(profile_variant)
@@ -776,6 +778,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 
 # ---------- UNDO / REDO ----------
 func push_undo() -> void:
+	_pixel_undo_active = false
 	var asset: Dictionary = get_active_asset()
 	asset["frame_idx"] = active_frame_idx
 	var snap: Dictionary = {
@@ -799,12 +802,71 @@ func can_undo() -> bool:
 func can_redo() -> bool:
 	return redo_stack.size() > 0
 
+## Starts a sparse undo record for a pixel-edit gesture.
+## Unlike push_undo(), this stores only pixels that the gesture actually changes.
+func push_undo_cel() -> void:
+	_pixel_undo_active = false
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var content_id: String = _get_cel_content_id(asset, active_frame_idx, layer_id)
+	if content_id.is_empty():
+		push_undo()
+		return
+	asset["frame_idx"] = active_frame_idx
+	undo_stack.append({
+		"kind": "cel_patch",
+		"is_slot": is_editing_slot(),
+		"slot_ref": editing_slot.duplicate(true),
+		"profile_id": active_profile_id,
+		"layer_idx": active_layer_idx,
+		"frame_idx": active_frame_idx,
+		"selected_placed_id": selected_placed_id,
+		"active_tool": active_tool,
+		"cel_content_id": content_id,
+		"layer_id": layer_id,
+		"changes": {},
+	})
+	if undo_stack.size() > MAX_UNDO:
+		undo_stack.remove_at(0)
+	redo_stack.clear()
+	_pixel_undo_active = true
+
+## Records a pixel's pre-edit value once, even if a stroke crosses it repeatedly.
+func record_undo_pixel(pixel_key: String, pixel_map: Dictionary) -> void:
+	if not _pixel_undo_active or undo_stack.is_empty():
+		return
+	var snapshot: Dictionary = undo_stack.back()
+	if str(snapshot.get("kind", "")) != "cel_patch":
+		return
+	var changes: Dictionary = snapshot.get("changes", {})
+	if changes.has(pixel_key):
+		return
+	changes[pixel_key] = pixel_map[pixel_key] if pixel_map.has(pixel_key) else null
+	snapshot["changes"] = changes
+
+## Removes an empty pixel record so tapping an unchanged pixel creates no history entry.
+func commit_pixel_undo() -> void:
+	_pixel_undo_active = false
+	if undo_stack.is_empty():
+		return
+	var snapshot: Dictionary = undo_stack.back()
+	if str(snapshot.get("kind", "")) == "cel_patch" and (snapshot.get("changes", {}) as Dictionary).is_empty():
+		undo_stack.pop_back()
+
+func has_pending_pixel_undo() -> bool:
+	if not _pixel_undo_active or undo_stack.is_empty():
+		return false
+	var snapshot: Dictionary = undo_stack.back()
+	return str(snapshot.get("kind", "")) == "cel_patch" and not (snapshot.get("changes", {}) as Dictionary).is_empty()
+
 func undo() -> bool:
 	if undo_stack.is_empty():
 		return false
-	var current: Dictionary = _make_snapshot()
-	redo_stack.append(current)
 	var snap: Dictionary = undo_stack.pop_back()
+	_pixel_undo_active = false
+	redo_stack.append(_make_inverse_snapshot(snap))
 	_apply_snapshot(snap)
 	save_to_disk()
 	state_changed.emit()
@@ -813,13 +875,80 @@ func undo() -> bool:
 func redo() -> bool:
 	if redo_stack.is_empty():
 		return false
-	var current: Dictionary = _make_snapshot()
-	undo_stack.append(current)
 	var snap: Dictionary = redo_stack.pop_back()
+	_pixel_undo_active = false
+	undo_stack.append(_make_inverse_snapshot(snap))
 	_apply_snapshot(snap)
 	save_to_disk()
 	state_changed.emit()
 	return true
+
+func _make_inverse_snapshot(snapshot: Dictionary) -> Dictionary:
+	if str(snapshot.get("kind", "")) != "cel_patch":
+		return _make_snapshot()
+	var inverse: Dictionary = snapshot.duplicate(false)
+	inverse["changes"] = {}
+	var asset: Dictionary = _get_history_asset(snapshot)
+	var contents: Dictionary = asset.get("cel_contents", {})
+	var content_id: String = str(snapshot.get("cel_content_id", ""))
+	var pixel_map: Dictionary = contents.get(content_id, {})
+	if pixel_map.is_empty() and not contents.has(content_id):
+		return inverse
+	var changes: Dictionary = snapshot.get("changes", {})
+	var inverse_changes: Dictionary = {}
+	for pixel_key in changes.keys():
+		inverse_changes[pixel_key] = pixel_map[pixel_key] if pixel_map.has(pixel_key) else null
+	inverse["changes"] = inverse_changes
+	return inverse
+
+func _get_history_asset(snapshot: Dictionary) -> Dictionary:
+	if bool(snapshot.get("is_slot", false)):
+		var ref: Dictionary = snapshot.get("slot_ref", {})
+		if str(ref.get("edit_mode", "library")) == "instance":
+			var return_profile: String = str(ref.get("return_profile", ""))
+			var ship: Dictionary = profiles.get(return_profile, {})
+			var placed_slot: Dictionary = get_placed_slot(ship, str(ref.get("placed_id", "")))
+			var override_asset: Variant = placed_slot.get("asset_override", {})
+			return override_asset if typeof(override_asset) == TYPE_DICTIONARY else {}
+		return find_library_item(str(ref.get("slot_type", "")), str(ref.get("item_id", "")))
+	return profiles.get(str(snapshot.get("profile_id", "")), {})
+
+func _apply_pixel_patch_snapshot(snapshot: Dictionary) -> void:
+	var asset: Dictionary = _get_history_asset(snapshot)
+	if asset.is_empty():
+		return
+	var content_id: String = str(snapshot.get("cel_content_id", ""))
+	var contents: Dictionary = asset.get("cel_contents", {})
+	if not contents.has(content_id) or typeof(contents[content_id]) != TYPE_DICTIONARY:
+		return
+	var pixel_map: Dictionary = contents[content_id]
+	var changes: Dictionary = snapshot.get("changes", {})
+	for pixel_key in changes.keys():
+		var previous_value: Variant = changes[pixel_key]
+		if previous_value == null:
+			pixel_map.erase(pixel_key)
+		else:
+			pixel_map[pixel_key] = previous_value
+
+	# Preserve the same editor-context restoration behavior as full snapshots.
+	if bool(snapshot.get("is_slot", false)):
+		editing_slot = (snapshot.get("slot_ref", {}) as Dictionary).duplicate(true)
+	else:
+		active_profile_id = str(snapshot.get("profile_id", active_profile_id))
+		editing_slot = {}
+	var restored_asset: Dictionary = get_active_asset()
+	if restored_asset.is_empty():
+		return
+	ensure_frame_layers(restored_asset)
+	var restored_layers: Array = restored_asset.get("layers", [])
+	active_layer_idx = clampi(int(snapshot.get("layer_idx", 0)), 0, maxi(0, restored_layers.size() - 1))
+	var restored_frames: Array = restored_asset.get("frames", [])
+	if restored_frames.is_empty():
+		return
+	active_frame_idx = clampi(int(snapshot.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, restored_frames.size() - 1)
+	selected_placed_id = str(snapshot.get("selected_placed_id", ""))
+	active_tool = str(snapshot.get("active_tool", active_tool))
+	restored_asset["frame_idx"] = active_frame_idx
 
 func _make_snapshot() -> Dictionary:
 	var asset: Dictionary = get_active_asset()
@@ -837,6 +966,9 @@ func _make_snapshot() -> Dictionary:
 
 ## Applies a validated history snapshot. Invalid/stale entries are ignored safely.
 func _apply_snapshot(snap: Dictionary) -> void:
+	if str(snap.get("kind", "")) == "cel_patch":
+		_apply_pixel_patch_snapshot(snap)
+		return
 	var data_variant: Variant = snap.get("data", null)
 	if typeof(data_variant) != TYPE_DICTIONARY:
 		return
@@ -1987,6 +2119,7 @@ func _apply_bundle(d: Dictionary) -> void:
 		profiles = d["profiles"]
 		undo_stack.clear()
 		redo_stack.clear()
+		_pixel_undo_active = false
 		clipboard_frame.clear()
 	var raw_profile_order: Variant = d.get("profile_order", [])
 	if replaces_profiles or typeof(raw_profile_order) == TYPE_ARRAY:
