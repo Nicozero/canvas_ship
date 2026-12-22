@@ -16,6 +16,7 @@ const IOModal = preload("res://scripts/ui/io_modal.gd")
 const PlaytestOverlay = preload("res://scripts/ui/playtest_overlay.gd")
 const StudioDialog = preload("res://scripts/ui/studio_dialog.gd")
 const TimelineView = preload("res://scripts/ui/timeline_view.gd")
+const FrameStripView = preload("res://scripts/ui/frame_strip_view.gd")
 
 const TOOL_ITEMS: Array = [
 	{"id": "brush", "label": "Draw"},
@@ -81,14 +82,7 @@ var _obj_bar_lbl: Label
 
 # Frame strip
 var _frame_play_btn: Button
-var _frame_scroll_box: HBoxContainer
-var _frame_scroll: ScrollContainer
-var _frame_buttons: Array[Button] = []
-var _frame_active_marks: Array[Label] = []
-var _frame_thumbnails: Array[TextureRect] = []
-var _frame_panel_styles: Array[StyleBoxFlat] = []
-var _frame_strip_structure_signature: String = ""
-var _frame_thumbnail_cache: Dictionary = {}
+var _frame_strip_view: FrameStripView
 var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_view: TimelineView
 var _frame_add_btn: Button
@@ -495,15 +489,15 @@ func _build_side_panel(parent: Control) -> void:
 	_bind_btn(_frame_play_btn, "Play Frames", "Step through your real pixel frames at the selected FPS.", _toggle_anim_play)
 	f_row.add_child(_frame_play_btn)
 
-	_frame_scroll = ScrollContainer.new()
-	_frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_frame_scroll.custom_minimum_size = Vector2(0, 82)
-	f_row.add_child(_frame_scroll)
-
-	_frame_scroll_box = HBoxContainer.new()
-	_frame_scroll_box.add_theme_constant_override("separation", 4)
-	_frame_scroll.add_child(_frame_scroll_box)
+	_frame_strip_view = FrameStripView.new()
+	_frame_strip_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame_strip_view.setup(
+		state,
+		Callable(self, "_on_frame_strip_pressed"),
+		Callable(self, "_get_inspector_tab"),
+		Callable(self, "_get_asset_thumbnail_cache_key")
+	)
+	f_row.add_child(_frame_strip_view)
 
 	_frame_add_btn = Button.new()
 	_frame_add_btn.text = "+"
@@ -750,161 +744,21 @@ func _sync_radials() -> void:
 			pal_items.append({"id": h, "label": h, "color": Color(h)})
 		_radial_pal.configure("palette", "right", pal_items, palette_shortcuts, state.active_color, dist, show_l)
 
-func _get_frame_strip_structure_signature(asset: Dictionary) -> String:
-	var frame_signature: Array = []
-	for frame_variant in asset.get("frames", []):
-		var frame: Dictionary = frame_variant
-		frame_signature.append([
-			str(frame.get("id", "")),
-			hash(frame.get("cels", {})),
-			state.get_frame_exposure_ticks(frame)
-		])
-	var layer_signature: Array = []
-	for layer_variant in asset.get("layers", []):
-		var layer: Dictionary = layer_variant
-		layer_signature.append([
-			str(layer.get("id", "")),
-			bool(layer.get("visible", true)),
-			float(layer.get("opacity", 1.0)),
-			str(layer.get("blend_mode", "normal"))
-		])
-	var slot_signature: Array = []
-	for slot_variant in asset.get("placed_slots", []):
-		var slot: Dictionary = slot_variant
-		slot_signature.append([
-			str(slot.get("id", "")),
-			str(slot.get("slot_type", "")),
-			str(slot.get("item_id", "")),
-			int(slot.get("x", 0)),
-			int(slot.get("y", 0)),
-			bool(slot.get("visible", true)),
-			int(slot.get("rotation", 0)),
-			bool(slot.get("mirror_x", false)),
-			str(slot.get("z_order", "front")),
-			str(slot.get("animation_mode", "sync")),
-			int(slot.get("frame_offset", 0))
-		])
-	return str(hash([
-		str(asset.get("id", "")),
-		int(asset.get("width", 32)),
-		int(asset.get("height", 32)),
-		int(asset.get("fps", 8)),
-		frame_signature,
-		layer_signature,
-		slot_signature
-	]))
+func _get_inspector_tab() -> String:
+	return _inspector_tab
 
 func _rebuild_frame_strip() -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var frames: Array = asset.get("frames", [])
-	var signature: String = _get_frame_strip_structure_signature(asset)
-	if signature == _frame_strip_structure_signature and _frame_buttons.size() == frames.size():
-		_update_frame_strip_playback_button()
-		_update_frame_strip_selection()
-		return
-	_frame_strip_structure_signature = signature
-	for c in _frame_scroll_box.get_children():
-		c.queue_free()
-	_frame_buttons.clear()
-	_frame_active_marks.clear()
-	_frame_thumbnails.clear()
-	_frame_panel_styles.clear()
+	if _frame_strip_view != null:
+		_frame_strip_view.rebuild()
 	_update_frame_strip_playback_button()
-	for i in range(frames.size()):
-		var frame_data: Dictionary = frames[i]
-		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
-		var is_act: bool = (i == state.active_frame_idx)
-		var shared_frame_indices: Array[int] = []
-		if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < (asset.get("layers", []) as Array).size():
-			var selected_layer_id: String = str(((asset.get("layers", []) as Array)[state.active_layer_idx] as Dictionary).get("id", ""))
-			shared_frame_indices = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, selected_layer_id)
-		var is_shared_frame: bool = shared_frame_indices.has(i)
-
-		# Every frame using this content resource is marked, not just a source frame.
-		var frame_panel: PanelContainer = PanelContainer.new()
-		frame_panel.custom_minimum_size = Vector2(76, 0)
-		var frame_style: StyleBoxFlat = StyleBoxFlat.new()
-		frame_style.bg_color = Color(0, 0, 0, 0)
-		frame_style.border_color = ThemeFactory.ACCENT if is_shared_frame else Color(0, 0, 0, 0)
-		frame_style.set_border_width_all(2 if is_shared_frame else 0)
-		frame_style.set_corner_radius_all(5)
-		frame_panel.add_theme_stylebox_override("panel", frame_style)
-		_frame_panel_styles.append(frame_style)
-		_frame_scroll_box.add_child(frame_panel)
-		var frame_item: VBoxContainer = VBoxContainer.new()
-		frame_item.add_theme_constant_override("separation", 2)
-		frame_panel.add_child(frame_item)
-
-		var fb: Button = Button.new()
-		# The entire thumbnail is the frame selector; no numeric frame labels.
-		fb.text = ""
-		fb.custom_minimum_size = Vector2(76, 76)
-		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		fb.tooltip_text = "Select frame"
-		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
-		fb.tooltip_text += " · %.3fs" % frame_seconds
-		if exposure_ticks > 1:
-			fb.tooltip_text += " (%d exposure ticks)" % exposure_ticks
-		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
-		fb.pressed.connect(func() -> void:
-			_on_frame_strip_pressed(i)
-		)
-		frame_item.add_child(fb)
-		_frame_buttons.append(fb)
-
-		var thumbnail: TextureRect = TextureRect.new()
-		thumbnail.set_anchors_preset(Control.PRESET_FULL_RECT)
-		thumbnail.offset_left = 3
-		thumbnail.offset_top = 3
-		thumbnail.offset_right = -3
-		thumbnail.offset_bottom = -3
-		thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var cache_key: String = _get_frame_thumbnail_cache_key(asset, frame_data)
-		if _frame_thumbnail_cache.has(cache_key):
-			thumbnail.texture = _frame_thumbnail_cache[cache_key] as Texture2D
-		else:
-			var frame_image: Image = state.render_asset_frame_image(asset, i)
-			if frame_image != null and not frame_image.is_empty():
-				var frame_texture: ImageTexture = ImageTexture.create_from_image(frame_image)
-				_frame_thumbnail_cache[cache_key] = frame_texture
-				thumbnail.texture = frame_texture
-		fb.add_child(thumbnail)
-		_frame_thumbnails.append(thumbnail)
-
-		var active_mark: Label = ThemeFactory.make_label("▶", 11, ThemeFactory.ACCENT)
-		active_mark.position = Vector2(5, 3)
-		active_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		active_mark.visible = is_act
-		fb.add_child(active_mark)
-		_frame_active_marks.append(active_mark)
-
-	# Keep the active frame visible after adding, switching, or reordering frames.
-	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
-		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
 
 func _update_frame_strip_playback_button() -> void:
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
 
 func _update_frame_strip_selection() -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var shared_frame_indices: Array[int] = []
-	var layers: Array = asset.get("layers", [])
-	if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < layers.size():
-		var selected_layer_id: String = str((layers[state.active_layer_idx] as Dictionary).get("id", ""))
-		shared_frame_indices = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, selected_layer_id)
-	for i in range(_frame_buttons.size()):
-		var is_active: bool = (i == state.active_frame_idx)
-		var active_mark: Label = _frame_active_marks[i]
-		active_mark.visible = is_active
-		var is_shared: bool = shared_frame_indices.has(i)
-		var panel_style: StyleBoxFlat = _frame_panel_styles[i]
-		panel_style.border_color = ThemeFactory.ACCENT if is_shared else Color(0, 0, 0, 0)
-		panel_style.set_border_width_all(2 if is_shared else 0)
-		ThemeFactory.style_button(_frame_buttons[i], is_active, ThemeFactory.ACCENT, 11, 3, 2)
+	if _frame_strip_view != null:
+		_frame_strip_view.update_selection()
 	_update_timeline_selection()
 
 func _rebuild_timeline() -> void:
@@ -1673,8 +1527,8 @@ func _open_canvas_context_menu(global_pos: Vector2) -> void:
 
 # ---------- ACTION CALLBACKS ----------
 func _invalidate_frame_strip_render_cache() -> void:
-	_frame_strip_structure_signature = ""
-	_frame_thumbnail_cache.clear()
+	if _frame_strip_view != null:
+		_frame_strip_view.invalidate_render_cache()
 	_asset_thumbnail_cache.clear()
 	if _pixel_canvas != null:
 		_pixel_canvas.invalidate_texture_signature()
@@ -1693,14 +1547,15 @@ func _on_pixels_modified() -> void:
 	# Cel dictionaries are edited in place, so their content IDs do not change
 	# while drawing. Invalidate cached views and refresh every frame that shares
 	# the edited layer's cel content, without rebuilding the frame-strip controls.
-	_frame_thumbnail_cache.clear()
+	if _frame_strip_view != null:
+		_frame_strip_view.clear_thumbnail_cache()
 	_asset_thumbnail_cache.clear()
 	if _inspector_tab == "slots":
 		_inspector_structure_signature = ""
 		_rebuild_inspector()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	if _frame_thumbnails.size() != frames.size():
+	if _frame_strip_view.frame_thumbnail_count() != frames.size():
 		_rebuild_frame_strip()
 	else:
 		var affected_frames: Array[int] = [state.active_frame_idx]
@@ -1722,23 +1577,8 @@ func _on_pixels_modified() -> void:
 	_refresh_preview_texture()
 
 func _refresh_frame_thumbnail(frame_index: int) -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var frames: Array = asset.get("frames", [])
-	if frame_index < 0 or frame_index >= frames.size() or frame_index >= _frame_thumbnails.size():
-		return
-	var frame_data: Dictionary = frames[frame_index]
-	var cache_key: String = _get_frame_thumbnail_cache_key(asset, frame_data)
-	var frame_texture: Texture2D = _frame_thumbnail_cache.get(cache_key) as Texture2D
-	if frame_texture == null:
-		var frame_image: Image = state.render_asset_frame_image(asset, frame_index)
-		if frame_image == null or frame_image.is_empty():
-			return
-		frame_texture = ImageTexture.create_from_image(frame_image)
-		_frame_thumbnail_cache[cache_key] = frame_texture
-	_frame_thumbnails[frame_index].texture = frame_texture
-
-func _get_frame_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary) -> String:
-	return _get_asset_thumbnail_cache_key(asset, frame_data, true)
+	if _frame_strip_view != null:
+		_frame_strip_view.refresh_thumbnail(frame_index)
 
 func _get_asset_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary, include_slots: bool) -> String:
 	var layer_signature: Array = []
@@ -1892,8 +1732,8 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
 	_update_frame_strip_selection()
-	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
-		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
+	if _frame_strip_view != null:
+		_frame_strip_view.ensure_active_frame_visible()
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
