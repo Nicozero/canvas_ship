@@ -1013,6 +1013,7 @@ func bake_placed_slot(placed_id: String) -> bool:
 		# cel first so a shared layer is not cumulatively flattened across frames.
 		var target_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, target_id).duplicate(true)
 		_set_cel_pixels(asset, frame_idx, target_id, target_pixels)
+		target_pixels = _resolve_cel_map(asset, frame_idx, target_id)
 		var target_layers: Dictionary = target_frame.get("layers", {})
 		var source_frame: Dictionary = source_frames[posmod(frame_idx, source_frames.size())]
 		var source_frame_layers: Dictionary = source_frame.get("layers", {})
