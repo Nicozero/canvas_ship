@@ -46,7 +46,7 @@ func _verify_mounted_component_inspector() -> bool:
 	}, 16, 16, 2)
 	var component: RefCounted = _make_asset("gun_asset", "Reference Gun", {}, 8, 8, 2)
 	var project: RefCounted = _make_project(ship, component)
-	ship.call("set_pixel", 1, "component_layer", 6, 3, "#ff0000")
+	ship.call("set_pixel", 1, "component_layer", 3, 3, "#ff0000")
 	_expect(project.call("validate").is_empty(), "mounted component fixture satisfies project invariants")
 
 	var session: RefCounted = EditorSessionScript.new()
@@ -190,14 +190,14 @@ func _verify_mounted_component_inspector() -> bool:
 
 	var compositor: RefCounted = ProjectCompositorScript.new()
 	var rendered: Image = compositor.call("render_project_frame", project, "ship", 1) as Image
-	_expect(rendered != null and rendered.get_pixel(6, 3) == Color("#00ff00"), "rotated and mirrored component renders at its ship-local anchor")
+	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#00ff00"), "rotated component and its mirrored counterpart render at their ship-local anchors")
 
 	if z_order_option != null:
 		z_order_option.select(0)
 		z_order_option.item_selected.emit(0)
 	_expect(str(ship.call("get_placed_slot_transform", "mount_gun").get("z_order", "")) == "back", "draw-order control moves the component behind ship layers")
 	rendered = compositor.call("render_project_frame", project, "ship", 1) as Image
-	_expect(rendered != null and rendered.get_pixel(6, 3) == Color("#ff0000"), "back-mounted component is composited below the ship artwork")
+	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#ff0000"), "back-mounted component is composited below the ship artwork")
 	workspace.call("_on_undo_pressed")
 	_expect(str(ship.call("get_placed_slot_transform", "mount_gun").get("z_order", "")) == "front", "draw-order command is undoable")
 	workspace.call("_on_redo_pressed")
@@ -212,12 +212,12 @@ func _verify_mounted_component_inspector() -> bool:
 		animation_option.item_selected.emit(1)
 	_expect(str(ship.call("get_placed_slot_playback", "mount_gun").get("animation_mode", "")) == "hold", "animation mode control selects Hold")
 	rendered = compositor.call("render_project_frame", project, "ship", 1) as Image
-	_expect(rendered != null and rendered.get_pixel(6, 3) == Color("#0000ff"), "Hold maps the mounted component to its fixed offset frame")
+	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#0000ff"), "Hold maps the mounted component to its fixed offset frame")
 	if frame_offset_spin != null:
 		frame_offset_spin.value = 1.0
 	_expect(int(ship.call("get_placed_slot_playback", "mount_gun").get("frame_offset", -1)) == 1, "frame offset control writes the selected offset")
 	rendered = compositor.call("render_project_frame", project, "ship", 1) as Image
-	_expect(rendered != null and rendered.get_pixel(6, 3) == Color("#00ff00"), "Hold offset selects the requested component exposure")
+	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#00ff00"), "Hold offset selects the requested component exposure")
 	workspace.call("_on_undo_pressed")
 	_expect(int(ship.call("get_placed_slot_playback", "mount_gun").get("frame_offset", -1)) == 0, "frame offset command is undoable")
 	workspace.call("_on_redo_pressed")
@@ -227,7 +227,7 @@ func _verify_mounted_component_inspector() -> bool:
 		animation_option.item_selected.emit(2)
 	_expect(str(ship.call("get_placed_slot_playback", "mount_gun").get("animation_mode", "")) == "reverse", "animation mode control selects Reverse")
 	rendered = compositor.call("render_project_frame", project, "ship", 1) as Image
-	_expect(rendered != null and rendered.get_pixel(6, 3) == Color("#0000ff"), "Reverse maps against ship-frame progression")
+	_expect(rendered != null and rendered.get_pixel(3, 3) == Color("#0000ff"), "Reverse maps against ship-frame progression")
 
 	_expect(not bool(session.call("select_instance", "missing_instance")), "unknown mounted instance IDs are rejected")
 	_expect(str(session.get("selected_instance_id")) == "mount_gun", "invalid selection leaves the current instance selected")
@@ -263,7 +263,7 @@ func _verify_mounted_component_inspector() -> bool:
 		_expect(int(loaded_playback.get("frame_offset", -1)) == 1, "project round-trip preserves component frame offset")
 		var loaded_compositor: RefCounted = ProjectCompositorScript.new()
 		var loaded_render: Image = loaded_compositor.call("render_project_frame", loaded_project, "ship", 1) as Image
-		_expect(loaded_render != null and loaded_render.get_pixel(6, 3) == Color("#0000ff"), "reloaded transform and playback settings reproduce the same composite")
+		_expect(loaded_render != null and loaded_render.get_pixel(3, 3) == Color("#0000ff"), "reloaded transform and playback settings reproduce the same composite")
 		_expect(loaded_project.call("validate").is_empty(), "reloaded mounted component project validates")
 
 	workspace.queue_free()
