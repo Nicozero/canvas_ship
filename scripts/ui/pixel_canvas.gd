@@ -29,6 +29,7 @@ var _start_px: Vector2i = Vector2i(-1, -1)
 var _hover_px: Vector2i = Vector2i(-1, -1)
 var _last_pan_pos: Vector2 = Vector2.ZERO
 var _undo_pushed_for_stroke: bool = false
+var _stroke_dirty_pixels: Dictionary = {}
 
 # Stable per-gesture edit context; avoids resolving the active asset/cel per pixel.
 var _stroke_pixel_map: Dictionary = {}
@@ -52,6 +53,7 @@ var _pinch_last_center: Vector2 = Vector2.ZERO
 # Cached textures for crisp rendering
 var _checker_tex: ImageTexture = null
 var _texture_refresh_signature: String = ""
+var _active_layers_image: Image = null
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
@@ -206,6 +208,7 @@ func _refresh_component_context_texture() -> void:
 	var component_image: Image = state.render_asset_frame_image(component, int(state.active_frame_idx), false)
 	var rotation: int = int(slot.get("rotation", 0))
 	var rotated_image: Image = state.transform_component_image(component_image, rotation)
+	_active_layers_image = rotated_image
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, rotated_image)
 	if bool(slot.get("mirror_x", false)):
 		var mirrored_image: Image = state.transform_component_image(component_image, rotation, true)
@@ -391,6 +394,7 @@ func refresh_textures() -> void:
 	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
 	_back_slots_tex = _update_cached_texture(_back_slots_tex, back_img)
 	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
+	_active_layers_image = mid_img
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
 	_front_slots_tex = _update_cached_texture(_front_slots_tex, state.render_asset_frame_image(asset, fi, true, "front"))
 	_mirrored_component_tex = null
@@ -456,8 +460,17 @@ func _flush_active_layer_texture_refresh() -> void:
 		_refresh_component_context_texture()
 	else:
 		var asset: Dictionary = state.get_active_asset()
-		var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
-		_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
+		var width: int = int(asset.get("width", 32))
+		var height: int = int(asset.get("height", 32))
+		var dirty_points: Array = _stroke_dirty_pixels.values()
+		if _active_layers_image != null and _active_layers_image.get_width() == width and _active_layers_image.get_height() == height and not dirty_points.is_empty():
+			# CPU recomposition is scoped to touched pixels; texture upload remains full-image.
+			state.update_asset_frame_pixels(asset, int(state.active_frame_idx), _active_layers_image, dirty_points)
+			_active_layers_tex = _update_cached_texture(_active_layers_tex, _active_layers_image)
+		elif not dirty_points.is_empty() or _active_layers_image == null:
+			_active_layers_image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+			_active_layers_tex = _update_cached_texture(_active_layers_tex, _active_layers_image)
+		_stroke_dirty_pixels.clear()
 	if state.onion_skin:
 		# Onion layers may reference frames sharing the edited cel; refresh them
 		# after the stroke commits rather than on every pointer event.
@@ -1022,6 +1035,7 @@ func _pointer_up(_pos: Vector2) -> void:
 ## Capture the active cel and symmetry once at gesture start, not once per pixel.
 func _begin_stroke_context(asset: Dictionary) -> void:
 	_stroke_pixel_map = state.get_active_pixel_map(asset)
+	_stroke_dirty_pixels.clear()
 	_stroke_width = int(asset.get("width", 32))
 	_stroke_height = int(asset.get("height", 32))
 	_stroke_sym_x = state.get_asset_symmetry(asset, "x")
@@ -1030,6 +1044,7 @@ func _begin_stroke_context(asset: Dictionary) -> void:
 
 func _clear_stroke_context() -> void:
 	_stroke_pixel_map = {}
+	_stroke_dirty_pixels.clear()
 	_stroke_width = 0
 	_stroke_height = 0
 	_stroke_sym_x = false
@@ -1049,6 +1064,7 @@ func _write_stroke_pixel(px: int, py: int, hex_color: String) -> void:
 		if has_previous and previous_color == hex_color:
 			return
 	state.record_undo_pixel(key, _stroke_pixel_map)
+	_stroke_dirty_pixels[key] = Vector2i(px, py)
 	if hex_color.is_empty():
 		_stroke_pixel_map.erase(key)
 	else:

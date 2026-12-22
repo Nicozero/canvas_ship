@@ -76,6 +76,93 @@ func blend_layer_image(target: Image, source: Image, opacity: float, blend_mode:
 			) / output_alpha
 			target.set_pixel(px, py, Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha))
 
+## Re-composites only supplied coordinates into an existing frame image.
+## The caller must include every coordinate whose source cel data changed.
+## Layer order, opacity, and blend modes match the full-frame renderer.
+func update_frame_pixels(asset: Dictionary, frame_idx: int, target: Image, points: Array) -> void:
+	if target == null or target.is_empty() or points.is_empty():
+		return
+	state.ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return
+	var safe_frame_idx: int = posmod(frame_idx, frames.size())
+	var layers: Array = asset.get("layers", [])
+	var composite_layers: Array[Dictionary] = []
+	for layer_index in range(layers.size() - 1, -1, -1):
+		var layer: Dictionary = layers[layer_index]
+		if not bool(layer.get("visible", true)):
+			continue
+		var opacity: float = clampf(float(layer.get("opacity", 1.0)), 0.0, 1.0)
+		if opacity <= 0.0:
+			continue
+		composite_layers.append({
+			"pixels": state._resolve_cel_map(asset, safe_frame_idx, str(layer.get("id", ""))),
+			"opacity": opacity,
+			"blend_mode": str(layer.get("blend_mode", "normal"))
+		})
+	var width: int = target.get_width()
+	var height: int = target.get_height()
+	# Reuse 1x1 RGBA8 scratch images. Normal blending delegates to Image.blend_rect
+	# so its exact alpha rounding matches the full renderer; non-normal modes write
+	# each layer result back through RGBA8 between layers, matching set_pixel().
+	var source_pixel: Image = Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	var destination_pixel: Image = Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	for point_variant in points:
+		var point: Vector2i = point_variant
+		if point.x < 0 or point.y < 0 or point.x >= width or point.y >= height:
+			continue
+		var pixel_key: String = "%d,%d" % [point.x, point.y]
+		destination_pixel.set_pixel(0, 0, Color(0.0, 0.0, 0.0, 0.0))
+		for layer_data in composite_layers:
+			var pixel_map: Dictionary = layer_data["pixels"]
+			var hex_color: String = str(pixel_map.get(pixel_key, ""))
+			if hex_color.is_empty():
+				continue
+			var source: Color = Color(hex_color)
+			var opacity: float = float(layer_data["opacity"])
+			var blend_mode: String = str(layer_data["blend_mode"])
+			if blend_mode == "normal":
+				if opacity < 0.999:
+					source.a *= opacity
+				source_pixel.set_pixel(0, 0, source)
+				destination_pixel.blend_rect(source_pixel, Rect2i(0, 0, 1, 1), Vector2i.ZERO)
+				continue
+			var source_alpha: float = source.a * opacity
+			if source_alpha <= 0.0:
+				continue
+			var destination: Color = destination_pixel.get_pixel(0, 0)
+			var destination_alpha: float = destination.a
+			var blended_rgb: Color = source
+			match blend_mode:
+				"multiply":
+					blended_rgb = Color(destination.r * source.r, destination.g * source.g, destination.b * source.b, 1.0)
+				"screen":
+					blended_rgb = Color(
+						1.0 - (1.0 - destination.r) * (1.0 - source.r),
+						1.0 - (1.0 - destination.g) * (1.0 - source.g),
+						1.0 - (1.0 - destination.b) * (1.0 - source.b),
+						1.0
+					)
+				"add":
+					blended_rgb = Color(
+						minf(1.0, destination.r + source.r),
+						minf(1.0, destination.g + source.g),
+						minf(1.0, destination.b + source.b),
+						1.0
+					)
+			var output_alpha: float = source_alpha + destination_alpha * (1.0 - source_alpha)
+			if output_alpha <= 0.0:
+				destination_pixel.set_pixel(0, 0, Color(0.0, 0.0, 0.0, 0.0))
+				continue
+			var output_rgb: Color = (
+				destination * (destination_alpha * (1.0 - source_alpha)) +
+				source * (source_alpha * (1.0 - destination_alpha)) +
+				blended_rgb * (destination_alpha * source_alpha)
+			) / output_alpha
+			destination_pixel.set_pixel(0, 0, Color(output_rgb.r, output_rgb.g, output_rgb.b, output_alpha))
+		target.set_pixel(point.x, point.y, destination_pixel.get_pixel(0, 0))
+
 func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
 	state.ensure_frame_layers(asset)
 	var width: int = int(asset.get("width", 32))

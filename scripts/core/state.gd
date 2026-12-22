@@ -1445,6 +1445,10 @@ func _blend_layer_image(target: Image, source: Image, opacity: float, blend_mode
 func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
 	return _asset_renderer.render_asset_frame_image(asset, frame_idx, include_slots, slot_z_filter, exclude_placed_id)
 
+## Updates changed frame pixels in an existing composite without rebuilding untouched pixels.
+func update_asset_frame_pixels(asset: Dictionary, frame_idx: int, target: Image, points: Array) -> void:
+	_asset_renderer.update_frame_pixels(asset, frame_idx, target, points)
+
 func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_order: String, exclude_placed_id: String = "") -> void:
 	_asset_renderer.blit_placed_slots(target, asset, frame_idx, z_order, exclude_placed_id)
 
