@@ -83,6 +83,7 @@ func _get_inspector_structure_signature(asset: Dictionary) -> String:
 			var slot_type: String = str(slot.get("slot_type", ""))
 			var item_id: String = str(slot.get("item_id", ""))
 			var library_item: Dictionary = state.find_library_item(slot_type, item_id)
+			var override_asset: Dictionary = slot.get("asset_override", {})
 			slot_signature.append([
 				str(slot.get("id", "")),
 				slot_type,
@@ -97,7 +98,12 @@ func _get_inspector_structure_signature(asset: Dictionary) -> String:
 				str(slot.get("animation_mode", "sync")),
 				int(slot.get("frame_offset", 0)),
 				str(slot.get("bullet_override_id", "")),
-				hash(slot.get("asset_override", {}))
+				slot.has("asset_override"),
+				str(override_asset.get("id", "")),
+				str(override_asset.get("name", "")),
+				int(override_asset.get("width", 0)),
+				int(override_asset.get("height", 0)),
+				(override_asset.get("frames", []) as Array).size()
 			])
 		for slot_type in ["thruster", "gun", "accessory"]:
 			var items: Array = state.libraries.get(slot_type, [])

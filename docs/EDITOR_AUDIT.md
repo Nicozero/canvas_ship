@@ -1,7 +1,7 @@
 # Editor Architecture Audit
 
 **Date:** 2026-12-22  
-**Branch inspected:** `main` after PR #70; inspector extraction is being validated in PR #71.  
+**Branch inspected:** `main` after PR #71.  
 **Scope:** Runtime ownership, cel/timeline model, UI invalidation, input timing, rendering, persistence, and editor rework boundaries.
 
 This is a source-based architecture audit, not a device-performance benchmark. Implemented behavior and remaining validation work are distinguished below.
@@ -39,7 +39,7 @@ The legacy `state_changed` signal remains a conservative full-refresh fallback f
 
 ### P1 — Main orchestrator responsibility
 
-**Status: reduced, not finished.** Timeline and frame strip have dedicated modules. The inspector module is under validation in PR #71. The main scene still owns dynamic workspace composition, menus, playback, preview orchestration, modal routing, and action callbacks.
+**Status: reduced, not finished.** Timeline and frame strip have dedicated modules. The inspector has a dedicated `InspectorView` module. The main scene still owns dynamic workspace composition, menus, playback, preview orchestration, modal routing, and action callbacks.
 
 **Recommendation:** after the inspector extraction is merged and workflow tests remain green, profile the remaining main-scene responsibilities before choosing another extraction. Avoid splitting by line count alone.
 
@@ -83,11 +83,10 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 
 ### Rework next
 
-1. Complete inspector module validation and merge only after both CI runs pass.
-2. Exercise complete editor workflows on mouse and touch: layer operations, frame operations, cel sharing, Make Unique, component placement, editing, bake, undo/redo, and save/reload.
-3. Profile frame time and memory on the target Android device during drawing, fill, frame switching, timeline scrolling, and playback.
-4. Use measured results to choose the next optimization or module boundary.
-5. Continue classifying remaining full-refresh state operations only when their exact view dependencies are known.
+1. Exercise complete editor workflows on mouse and touch: layer operations, frame operations, cel sharing, Make Unique, component placement, editing, bake, undo/redo, and save/reload.
+2. Profile frame time and memory on the target Android device during drawing, fill, frame switching, timeline scrolling, and playback.
+3. Use measured results to choose the next optimization or module boundary.
+4. Continue classifying remaining full-refresh state operations only when their exact view dependencies are known.
 
 ### Defer
 
