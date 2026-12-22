@@ -1,170 +1,248 @@
 # Editor Workflow Redesign
 
-Status: working specification, based on the current Godot 4.8 implementation and the agreed product direction.
-Scope: editor architecture and workflow. Gameplay progression and combat systems are explicitly deferred.
+Status: active implementation specification for the Godot 4.8 editor.
+Product name: DANKYANZ.
+Scope: timeline-first shmup asset creation and animation workflow. The editor remains the immediate priority; the playtest sandbox is a validation tool, not a commitment to build the full game now.
 
 ## Product direction
 
-Canvas Ship is an Aseprite-inspired pixel-art animation editor and shmup asset studio. Aseprite is the reference for direct pixel editing, layers, frame timelines, cels, and animation iteration. Canvas Ship remains specialized for building reusable shmup assets and assembled ships.
+DANKYANZ is an Aseprite-inspired pixel-art animation editor specialized for shoot-'em-up assets and assembled ships. The reference workflow is direct pixel editing with persistent layers, a frame timeline, cels, and fast animation iteration. DANKYANZ extends that foundation with reusable guns, bullets, thrusters, accessories, effects, attachment instances, and assembled-ship preview.
 
-The redesign changes the editing workflow; it does not remove the project's specialized capabilities.
+The redesign changes how assets are authored and assembled; it must not discard the shmup-specific capabilities already present.
+
+## Source of truth and planning boundaries
+
+- This document defines the detailed editor workflow, invariants, implementation order, and acceptance criteria.
+- `ROADMAP.md` owns the larger product phases and future gameplay/community directions.
+- `docs/CODEBASE.md` is the code-navigation guide.
+- `docs/DATA_MODEL.md` documents the current state and serialization model.
+- Inspect the current source and tests before changing behavior. Update these documents when implementation changes make them inaccurate.
+
+Do not create a new branch for every small task. Inspect the current branch and open work first; group related changes into coherent batches. Keep unrelated prototypes and fixes separate, and merge/review completed work before starting another overlapping implementation.
 
 ## Current implementation baseline
 
-The current project contains:
-- Generic pixel layers, a layer-by-frame timeline, frame exposure ticks, onion skin, playback, and frame operations.
-- Stable cel content resources in `cel_contents`, referenced by per-frame/layer cel IDs; legacy frame-link projects migrate automatically.
-- Reusable libraries for guns, thrusters, accessories, bullets, and effects.
-- Ship `placed_slots` with position, mirroring, quarter-turn rotation, visibility, drawing order, and component animation mapping.
-- Direct mounted-component selection and in-canvas editing with instance overrides, rotated coordinate mapping, onion skin, and baking.
-- Gun-to-bullet references, a playtest overlay, JSON persistence/import/export, and undo/redo.
+The repository currently has these foundations:
 
-Remaining editor work:
-- The timeline matrix is functional but still needs richer cel context actions, touch-target review, and real device/desktop usability validation.
-- Component playback currently follows, holds, or reverses relative to ship frames with an offset; independent time-based clips and per-component playback clocks are not implemented.
-- Asset browser, template creation, and export workflows still need a later usability pass.
+- [x] Godot 4.8 project with DANKYANZ main menu and Asset Studio entry flow.
+- [x] Generic layers and a layer-by-frame timeline.
+- [x] Stable cel-content resources in `cel_contents`, referenced by per-frame/layer cel IDs; legacy frame-link data migrates to this model.
+- [x] Shared-cel linking, Make Unique, clear/remove behavior, and reference-aware cleanup.
+- [x] Frame/layer operations preserve cel references through duplication, reorder, deletion, undo/redo, resize, and JSON round trips.
+- [x] Layer visibility, locking, opacity, and Normal/Multiply/Screen/Add blend modes with compositing and merge safety.
+- [x] Timeline frame/cel selection separation, shared-cel indicators, cel actions, selection auto-scroll, and larger touch targets.
+- [x] Mounted component tracks, direct canvas selection, in-context pixel editing, shared-source editing, instance overrides, transforms, onion-skin mapping, and baking.
+- [x] Per-instance Follow, Hold, and Reverse component animation mapping with frame offsets.
+- [x] Loop, Once, and Ping-Pong editor playback; onion-skin ranges and opacity fading.
+- [x] Batch frame sequence reverse and duplicate operations.
+- [x] Reusable libraries for guns, bullets, thrusters, accessories, and effects; gun-to-bullet references.
+- [x] Template cloning, custom asset duplication, live library search, and usage protection for referenced assets.
+- [x] Ship assembly preview, JSON persistence/import/export, PNG/spritesheet export, undo/redo, and playtest sandbox.
+- [x] Optional gyro steering in the playtest sandbox, with neutral-position calibration and touch/keyboard alternatives.
+- [x] Stage 01 scripted playtest encounter with formations, a multi-phase boss, projectile-driven defeat, and a Stage Clear state.
 
-The checklists below distinguish implemented behavior from remaining work.
+The Stage 01 encounter is currently a deterministic sandbox scenario in the playtest overlay. It is not yet a general stage-data system, full gameplay runtime, or Stage Editor.
 
-## Core editor workflow
+## Remaining editor work
 
-### Workspace
-Use one integrated workspace with:
-- Canvas: assembled asset preview and direct editing.
-- Timeline: layer rows and frame columns, with a visible cel at each populated intersection.
-- Inspector: properties for the current selection (layer, cel, mounted component, slot, or asset).
-- Asset browser: reusable component assets and templates.
-- Animation preview and playback controls.
+These are the active gaps; completed foundations above must not be re-added as duplicate tasks.
 
-Keep portrait/mobile and landscape/desktop layouts functional. The timeline must support horizontal scrolling for frames and vertical scrolling for layers.
+1. Validate timeline and canvas workflows on physical Android devices and desktop, including real touch input, scrolling, orientation changes, and small-screen usability.
+2. Finish timeline interaction details where playtesting reveals friction: contextual cel operations, clear selection feedback, predictable empty-cel creation, and safe batch operations.
+3. Improve animation authoring beyond frame-level operations: clip/state organization, exposure timing, preview controls, and a clear workflow for component animation synchronization.
+4. Decide and implement independent time-based component animation only after defining how component clips relate to ship-frame exposures and playback speed. Current Follow/Hold/Reverse plus offsets are the implemented baseline, not independent clocks.
+5. Improve asset browser organization, asset detail/metadata editing, template discovery, and export workflows.
+6. Complete a reference ship project that exercises multiple layers, shared cels, animated attachments, mirrored/rotated instances, and save/reload/export.
 
-### Timeline and cels
-- Layers are persistent tracks; frames are time positions; cels are the content at a layer/frame intersection.
-- Selecting a frame changes the playhead. Selecting a cel changes the editing target. These actions must not be overloaded.
-- Clicking an empty intersection creates a blank cel. Selecting a populated intersection selects that cel.
-- Cels can be independent or share pixel content with other cels.
-- Sharing content is distinct from duplicating it. Edits to shared content update all cels that reference it.
-- Make Unique detaches the selected cel by copying its currently resolved pixels into independent content. It must never clear the visible image.
-- Removing a cel removes only that frame's exposure/reference; it must not delete shared content still used elsewhere.
-- Frame duplication should have explicit, predictable behavior and must not accidentally create shared edits.
-- Layer visibility, ordering, and locking belong to the layer track, not to individual frame selection.
-- Legacy frame links migrate to stable `cel_contents` IDs and `cels` references without changing rendered pixels.
-- Frame and layer operations preserve shared references; duplicated frames/layers receive independent content where expected.
-- Deleting a frame removes only its cel references; shared content is pruned only after its final reference is removed.
+## Core workspace workflow
 
-### Component and ship editing
-Treat these as separate concepts:
-1. Component asset: reusable artwork, layers, animation clips, and component metadata.
-2. Ship design: hull, attachment-slot definitions, and mounted component instances.
-3. Mounted instance: reference to a component asset plus placement and optional instance-specific overrides.
+Use one integrated workspace containing:
 
-The editor now supports a first version of mounted-component editing:
-- [x] Select a mounted component and choose Edit Shared Component or Make Unique and Edit Instance.
-- [x] Edit the component's pixels/animation in the component editor while the live preview keeps the assembled ship visible.
-- [x] Store instance-specific artwork as an override on the mounted slot; rendering and baking resolve that override.
+- **Canvas:** assembled asset preview and direct pixel editing.
+- **Timeline:** persistent layer rows and frame columns, with a cel at each populated layer/frame intersection.
+- **Inspector:** properties for the current selection (layer, cel, mounted component, slot, or asset).
+- **Asset browser:** reusable assets and templates.
+- **Animation preview:** playback, frame rate, playback mode, and onion-skin controls.
+
+Portrait/mobile and landscape/desktop layouts must both remain usable. The timeline needs independent horizontal frame scrolling and vertical layer scrolling. Scrolling one axis must not unexpectedly move or steal input from the other.
+
+## Timeline, layers, frames, and cels
+
+Keep these concepts distinct:
+
+- **Layer:** persistent track with identity and track-level properties.
+- **Frame:** position in an animation sequence and the playhead location.
+- **Cel/exposure:** the content reference at one layer/frame intersection.
+- **Cel content:** pixel payload that one or more cels may reference.
+
+Required behavior:
+
+- Selecting a frame moves the playhead. Selecting a cel changes the editing target. Do not overload one action to mean both.
+- Selecting an empty layer/frame intersection creates or activates a blank cel ready for drawing.
+- Independent cels own independent pixel content. Shared cels reference the same content ID; editing shared content updates every reference.
+- Make Unique detaches only the selected exposure by copying its currently resolved pixels. It must never clear or visually alter the image.
+- Clearing/removing an exposure removes only that frame's reference. Shared content remains while any reference uses it.
+- Frame duplication, layer duplication, copy/paste, and batch operations must make sharing behavior explicit and predictable.
+- Layer visibility, locking, opacity, blend mode, and ordering belong to the layer track, not to a frame selection.
+- Frame/layer deletion and reordering must preserve remaining references and prune content only after its final reference is removed.
+- Legacy projects migrate to stable cel-content IDs without changing rendered pixels.
+- Selection and navigation must keep the active frame/cel visible without fighting manual scrolling.
+
+## Component and ship editing
+
+Keep three separate entities:
+
+1. **Component asset:** reusable artwork, layers, animation, and component metadata.
+2. **Ship design:** hull, attachment-slot definitions, and mounted instances.
+3. **Mounted instance:** a reference to a component asset plus placement and optional instance-specific overrides.
+
+Current implemented behavior:
+
+- [x] Select a mounted component and choose shared-source editing or Make Unique / edit instance.
+- [x] Keep the assembled ship visible while editing a mounted component.
+- [x] Store instance-specific artwork as an override without mutating the shared library asset.
 - [x] Preserve the selected mounted instance when returning to ship editing.
-- [x] Show mounted components as attachment tracks in the ship timeline, with selection per ship frame.
-- [x] Select mounted components directly on the canvas with the Move tool, including mirrored copies; show rotated selection outlines and anchor markers.
-- [x] Move, mirror, and rotate mounted instances in 90° increments without changing source artwork; rendering, hit testing, in-canvas pixel mapping, and baking use the same transform.
-- [x] Draw directly on a mounted component while the assembled ship remains on the canvas; ship-space gestures map into component-local pixels, including mirrored copies.
-- [x] Rotate component onion-skin frames and mirror their ghosts alongside the selected mounted instance; rotate symmetry guides with the instance.
-- [x] Add per-instance Follow, Hold, and Reverse component animation modes with frame offsets; live rendering and baking use the same frame mapping.
-- Keep slot definitions separate from component artwork.
+- [x] Show mounted components as attachment tracks in the ship timeline.
+- [x] Select mounted instances on the canvas, including mirrored copies, with transform-aware outlines and anchors.
+- [x] Move, mirror, and rotate instances in quarter-turn increments without changing source artwork.
+- [x] Keep rendering, hit testing, pixel coordinate mapping, onion skin, and baking consistent with instance transforms.
+- [x] Support Follow, Hold, and Reverse component-frame mapping with offsets.
+- [ ] Improve the inspector and timeline presentation so the active instance, source asset, override state, and animation mapping are always unambiguous.
+- [ ] Specify and test how component clips/exposures should behave when the ship's frame count or timing changes before adding independent component playback clocks.
 
-### Component library and templates
+Slot definitions must remain separate from component artwork. Do not make flattening component pixels into hull artwork the normal attachment workflow.
+
+## Component library and templates
+
 Asset categories include ships, guns, bullets, thrusters, accessories, and effects.
-- Component assets are reusable finished assets.
-- Premade library assets are templates: Use Template creates a separate editable custom asset; Duplicate does the same for an existing custom asset.
-- Blank creates a new empty custom asset. A template is not itself a mounted instance.
-- Guns reference bullet assets rather than embedding duplicate bullet artwork.
-- Bullets own their visual animation and may later expose gameplay metadata.
-- The asset model should allow future properties without implementing combat behavior now.
 
-### Future gameplay compatibility (not implementation scope)
-The editor data model should leave room for:
-- Player-authored ship transformation stages selected at level-up.
-- Attachment budgets/costs used to balance each stage.
-- Bullet gameplay properties and custom animation.
-Do not implement level progression, cost balancing, projectile physics, damage, or combat behavior as part of the editor redesign.
+- A **template** is a starter configuration. Use Template creates a separate editable custom asset.
+- An **asset** is reusable artwork and metadata.
+- A **mounted instance** is a reference to an asset placed on a ship.
+- Blank creates a new empty asset. Duplicate creates a separate editable copy.
+- Guns reference reusable bullet assets; they do not embed duplicate bullet artwork.
+- Bullets own their visual artwork and animation. Future gameplay properties may be stored separately from combat behavior.
+- Deletion must be blocked or clearly explained while an asset is referenced by placements or gun links.
 
-## Preserved Canvas Ship features
+Remaining library work is usability and organization, not rebuilding the existing asset-reference model.
+
+## Animation authoring direction
+
+The immediate animation model remains frame/cel based. Improve it incrementally rather than introducing a second competing animation system.
+
+### Current capabilities
+
+- [x] Frame-by-frame animation and FPS control.
+- [x] Loop, Once, and Ping-Pong playback.
+- [x] Onion skin with configurable previous/next ranges and distance-faded opacity.
+- [x] Batch reverse and full-sequence duplication.
+- [x] Follow, Hold, and Reverse mapping for mounted component animation.
+- [x] Export of frame exposures, shared cel identities, and mounted component transform/playback metadata.
+
+### Directional ship animation — planned
+
+Support three ship movement states: Idle, Moving Left, and Moving Right.
+
+- **Mirrored mode:** author one horizontal direction and generate the opposite direction through horizontal mirroring.
+- **Independent mode:** author left and right animations separately for asymmetric designs.
+- Preview generated directions and allow an explicit conversion to independently editable artwork when refinement is needed.
+- Define per-layer and per-component mirror rules. Weapons, asymmetric effects, text/markings, and other directional artwork may need to opt out or define custom behavior.
+- Apply direction consistently to the assembled ship and mounted components.
+- Keep diagonal directions, rotation, and interpolation out of the first implementation unless playtesting demonstrates a clear need.
+
+Do not silently mirror content that has an intentional orientation or gameplay meaning.
+
+## Preserved shmup-specific capabilities
 
 The redesign must retain:
+
 - Ship, gun, bullet, thruster, accessory, and FX asset profiles/libraries.
-- Attachment slots and component placement.
+- Attachment slots, mount points, component placement, ordering, visibility, mirroring, and rotation.
 - Gun-to-bullet references and per-instance bullet overrides.
-- Ship assembly preview and playtest sandbox.
+- Assembled-ship preview and the lightweight playtest sandbox.
 - Palette, drawing tools, symmetry, grid, onion skin, animation playback, undo/redo.
 - JSON import/export, PNG/spritesheet export, and reusable templates.
-- Android-first portrait layout and desktop/landscape usability.
+- Android-first portrait workflow and desktop/landscape usability.
+- Optional gyro steering in playtest, without making gyro required for normal editor navigation.
 
-## Implementation phases
+## Implementation order
 
-### Phase 0 — Baseline and workflow specification
-- Record current behavior and target workflow.
-- Inventory data paths, serialization, rendering, undo/redo, and UI ownership before changing them.
-- Keep current saved projects readable.
+Work in coherent batches. Each batch should change the real product code, add relevant regression coverage, update documentation, and run the available validation before moving on.
 
-### Phase 1 — Cel model and migration
-- [x] Separate cel exposure from pixel-content sharing.
-- [x] Introduce stable content IDs in `cel_contents`, referenced by each frame's `cels` map.
-- [x] Migrate legacy frame links while preserving rendered pixels; remove legacy `links` after conversion.
-- [x] Add shared-content linking and Make Unique operations.
-- [x] Preserve shared references through frame deletion/reorder, layer duplication/merge/deletion, resize, undo/redo, and JSON roundtrip.
-- [x] Add UI actions to share the selected cel with any frame or all frames in one operation.
-- [x] Add Make Unique and Clear Cel actions; clearing a shared cel detaches only the selected frame.
-- [x] Mark every frame that references the selected cel content in the frame strip.
+### Batch A — Validate and stabilize the current editor
 
-### Phase 2 — Timeline-first editing
-- [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, direct frame/layer selection, layer locking, and per-layer opacity.
-- [x] Add Normal, Multiply, Screen, and Add layer blend modes with opacity-aware compositing and merge safety.
-- [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
-- [x] Keep frame/playhead selection separate from cel selection.
-- [x] Add cel actions for Copy, Paste as independent artwork, sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.
-- [x] Highlight all frames that share the selected cel content.
-- [x] Keep the selected frame/cel visible by automatically scrolling the frame strip and timeline during navigation and playback.
-- [x] Increase timeline frame/cel controls to 44 px wide and 40 px high, with wider layer labels and taller frame headers for more reliable touch interaction.
-- [x] Auto-scroll the selected mounted-component exposure into view when navigating attachment tracks.
-- [ ] Validate horizontal/vertical scrolling and touch target sizing on physical Android devices and desktop; code-level sizing is not a substitute for device testing.
+- [ ] Run Godot 4.8 headless import and the full regression runner.
+- [ ] Run the touch and playtest smoke suites.
+- [ ] Test physical Android and desktop workflows; record device-specific issues rather than assuming code-level dimensions guarantee usability.
+- [ ] Exercise draw, select, scroll, share, Make Unique, clear, reorder, duplicate, delete, undo/redo, and save/reload as complete workflows.
+- [ ] Fix only verified issues found in these passes.
 
-### Phase 3 — Integrated component editing
-- [x] Add mounted-instance tracks to the ship timeline.
-- [x] Support in-context component editing and instance overrides.
-- [x] Keep source asset editing explicit and reversible.
-- [x] Preserve placement and component animation independently, including per-instance animation mapping modes.
+### Batch B — Finish timeline interaction
 
-### Phase 4 — Animation and authoring polish
-- [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
-- [x] Add configurable previous/next onion-skin frame ranges and distance-faded opacity, including rotated/mirrored component editing contexts.
-- [x] Add Loop, Once, and Ping-Pong playback modes to the editor preview and canvas playback.
-- [x] Export animation metadata with frame exposures, shared cel content identities, and mounted component transforms/playback settings.
-- Improve animation clips, exposure controls, preview, and additional batch timeline operations.
-- [x] Add live asset-library search by name or stable asset ID.
-- [x] Show how many placements or gun links use each library asset and block deletion while it is referenced.
-- [x] Clarify blank creation, premade template cloning, and custom asset duplication in the library UI.
-- Improve asset browser organization and export workflows.
+- [ ] Audit frame, layer, and cel selection states and visual feedback.
+- [ ] Review contextual actions and empty/populated/shared cel behavior.
+- [ ] Verify independent horizontal/vertical scrolling and selection auto-scroll under touch and mouse input.
+- [ ] Verify all destructive operations respect layer locks and shared-content references.
+- [ ] Add end-to-end tests for common timeline workflows, not only isolated state helpers.
 
-### Phase 5 — Validation and cleanup
-- Remove obsolete UI paths only after their replacements work.
-- Run Godot 4.8 headless import and regression tests.
-- Test real editor flows: draw, share, make unique, animate, mount, edit in context, save/reload, preview, and export.
+### Batch C — Animation authoring and directional movement
+
+- [ ] Define clip/exposure timing semantics using the existing frame/cel model.
+- [ ] Improve animation preview and component synchronization controls.
+- [ ] Implement Idle/Left/Right ship states.
+- [ ] Implement mirrored and independent directional modes.
+- [ ] Add per-layer/component mirroring rules and tests for asymmetric attachments.
+- [ ] Verify playback, onion skin, save/reload, and export for each mode.
+
+### Batch D — Component and asset workflow polish
+
+- [ ] Make source asset versus instance override state unmistakable in the UI.
+- [ ] Improve mounted-component animation mapping controls.
+- [ ] Improve library organization, asset details, template browsing, and export flow.
+- [ ] Verify referenced assets cannot be accidentally removed or silently replaced.
+- [ ] Complete the reference ship project.
+
+### Batch E — Editor release readiness
+
+- [ ] Remove obsolete UI paths only after their replacements are proven.
+- [ ] Run all headless tests and CI.
+- [ ] Validate import/export compatibility and migration using representative older project files.
+- [ ] Perform portrait Android and landscape desktop acceptance passes.
+- [ ] Update README, codebase guide, data model, and roadmap only where implementation changed their claims.
+
+## Future work outside the active editor scope
+
+The editor data model should leave room for these ideas without implementing their gameplay behavior now:
+
+- Editable bullet properties and custom bullet animation.
+- Player ship transformation through player-saved designs at level-up, with an attachment-cost budget for each progression stage.
+- Stage editor, enemy placement, formations, wave timing, boss encounters, and stage events.
+- Arcade, story, and roguelite modes.
+- Online functionality, player profiles, community-shared ship designs and stages, and mod support.
+
+The Stage 01 playtest scenario is a useful prototype and regression target, but it does not mean the general gameplay runtime or Stage Editor phase is complete.
 
 ## Acceptance criteria
 
-- A layer can contain different cels across frames without forcing users into a source-frame-picking mode.
-- Shared pixel content updates every cel that references it; Make Unique preserves the image and isolates later edits.
-- Frame navigation never unexpectedly changes link/share state.
+- A layer can contain different cels across frames without a source-frame-picking workflow.
+- Shared pixel content updates every reference; Make Unique preserves the image and isolates subsequent edits.
+- Frame navigation never unexpectedly changes cel sharing or editing state.
 - Existing projects retain their visible appearance after migration.
-- A mounted component can be selected and edited in the ship workspace without flattening it into hull pixels.
-- Shared component edits and instance-only overrides have visibly distinct, explicit actions.
+- Mounted components can be selected and edited in context without flattening them into hull pixels.
+- Shared-source edits and instance-only overrides are explicit and reversible.
+- Animation playback and exported metadata agree about exposures, timing, and component mapping.
+- Directional mirrored mode handles asymmetric layers/components through explicit rules; independent mode permits different left/right artwork.
 - Guns continue to reference reusable bullet assets.
-- All preserved features remain available or have a documented replacement.
-- Tests validate the actual state/rendering/persistence behavior, and CI validates the Godot project.
+- The complete editor workflow works on target Android and desktop layouts.
+- Tests cover state, rendering, persistence, and real editing flows.
 
 ## Design constraints
 
-- Do not copy component pixels into the ship as the normal attachment workflow.
-- Do not conflate templates, reusable component assets, and mounted instances.
+- Inspect the relevant source and tests before changing behavior; do not infer implementation from labels or old documentation.
+- Keep canonical data behavior in the state model, UI composition in the editor orchestrator, and interaction logic in the relevant UI module.
 - Do not conflate frame exposure, cel identity, and shared pixel content.
-- Do not implement future gameplay systems just to make the editor data model extensible.
-- Verify existing code before changing it; do not infer behavior from UI labels alone.
+- Do not conflate templates, reusable component assets, and mounted instances.
+- Do not copy component pixels into the ship as the normal attachment workflow.
+- Preserve user projects through explicit migration and regression tests.
+- Do not implement future gameplay systems merely to make the editor data model extensible.
+- Prefer a small number of coherent, reviewed branches over many overlapping task branches.
