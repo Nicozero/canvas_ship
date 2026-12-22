@@ -4,6 +4,9 @@ extends CanvasLayer
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
+const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
+const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
+
 class ArenaView extends Control:
 	var owner_overlay: CanvasLayer = null
 	func _draw() -> void:
@@ -441,6 +444,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and (event as InputEventKey).keycode == KEY_ESCAPE:
 		close_playtest()
 
+func _point_inside_hitbox(point: Vector2, center: Vector2, half_extents: Vector2) -> bool:
+	return absf(point.x - center.x) < half_extents.x and absf(point.y - center.y) < half_extents.y
+
 func _process(raw_dt: float) -> void:
 	if not _running:
 		return
@@ -514,7 +520,7 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if absf(bp.x - (en["pos"] as Vector2).x) < 14.0 and absf(bp.y - (en["pos"] as Vector2).y) < 14.0:
+			if _point_inside_hitbox(bp, en["pos"], ENEMY_HALF_HITBOX):
 				hit = true
 				en["fl"] = 0.08
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
@@ -557,7 +563,7 @@ func _process(raw_dt: float) -> void:
 		if ebp.y > vp.y + 24.0:
 			_enemy_bullets.remove_at(i)
 			continue
-		if not _invincible and not _game_over and _ship_hp > 0 and absf(ebp.x - _ship_pos.x) < 10.0 and absf(ebp.y - _ship_pos.y) < 10.0:
+		if not _invincible and not _game_over and _ship_hp > 0 and _point_inside_hitbox(ebp, _ship_pos, PLAYER_HALF_HITBOX):
 			_enemy_bullets.remove_at(i)
 			_ship_hp = maxi(0, _ship_hp - 1)
 			if _ship_hp == 0:
@@ -625,7 +631,10 @@ func _draw_arena(c: Control) -> void:
 		var s_sz: Vector2 = _ship_base_size * float(_sprite_scale)
 		c.draw_texture_rect(s_tex, Rect2(_ship_pos - s_sz * 0.5, s_sz), false)
 	if _show_hitboxes:
-		c.draw_rect(Rect2(_ship_pos - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color("#22c55e"), false, 1.0)
+		c.draw_rect(Rect2(_ship_pos - PLAYER_HALF_HITBOX, PLAYER_HALF_HITBOX * 2.0), Color("#22c55e"), false, 1.0)
+		for en in _enemies:
+			var enemy_pos: Vector2 = (en as Dictionary)["pos"]
+			c.draw_rect(Rect2(enemy_pos - ENEMY_HALF_HITBOX, ENEMY_HALF_HITBOX * 2.0), Color("#f97316"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
