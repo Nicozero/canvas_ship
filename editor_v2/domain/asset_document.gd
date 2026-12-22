@@ -370,10 +370,14 @@ func get_placed_slot(instance_id: String) -> Dictionary:
 
 
 ## Reads the ship-local pixel position of a mounted instance by stable ID.
+func has_placed_slot(instance_id: String) -> bool:
+	return not get_placed_slot(instance_id).is_empty()
+
+
 func get_placed_slot_position(instance_id: String) -> Vector2i:
 	var slot: Dictionary = get_placed_slot(instance_id)
 	if slot.is_empty():
-		return Vector2i(-1, -1)
+		return Vector2i.ZERO
 	return Vector2i(int(slot.get("x", 0)), int(slot.get("y", 0)))
 
 
@@ -382,9 +386,11 @@ func set_placed_slot_position(instance_id: String, position: Vector2i) -> bool:
 	var slot: Dictionary = get_placed_slot(instance_id)
 	if slot.is_empty():
 		return false
+	# Mounted artwork may intentionally extend beyond the parent ship canvas.
+	# Keep a generous safety bound without forcing the component origin on-canvas.
 	var next_position: Vector2i = Vector2i(
-		clampi(position.x, 0, width - 1),
-		clampi(position.y, 0, height - 1)
+		clampi(position.x, -4096, 4096),
+		clampi(position.y, -4096, 4096)
 	)
 	var current_position: Vector2i = Vector2i(int(slot.get("x", 0)), int(slot.get("y", 0)))
 	if current_position == next_position:
