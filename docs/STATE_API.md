@@ -47,6 +47,8 @@ Do not reintroduce frame-to-frame pixel-copy links. Exposure identity and shared
 | Method | Purpose |
 |---|---|
 | `get_active_pixel_map(asset)` | Resolves the selected frame/layer's editable pixel dictionary. |
+| `has_cel_pixels(asset, frame_idx, layer_id)` | Reports whether a cel contains pixel entries without exposing its dictionary. |
+| `get_cel_pixels_copy(asset, frame_idx, layer_id)` | Returns a deep copy for read-only UI/clipboard operations. |
 | `copy_active_cel()` | Copies the selected cel into the cel clipboard. |
 | `paste_active_cel()` | Pastes clipboard pixels as independent content. |
 | `is_cel_linked(asset, frame_idx, layer_id)` | Checks whether an exposure shares content with another exposure. |
@@ -59,6 +61,13 @@ Do not reintroduce frame-to-frame pixel-copy links. Exposure identity and shared
 | `ensure_frame_layers(asset)` | Normalizes frame/layer/cel structures and migrates legacy link data. |
 
 The private cel helpers resolve legacy links, allocate stable content IDs, set references, and prune content records that no longer have exposures. Do not bypass them when changing cel ownership.
+
+### Frame clipboard operations
+
+| Method | Purpose |
+|---|---|
+| `copy_frame_to_clipboard(frame_idx)` | Copies all layer cels and exposure timing into the frame clipboard. |
+| `paste_frame_from_clipboard(frame_idx)` | Pastes independent cel content into unlocked layers, restores exposure timing, prunes orphaned content, saves, and emits `state_changed`. |
 
 ### Timeline structure operations
 
