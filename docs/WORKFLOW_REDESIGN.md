@@ -74,7 +74,8 @@ The editor now supports a first version of mounted-component editing:
 ### Component library and templates
 Asset categories include ships, guns, bullets, thrusters, accessories, and effects.
 - Component assets are reusable finished assets.
-- Templates are starter configurations used to create component assets; a template is not itself a mounted instance.
+- Premade library assets are templates: Use Template creates a separate editable custom asset; Duplicate does the same for an existing custom asset.
+- Blank creates a new empty custom asset. A template is not itself a mounted instance.
 - Guns reference bullet assets rather than embedding duplicate bullet artwork.
 - Bullets own their visual animation and may later expose gameplay metadata.
 - The asset model should allow future properties without implementing combat behavior now.
@@ -137,7 +138,8 @@ The redesign must retain:
 - Improve animation clips, exposure controls, preview, and additional batch timeline operations.
 - [x] Add live asset-library search by name or stable asset ID.
 - [x] Show how many placements or gun links use each library asset and block deletion while it is referenced.
-- Improve asset browser organization, templates, and export workflows.
+- [x] Clarify blank creation, premade template cloning, and custom asset duplication in the library UI.
+- Improve asset browser organization and export workflows.
 
 ### Phase 5 — Validation and cleanup
 - Remove obsolete UI paths only after their replacements work.
