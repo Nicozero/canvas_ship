@@ -75,6 +75,7 @@ var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _frame_button_labels: Array[String] = []
+var _cel_link_pick_layer_id: String = ""
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -644,12 +645,28 @@ func _rebuild_frame_strip() -> void:
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
+		var linked_source_idx: int = -1
+		if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < (asset.get("layers", []) as Array).size():
+			var selected_layer_id: String = str(((asset.get("layers", []) as Array)[state.active_layer_idx] as Dictionary).get("id", ""))
+			var active_frame_data: Dictionary = frames[state.active_frame_idx]
+			var active_links: Dictionary = active_frame_data.get("links", {})
+			if active_links.has(selected_layer_id):
+				linked_source_idx = state._find_frame_index(asset, str(active_links[selected_layer_id]))
+		var is_link_source: bool = (i == linked_source_idx and linked_source_idx >= 0)
 
-		# Show the actual composite frame so artists can identify poses at a glance.
+		# Only the selected layer's linked source receives a colored edge.
+		var frame_panel: PanelContainer = PanelContainer.new()
+		frame_panel.custom_minimum_size = Vector2(76, 0)
+		var frame_style: StyleBoxFlat = StyleBoxFlat.new()
+		frame_style.bg_color = Color(0, 0, 0, 0)
+		frame_style.border_color = ThemeFactory.ACCENT if is_link_source else Color(0, 0, 0, 0)
+		frame_style.set_border_width_all(2 if is_link_source else 0)
+		frame_style.set_corner_radius_all(5)
+		frame_panel.add_theme_stylebox_override("panel", frame_style)
+		_frame_scroll_box.add_child(frame_panel)
 		var frame_item: VBoxContainer = VBoxContainer.new()
-		frame_item.custom_minimum_size = Vector2(76, 0)
 		frame_item.add_theme_constant_override("separation", 2)
-		_frame_scroll_box.add_child(frame_item)
+		frame_panel.add_child(frame_item)
 
 		var thumbnail: TextureRect = TextureRect.new()
 		thumbnail.custom_minimum_size = Vector2(68, 48)
@@ -664,10 +681,10 @@ func _rebuild_frame_strip() -> void:
 		frame_item.add_child(thumbnail)
 
 		var fb: Button = Button.new()
-		var frame_label: String = "%d%s" % [i + 1, exposure_mark]
-		fb.text = "%s%s" % ["▶ " if is_act else "", frame_label]
+		# The thumbnail represents the frame; do not print frame numbers.
+		fb.text = "▶" if is_act else ""
 		_frame_buttons.append(fb)
-		_frame_button_labels.append(frame_label)
+		_frame_button_labels.append("")
 		fb.tooltip_text = "Frame %d" % (i + 1)
 		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
 		fb.tooltip_text += " · %.3fs" % frame_seconds
@@ -677,7 +694,7 @@ func _rebuild_frame_strip() -> void:
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
 		fb.pressed.connect(func() -> void:
-			_select_frame_for_edit(i)
+			_on_frame_strip_pressed(i)
 		)
 		frame_item.add_child(fb)
 
@@ -689,7 +706,7 @@ func _update_frame_strip_selection() -> void:
 	for i in range(_frame_buttons.size()):
 		var fb: Button = _frame_buttons[i]
 		var is_active: bool = (i == state.active_frame_idx)
-		fb.text = "%s%s" % ["▶ " if is_active else "", _frame_button_labels[i]]
+		fb.text = "▶" if is_active else ""
 		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 
 func _rebuild_inspector() -> void:
@@ -744,6 +761,7 @@ func _build_layers_list() -> void:
 		sel_b.custom_minimum_size = Vector2(0, 38)
 		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		sel_b.pressed.connect(func() -> void:
+			_cel_link_pick_layer_id = ""
 			state.active_layer_idx = i
 			_rebuild_frame_strip()
 			_rebuild_inspector()
@@ -758,11 +776,21 @@ func _build_layers_list() -> void:
 		var active_frame_links: Dictionary = active_frame_data.get("links", {})
 		var linked_source_id: String = str(active_frame_links.get(layer_id, "")) if cel_linked else ""
 		var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if cel_linked else -1
-		link_b.text = "↗%d" % (linked_source_idx + 1) if linked_source_idx >= 0 else "⛓"
-		link_b.tooltip_text = "Linked to Frame %d · tap to change or unlink" % (linked_source_idx + 1) if linked_source_idx >= 0 else "Independent cel · tap to link to another frame"
+		var picking_this_layer: bool = (_cel_link_pick_layer_id == layer_id)
+		link_b.text = "✓" if cel_linked else "⛓"
+		link_b.tooltip_text = "Tap the linked frame to unlink, or another frame to relink" if cel_linked else "Choose a frame thumbnail to link this cel"
 		link_b.custom_minimum_size = Vector2(36, 38)
-		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 13, 2, 2)
-		link_b.pressed.connect(func() -> void: _open_layer_cel_link_menu(link_b, i))
+		ThemeFactory.style_button(link_b, picking_this_layer, ThemeFactory.ACCENT, 13, 2, 2)
+		link_b.pressed.connect(func() -> void:
+			state.active_layer_idx = i
+			_cel_link_pick_layer_id = "" if picking_this_layer else layer_id
+			_rebuild_frame_strip()
+			_rebuild_inspector()
+			if _cel_link_pick_layer_id == layer_id:
+				_show_toast("Tap a frame thumbnail to link or unlink this layer cel.")
+			else:
+				_show_toast("Frame linking cancelled.")
+		)
 		hb.add_child(link_b)
 
 		var up_b: Button = Button.new()
@@ -1358,6 +1386,43 @@ func _on_pick_edit_gun_bullet() -> void:
 func _on_template_loaded() -> void:
 	_show_toast("Ship template loaded.")
 	_sync_all()
+
+func _on_frame_strip_pressed(frame_index: int) -> void:
+	if _cel_link_pick_layer_id.is_empty():
+		_select_frame_for_edit(frame_index)
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var layers: Array = asset.get("layers", [])
+	var layer_idx: int = -1
+	for i in range(layers.size()):
+		if str((layers[i] as Dictionary).get("id", "")) == _cel_link_pick_layer_id:
+			layer_idx = i
+			break
+	if layer_idx < 0 or frame_index < 0 or frame_index >= frames.size():
+		_cel_link_pick_layer_id = ""
+		_rebuild_frame_strip()
+		_rebuild_inspector()
+		return
+	state.active_layer_idx = layer_idx
+	var current_frame: int = state.active_frame_idx
+	var current_links: Dictionary = (frames[current_frame] as Dictionary).get("links", {})
+	var linked_source_id: String = str(current_links.get(_cel_link_pick_layer_id, ""))
+	var clicked_frame_id: String = str((frames[frame_index] as Dictionary).get("id", ""))
+	_cel_link_pick_layer_id = ""
+	if frame_index == current_frame:
+		_show_toast("Frame linking cancelled.")
+	elif not linked_source_id.is_empty() and clicked_frame_id == linked_source_id:
+		if state.unlink_active_cel():
+			_show_toast("Cel unlinked and cleared.")
+		else:
+			_show_toast("Could not unlink this cel.")
+	elif state.link_active_cel_to_frame(frame_index):
+		_show_toast("Layer cel linked to frame %d." % (frame_index + 1))
+	else:
+		_show_toast("Could not link this cel (a cycle may be created).")
+	_rebuild_frame_strip()
+	_rebuild_inspector()
 
 func _select_frame_for_edit(frame_index: int) -> void:
 	var asset: Dictionary = state.get_active_asset()
