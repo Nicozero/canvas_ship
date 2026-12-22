@@ -199,6 +199,22 @@ func is_active_layer_locked(asset: Dictionary) -> bool:
 	var active_layer: Dictionary = get_active_layer_dict(asset)
 	return not active_layer.is_empty() and bool(active_layer.get("locked", false))
 
+func set_layer_opacity(layer_id: String, opacity: float) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var clamped_opacity: float = clampf(opacity, 0.0, 1.0)
+	for layer_variant in (asset.get("layers", []) as Array):
+		var layer: Dictionary = layer_variant
+		if str(layer.get("id", "")) == layer_id:
+			if is_equal_approx(float(layer.get("opacity", 1.0)), clamped_opacity):
+				return false
+			push_undo()
+			layer["opacity"] = clamped_opacity
+			save_to_disk()
+			state_changed.emit()
+			return true
+	return false
+
 func set_layer_locked(layer_id: String, locked: bool) -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
@@ -667,7 +683,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			if typeof(layers[index]) != TYPE_DICTIONARY:
 				layers.remove_at(index)
 	if layers.is_empty():
-		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true, "locked": false}]
+		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true, "locked": false, "opacity": 1.0}]
 	asset["layers"] = layers
 
 	# Layer IDs key every frame's pixel maps and link dictionaries. Repair
@@ -688,6 +704,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		seen_layer_ids[layer_id] = true
 		layer_data["visible"] = bool(layer_data.get("visible", true))
 		layer_data["locked"] = bool(layer_data.get("locked", false))
+		layer_data["opacity"] = clampf(float(layer_data.get("opacity", 1.0)), 0.0, 1.0)
 
 	var raw_frames: Variant = asset.get("frames", [])
 	var frames: Array = []
@@ -1293,7 +1310,17 @@ func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: 
 			var l: Dictionary = layers[i]
 			if not bool(l.get("visible", true)):
 				continue
+			var layer_opacity: float = clampf(float(l.get("opacity", 1.0)), 0.0, 1.0)
+			if layer_opacity <= 0.0:
+				continue
 			var l_img: Image = make_layer_image(asset, frame_idx, str(l.get("id", "")))
+			if layer_opacity < 0.999:
+				l_img = l_img.duplicate()
+				for py in range(h):
+					for px in range(w):
+						var layer_color: Color = l_img.get_pixel(px, py)
+						layer_color.a *= layer_opacity
+						l_img.set_pixel(px, py, layer_color)
 			out.blend_rect(l_img, Rect2i(0, 0, w, h), Vector2i.ZERO)
 
 	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "front"):
@@ -1391,7 +1418,7 @@ func add_layer() -> void:
 	while used.has("Layer %d" % n):
 		n += 1
 	var lid: String = next_id("layer")
-	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true, "locked": false})
+	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true, "locked": false, "opacity": 1.0})
 	ensure_frame_layers(asset)
 	active_layer_idx = 0
 	save_to_disk()
@@ -1425,7 +1452,7 @@ func duplicate_layer(idx: int) -> void:
 	var src: Dictionary = layers[idx]
 	var src_id: String = str(src.get("id", ""))
 	var new_id: String = next_id("layer")
-	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true, "locked": false})
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true, "locked": false, "opacity": clampf(float(src.get("opacity", 1.0)), 0.0, 1.0)})
 	for frame_idx in range((asset.get("frames", []) as Array).size()):
 		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
 		_set_cel_pixels(asset, frame_idx, new_id, resolved_pixels)
@@ -1440,6 +1467,9 @@ func merge_layer_down(idx: int) -> void:
 		return
 	if bool((layers[idx] as Dictionary).get("locked", false)) or bool((layers[idx + 1] as Dictionary).get("locked", false)):
 		status_message.emit("Unlock both layers before merging.")
+		return
+	if not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0):
+		status_message.emit("Set both layers to 100% opacity before merging.")
 		return
 	push_undo()
 	var top_id: String = str((layers[idx] as Dictionary).get("id", ""))
