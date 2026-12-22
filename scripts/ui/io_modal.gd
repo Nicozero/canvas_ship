@@ -293,49 +293,15 @@ func _rebuild() -> void:
 		)
 
 		var meta_btn: Button = Button.new()
-		meta_btn.text = "Save Timing JSON"
+		meta_btn.text = "Save Animation Metadata"
 		meta_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meta_btn.custom_minimum_size = Vector2(0, 44)
 		ThemeFactory.style_button(meta_btn, false, ThemeFactory.WARN, 12)
-		meta_btn.tooltip_text = "Export frame durations and linked-cel source references beside the spritesheet"
+		meta_btn.tooltip_text = "Export frame durations, shared cel content IDs, and mounted component transforms/playback settings"
 		meta_btn.pressed.connect(func() -> void:
 			if not _ensure_export_dir():
 				return
-			var fps: float = maxf(1.0, float(asset.get("fps", 8)))
-			var frame_metadata: Array[Dictionary] = []
-			var frames: Array = asset.get("frames", [])
-			var layers: Array = asset.get("layers", [])
-			for frame_index in range(frames.size()):
-				var frame_data: Dictionary = frames[frame_index]
-				var ticks: int = state.get_frame_exposure_ticks(frame_data)
-				var linked_cels: Array[Dictionary] = []
-				var frame_links: Dictionary = frame_data.get("links", {})
-				for layer_data_variant in layers:
-					var layer_data: Dictionary = layer_data_variant
-					var layer_id: String = str(layer_data.get("id", ""))
-					if not frame_links.has(layer_id):
-						continue
-					var source_index: int = state._find_frame_index(asset, str(frame_links[layer_id]))
-					if source_index >= 0:
-						linked_cels.append({
-							"layer": str(layer_data.get("name", layer_id)),
-							"source_frame": source_index + 1
-						})
-				frame_metadata.append({
-						"frame": frame_index + 1,
-						"duration_ticks": ticks,
-						"duration_seconds": float(ticks) / fps,
-						"linked_cels": linked_cels
-					})
-			var metadata: Dictionary = {
-				"format": "dankyanz.animation.v1",
-				"name": str(asset.get("name", "asset")),
-				"width": int(asset.get("width", 32)),
-				"height": int(asset.get("height", 32)),
-				"fps": fps,
-				"frame_count": frames.size(),
-				"frames": frame_metadata
-			}
+			var metadata: Dictionary = state.export_animation_metadata(asset)
 			var path3: String = "%s/%s_animation.json" % [EXPORT_DIR, str(asset.get("name", "asset")).to_snake_case()]
 			var file: FileAccess = FileAccess.open(path3, FileAccess.WRITE)
 			if file == null:
@@ -345,7 +311,7 @@ func _rebuild() -> void:
 			var metadata_error: Error = file.get_error()
 			file.close()
 			if metadata_error == OK:
-				_status_lbl.text = "Saved animation timing and linked-cel metadata: %s" % path3
+				_status_lbl.text = "Saved shared-cel and component animation metadata: %s" % path3
 			else:
 				_status_lbl.text = "Animation metadata export failed (%s)." % error_string(metadata_error)
 		)
