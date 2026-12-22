@@ -24,7 +24,7 @@ This audit checks the project's actual GDScript and Android project files agains
 
 GitHub Actions installs the pinned Godot-4-compatible GDScript Toolkit release `gdtoolkit==4.8.0` on Python 3.13 and runs `gdlint scripts editor_v2 tests`. The root `.gdlintrc` raises file-size limits for established orchestration/state modules and disables only the two presentation-only rules that fail on the existing baseline: `max-line-length` (205 existing lines exceeded 140 characters, including a 548-character performance overlay string) and `class-definitions-order` (31 ordering-only findings). Naming, parser, correctness, whitespace, and anti-pattern checks remain enabled. Unused locals/arguments and trailing whitespace reported by the first lint run were corrected rather than suppressed.
 
-The existing Godot 4.8 import, compile, regression, Editor v2, touch, and main-scene checks remain authoritative runtime validation. Lint does not replace Godot compilation.
+The pinned GDScript lint gate passed in Godot CI run #1483. The same run passed Godot 4.8 import, full compile, regression, Editor v2, touch, responsive-layout, and main-scene checks. Lint does not replace Godot compilation.
 
 ## Remaining release checks
 
