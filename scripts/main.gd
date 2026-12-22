@@ -74,7 +74,6 @@ var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
-var _frame_button_labels: Array[String] = []
 var _cel_link_pick_layer_id: String = ""
 var _frame_add_btn: Button
 var _frame_more_btn: Button
@@ -635,7 +634,6 @@ func _rebuild_frame_strip() -> void:
 	for c in _frame_scroll_box.get_children():
 		c.queue_free()
 	_frame_buttons.clear()
-	_frame_button_labels.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
@@ -643,7 +641,6 @@ func _rebuild_frame_strip() -> void:
 	for i in range(frames.size()):
 		var frame_data: Dictionary = frames[i]
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
-		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
 		var linked_source_idx: int = -1
 		if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < (asset.get("layers", []) as Array).size():
@@ -684,7 +681,6 @@ func _rebuild_frame_strip() -> void:
 		# The thumbnail represents the frame; do not print frame numbers.
 		fb.text = "▶" if is_act else ""
 		_frame_buttons.append(fb)
-		_frame_button_labels.append("")
 		fb.tooltip_text = "Frame %d" % (i + 1)
 		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
 		fb.tooltip_text += " · %.3fs" % frame_seconds
@@ -815,51 +811,6 @@ func _build_layers_list() -> void:
 		ThemeFactory.style_button(more_b, false, ThemeFactory.ACCENT, 15, 2, 2)
 		more_b.pressed.connect(func() -> void: _open_layer_menu(more_b, i))
 		hb.add_child(more_b)
-
-func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var layers: Array = asset.get("layers", [])
-	var frames: Array = asset.get("frames", [])
-	if layer_idx < 0 or layer_idx >= layers.size() or state.active_frame_idx < 0 or state.active_frame_idx >= frames.size():
-		return
-	state.active_layer_idx = layer_idx
-	var layer_id: String = str((layers[layer_idx] as Dictionary).get("id", ""))
-	var active_frame: int = state.active_frame_idx
-	var active_data: Dictionary = frames[active_frame]
-	var active_links: Dictionary = active_data.get("links", {})
-	var linked_source_id: String = str(active_links.get(layer_id, ""))
-	var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if not linked_source_id.is_empty() else -1
-	var entries: Array = [
-		{"type": "header", "label": "Layer Cel · Frame %d" % (active_frame + 1)},
-	]
-	for source_idx in range(frames.size()):
-		if source_idx == active_frame:
-			continue
-		var source_frame: Dictionary = frames[source_idx]
-		var source_label: String = "Frame %d" % (source_idx + 1)
-		if source_idx == linked_source_idx:
-			source_label += "  ✓ LINKED"
-		entries.append({
-			"label": source_label,
-			"active": source_idx == linked_source_idx,
-			"disabled": source_idx == linked_source_idx,
-			"callback": func() -> void:
-				state.active_layer_idx = layer_idx
-				if state.link_active_cel_to_frame(source_idx):
-					_show_toast("Layer cel linked to frame %d." % (source_idx + 1))
-				else:
-					_show_toast("Could not link this cel.")
-		})
-	entries.append({"type": "divider"})
-	entries.append({
-		"label": "Unlink Cel · Keep Pixels",
-		"disabled": linked_source_idx < 0,
-		"callback": func() -> void:
-			state.active_layer_idx = layer_idx
-			if state.unlink_active_cel():
-				_show_toast("Cel unlinked and cleared.")
-	})
-	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
 
 func _build_slots_list() -> void:
 	# Rich single-tap Slot cards: thumbnail + label + placed count, opens Slot Browser directly!
