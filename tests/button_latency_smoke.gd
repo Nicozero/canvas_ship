@@ -30,6 +30,19 @@ func _initialize() -> void:
 	var metrics: Dictionary = editor.call("_get_performance_snapshot")
 	_expect(int(metrics.get("input_to_callback_count", 0)) == 1, "toolbar input-to-callback event is counted")
 	_expect(float(metrics.get("last_input_to_callback_ms", -1.0)) >= 0.0, "toolbar input-to-callback duration is recorded")
+	_expect(undo_button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "toolbar action is configured for pointer-down")
+
+	# A completed long-press tooltip must not swallow the next tap on that button.
+	var tooltip_button: Button = Button.new()
+	root.add_child(tooltip_button)
+	var tooltip_manager: Node = editor.get("tooltips") as Node
+	editor.call("_bind_btn", tooltip_button, "Test", "Long-press help", Callable(self, "_record_test_button_action"))
+	tooltip_manager.call("_start_hold", tooltip_button, "Test", "Long-press help", Vector2.ZERO)
+	tooltip_manager.call("_process", 0.5)
+	tooltip_manager.call("_release_hold", tooltip_button)
+	tooltip_button.press()
+	_expect(_test_button_action_count == 1, "tap after long-press tooltip still invokes its action")
+	tooltip_button.queue_free()
 
 	var menu: Node = editor.get("ctx_menu") as Node
 	menu.call("_input", touch)
@@ -42,6 +55,11 @@ func _initialize() -> void:
 	await process_frame
 	print("Button latency smoke: %d failed" % failed)
 	quit(1 if failed > 0 else 0)
+
+var _test_button_action_count: int = 0
+
+func _record_test_button_action() -> void:
+	_test_button_action_count += 1
 
 func _noop() -> void:
 	pass
