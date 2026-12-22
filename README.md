@@ -47,6 +47,20 @@ godot --headless --path . --quit-after 300
 
 GitHub Actions also runs the Editor v2 model, domain, repository, workspace, persistence, export, timeline, input, rendering, animation, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
 
+## Android Debug Build
+
+The **Android Debug** export preset targets ARM64 and uses the provisional package ID **com.nicozero.dankyanz**. CI installs Godot 4.8 export templates and the Android SDK, exports a debug-signed APK, verifies the package/signature/ARM64 payload, and uploads the APK as the **dankyanz-android-debug** workflow artifact. This is a debug build, not a release-signed store artifact.
+
+With Godot 4.8, matching export templates, Java 17, and Android SDK packages installed:
+
+~~~sh
+mkdir -p build/android
+godot --headless --editor --path . --quit
+godot --headless --path . --export-debug "Android Debug" build/android/dankyanz-debug.apk
+~~~
+
+See [the device acceptance matrix](docs/development/ANDROID_DEVICE_QA.md) before treating an APK as release-ready. Headless export does not validate physical touch, sensors, safe areas, or frame pacing.
+
 ## Project Structure
 
 ```text
