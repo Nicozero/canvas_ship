@@ -20,7 +20,9 @@ func _run() -> void:
 			"full_sync_count": 3,
 			"scoped_sync_count": 12,
 			"last_sync_ms": 1.25,
-			"max_sync_ms": 4.5
+			"max_sync_ms": 4.5,
+			"domain_last_ms": {"frame_strip": 0.3, "timeline": 0.4, "inspector": 0.5, "canvas": 0.6, "preview": 0.7},
+			"domain_counts": {"frame_strip": 2, "timeline": 3, "inspector": 4}
 		}
 	)
 	var panel: PanelContainer = overlay.get("_panel")
@@ -33,6 +35,7 @@ func _run() -> void:
 	_expect(label.text.contains("Memory"), "performance overlay displays memory usage")
 	_expect(label.text.contains("Full sync 3"), "performance overlay displays editor sync counters")
 	_expect(label.text.contains("scoped sync 12"), "performance overlay displays scoped sync counters")
+	_expect(label.text.contains("View ms: strip 0.30"), "performance overlay displays per-view refresh timings")
 	overlay.toggle_overlay()
 	_expect(not panel.visible, "performance overlay toggles off")
 	overlay.queue_free()

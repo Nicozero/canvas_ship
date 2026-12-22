@@ -10,7 +10,7 @@ func _init() -> void:
 	layer = 100
 	_panel = PanelContainer.new()
 	_panel.position = Vector2(12, 12)
-	_panel.custom_minimum_size = Vector2(360, 0)
+	_panel.custom_minimum_size = Vector2(460, 0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.035, 0.045, 0.065, 0.92)
@@ -59,7 +59,9 @@ func _refresh_text() -> void:
 	var draw_calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	var primitives: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	var metrics: Dictionary = metrics_provider.call() if metrics_provider.is_valid() else {}
-	_label.text = "FPS %d  |  frame %.1f ms\nCPU %.2f ms  |  physics %.2f ms\nMemory %.1f MiB  |  objects %d  |  nodes %d\nDraw calls %d  |  primitives %d\nFull sync %d  |  scoped sync %d  |  last %.2f ms  |  max %.2f ms" % [
+	var domain_last: Dictionary = metrics.get("domain_last_ms", {})
+	var domain_counts: Dictionary = metrics.get("domain_counts", {})
+	_label.text = "FPS %d  |  frame %.1f ms\nCPU %.2f ms  |  physics %.2f ms\nMemory %.1f MiB  |  objects %d  |  nodes %d\nDraw calls %d  |  primitives %d\nFull sync %d  |  scoped sync %d  |  last %.2f ms  |  max %.2f ms\nView ms: strip %.2f  timeline %.2f  inspector %.2f\nCanvas %.2f ms  |  preview %.2f ms  |  updates F%d T%d I%d" % [
 		fps,
 		1000.0 / maxf(1.0, float(fps)),
 		process_ms,
@@ -72,5 +74,13 @@ func _refresh_text() -> void:
 		int(metrics.get("full_sync_count", 0)),
 		int(metrics.get("scoped_sync_count", 0)),
 		float(metrics.get("last_sync_ms", 0.0)),
-		float(metrics.get("max_sync_ms", 0.0))
+		float(metrics.get("max_sync_ms", 0.0)),
+		float(domain_last.get("frame_strip", 0.0)),
+		float(domain_last.get("timeline", 0.0)),
+		float(domain_last.get("inspector", 0.0)),
+		float(domain_last.get("canvas", 0.0)),
+		float(domain_last.get("preview", 0.0)),
+		int(domain_counts.get("frame_strip", 0)),
+		int(domain_counts.get("timeline", 0)),
+		int(domain_counts.get("inspector", 0))
 	]
