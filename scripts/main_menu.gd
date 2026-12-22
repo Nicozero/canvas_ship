@@ -240,6 +240,7 @@ func _open_editor() -> void:
 	if _editor_load_in_progress:
 		return
 	_editor_load_in_progress = true
+	get_tree().root.set_meta("editor_transition_started_usec", Time.get_ticks_usec())
 	if _editor_button != null:
 		_editor_button.disabled = true
 	_loading_overlay.visible = true
@@ -278,8 +279,7 @@ func _open_editor() -> void:
 		_fail_editor_transition("Editor scene resource is invalid.")
 		return
 
-	# The editor uses this timestamp to report tap-to-ready time on Android.
-	get_tree().root.set_meta("editor_transition_started_usec", Time.get_ticks_usec())
+	# The editor consumes the tap timestamp and reports when its views are usable.
 	var change_error: Error = get_tree().change_scene_to_packed(editor_scene)
 	if change_error != OK:
 		get_tree().root.remove_meta("editor_transition_started_usec")
@@ -288,6 +288,8 @@ func _open_editor() -> void:
 
 func _fail_editor_transition(message: String) -> void:
 	push_error(message)
+	if get_tree().root.has_meta("editor_transition_started_usec"):
+		get_tree().root.remove_meta("editor_transition_started_usec")
 	_editor_load_in_progress = false
 	_editor_preload_requested = false
 	_loading_overlay.visible = false
