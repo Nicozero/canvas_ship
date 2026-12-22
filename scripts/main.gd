@@ -10,7 +10,6 @@ const RadialButton = preload("res://scripts/ui/radial_button.gd")
 const ContextMenu = preload("res://scripts/ui/context_menu.gd")
 const SlotPickerModal = preload("res://scripts/ui/slot_picker_modal.gd")
 const TemplateModal = preload("res://scripts/ui/template_modal.gd")
-const RadialEditorModal = preload("res://scripts/ui/radial_editor_modal.gd")
 const IOModal = preload("res://scripts/ui/io_modal.gd")
 const PlaytestOverlay = preload("res://scripts/ui/playtest_overlay.gd")
 const StudioDialog = preload("res://scripts/ui/studio_dialog.gd")
@@ -46,7 +45,6 @@ var state: StudioState
 var ctx_menu: ContextMenu
 var slot_picker: SlotPickerModal
 var tpl_modal: TemplateModal
-var radial_modal: RadialEditorModal
 var io_modal: IOModal
 var playtest: PlaytestOverlay
 var studio_dialog: StudioDialog
@@ -1000,11 +998,15 @@ func _on_radial_color_edit(color_id: String) -> void:
 		return
 	var dialog := AcceptDialog.new()
 	dialog.title = "Edit Palette Color"
-	dialog.dialog_text = "Choose a replacement color."
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 8)
+	var hint := ThemeFactory.make_label("Choose a replacement color.", 13, ThemeFactory.TEXT_DIM)
+	content.add_child(hint)
 	var picker := ColorPicker.new()
 	picker.color = Color(color_id)
 	picker.custom_minimum_size = Vector2(280, 300)
-	dialog.add_child(picker)
+	content.add_child(picker)
+	dialog.add_child(content)
 	add_child(dialog)
 	dialog.confirmed.connect(func() -> void:
 		var replacement: String = "#" + picker.color.to_html(false).to_lower()
