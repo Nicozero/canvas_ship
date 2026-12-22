@@ -73,6 +73,11 @@ var _perf_domain_max_ms: Dictionary = {}
 
 # Restarted on each save request; one JSON write occurs after edits settle.
 var _save_timer: Timer
+var _pixel_refresh_timer: Timer
+var _pending_pixel_refresh_asset_id: String = ""
+var _pending_pixel_refresh_frames: Dictionary = {}
+var _pending_pixel_preview_refresh: bool = false
+var _pending_pixel_onion_refresh: bool = false
 
 # Root layout containers
 var _root_vb: VBoxContainer
@@ -148,6 +153,12 @@ func _ready() -> void:
 	_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_save_timer.timeout.connect(_flush_project_save)
 	add_child(_save_timer)
+	_pixel_refresh_timer = Timer.new()
+	_pixel_refresh_timer.one_shot = true
+	_pixel_refresh_timer.wait_time = 0.12
+	_pixel_refresh_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pixel_refresh_timer.timeout.connect(_flush_pixel_dependent_views)
+	add_child(_pixel_refresh_timer)
 	state.set_save_scheduler(Callable(self, "_queue_project_save"))
 	state.state_changed.connect(_queue_sync_all)
 	state.ui_invalidated.connect(_queue_sync_domains)
@@ -1532,37 +1543,69 @@ func _on_redo() -> void:
 		_show_toast("Redone")
 
 func _on_pixels_modified() -> void:
-	# A pixel edit changes cel artwork, not the timeline's frame/layer structure.
-	# Mirror Aseprite's dirty-area approach: refresh only dependent pixel views and
-	# update the existing cel indicators in place instead of rebuilding controls.
-	if _inspector_tab == "slots":
-		_inspector_view.invalidate_structure()
-		_rebuild_inspector()
+	# Pixel changes do not alter inspector or timeline structure. Keep their
+	# lightweight indicators immediate, but debounce artwork-heavy dependent views.
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	if _frame_strip_view.frame_thumbnail_count() != frames.size():
+	# Slot dragging also emits pixels_modified; refresh its editable row only on release.
+	if _inspector_tab == "slots" and state.active_tool == "slot_move":
+		_inspector_view.invalidate_structure()
+		_rebuild_inspector()
+	if _frame_strip_view != null and _frame_strip_view.frame_thumbnail_count() != frames.size():
 		_rebuild_frame_strip()
-	else:
-		var affected_frames: Array[int] = [state.active_frame_idx]
-		var active_layer: Dictionary = state.get_active_layer_dict(asset)
-		var layer_id: String = str(active_layer.get("id", ""))
-		if not layer_id.is_empty():
-			for shared_index in state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id):
-				if not affected_frames.has(shared_index):
-					affected_frames.append(shared_index)
-		for frame_index in affected_frames:
-			_refresh_frame_thumbnail(frame_index)
+	_queue_pixel_dependent_view_refresh(asset)
 	if _timeline_view != null:
 		_timeline_view.refresh_pixel_state()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
-	if state.onion_skin:
+
+## Coalesces frame thumbnails, onion overlays, and expanded preview after rapid taps.
+func _queue_pixel_dependent_view_refresh(asset: Dictionary) -> void:
+	var asset_id: String = str(asset.get("id", ""))
+	if asset_id != _pending_pixel_refresh_asset_id:
+		_pending_pixel_refresh_frames.clear()
+		_pending_pixel_preview_refresh = false
+		_pending_pixel_onion_refresh = false
+		_pending_pixel_refresh_asset_id = asset_id
+	var active_layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(active_layer.get("id", ""))
+	if _frame_strip_view != null and _frame_strip_view.frame_thumbnail_count() == (asset.get("frames", []) as Array).size():
+		_pending_pixel_refresh_frames[state.active_frame_idx] = true
+		if not layer_id.is_empty():
+			for shared_index in state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id):
+				_pending_pixel_refresh_frames[shared_index] = true
+	_pending_pixel_onion_refresh = _pending_pixel_onion_refresh or state.onion_skin
+	_pending_pixel_preview_refresh = _pending_pixel_preview_refresh or not _preview_collapsed
+	if _pixel_refresh_timer != null:
+		_pixel_refresh_timer.start()
+
+## Flushes artwork-heavy views once after the current burst of pixel edits settles.
+func _flush_pixel_dependent_views() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	if str(asset.get("id", "")) != _pending_pixel_refresh_asset_id:
+		_clear_pending_pixel_dependent_refresh()
+		return
+	var frames: Array = asset.get("frames", [])
+	if _frame_strip_view != null:
+		if _frame_strip_view.frame_thumbnail_count() != frames.size():
+			_rebuild_frame_strip()
+		else:
+			for frame_key in _pending_pixel_refresh_frames.keys():
+				_refresh_frame_thumbnail(int(frame_key))
+	if _pending_pixel_onion_refresh and _pixel_canvas != null:
 		_pixel_canvas.refresh_textures()
-	# The collapsed preview is not visible; avoid invalidating and rendering its
-	# full ship/component composite for every isolated brush tap.
-	if not _preview_collapsed:
+	if _pending_pixel_preview_refresh and not _preview_collapsed:
 		_asset_thumbnail_cache.clear()
 		_refresh_preview_texture()
+	_clear_pending_pixel_dependent_refresh()
+
+func _clear_pending_pixel_dependent_refresh() -> void:
+	_pending_pixel_refresh_asset_id = ""
+	_pending_pixel_refresh_frames.clear()
+	_pending_pixel_preview_refresh = false
+	_pending_pixel_onion_refresh = false
 
 func _refresh_frame_thumbnail(frame_index: int) -> void:
 	if _frame_strip_view != null:
