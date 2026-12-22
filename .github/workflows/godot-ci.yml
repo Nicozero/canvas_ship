@@ -87,6 +87,16 @@ jobs:
           grep -Fq 'Editor v2 workspace smoke: ' editor-v2-workspace.log
           grep -Fq ', 0 failed' editor-v2-workspace.log
 
+      - name: Verify Editor v2 workspace selected-frame PNG export
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_workspace_export_smoke.gd 2>&1 | tee editor-v2-workspace-export.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-workspace-export.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 workspace export smoke: ' editor-v2-workspace-export.log
+          grep -Fq ', 0 failed' editor-v2-workspace-export.log
+
       - name: Verify Editor v2 workspace timeline actions and project round-trip
         run: |
           set -euo pipefail
