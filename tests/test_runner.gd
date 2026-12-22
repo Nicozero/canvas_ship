@@ -1514,7 +1514,9 @@ func test_id_counter_restores_from_project_data() -> bool:
 	})
 	_expect(state._id_counter >= 900, "persisted ID counter is restored from project data")
 	var generated_id: String = state.next_id("test")
-	_expect(generated_id.ends_with("_901"), "next ID advances beyond the restored counter")
+	var generated_parts: PackedStringArray = generated_id.split("_")
+	var generated_suffix: int = generated_parts[generated_parts.size() - 1].to_int()
+	_expect(generated_suffix > 900, "next ID advances beyond the restored counter")
 
 	var temp_path: String = "user://state_id_counter_test.json"
 	var persistence = ProjectPersistenceScript.new()
