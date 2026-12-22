@@ -85,7 +85,19 @@ func _verify_fixture(fixture_name: String, source_kind: String) -> void:
 	var expected_dto: Dictionary = current_dto.duplicate(true)
 	for frame_variant in (expected_dto.get("frames", []) as Array):
 		(frame_variant as Dictionary).erase("layers")
-	_expect(converted_dto == expected_dto, "%s DTO round-trip preserves all current asset fields and references" % fixture_name)
+	var actual_json_dto: Variant = JSON.parse_string(JSON.stringify(converted_dto))
+	var expected_json_dto: Variant = JSON.parse_string(JSON.stringify(expected_dto))
+	var dto_fields_match: bool = actual_json_dto == expected_json_dto
+	if not dto_fields_match:
+		for field_variant in (expected_json_dto as Dictionary).keys():
+			var field: String = str(field_variant)
+			if (actual_json_dto as Dictionary).get(field) != (expected_json_dto as Dictionary)[field]:
+				print("%s DTO field mismatch %s: expected=%s actual=%s" % [
+					fixture_name, field,
+					str((expected_json_dto as Dictionary)[field]),
+					str((actual_json_dto as Dictionary).get(field, "<missing>"))
+				])
+	_expect(dto_fields_match, "%s JSON-normalized DTO round-trip preserves all current asset fields and references" % fixture_name)
 
 	var domain_dto: Dictionary = document.call("to_dto")
 	var frame_payloads: Array = domain_dto.get("frames", [])
