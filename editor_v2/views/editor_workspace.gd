@@ -710,6 +710,31 @@ func _refresh_ui(force_canvas: bool) -> void:
 	var active_frame_index: int = int(session.call("get_active_frame_index"))
 	var active_layer_id: String = str(session.get("active_layer_id"))
 	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
+	var active_layer_index: int = int(asset.call("get_layer_index", active_layer_id))
+	var active_layer: Object = null
+	if active_layer_index >= 0:
+		active_layer = (asset.get("layers") as Array)[active_layer_index] as Object
+	var has_active_layer: bool = active_layer != null
+	_layer_name_edit.editable = has_active_layer
+	_layer_opacity_spinbox.editable = has_active_layer
+	_layer_blend_option.disabled = not has_active_layer
+	_updating_layer_properties = true
+	if has_active_layer:
+		if not _layer_name_edit.has_focus():
+			_layer_name_edit.text = str(active_layer.get("name"))
+		_layer_opacity_spinbox.set_value_no_signal(roundi(float(active_layer.get("opacity")) * 100.0))
+		var selected_blend_index: int = 0
+		for blend_index in range(_layer_blend_option.item_count):
+			if str(_layer_blend_option.get_item_metadata(blend_index)) == str(active_layer.get("blend_mode")):
+				selected_blend_index = blend_index
+				break
+		_layer_blend_option.select(selected_blend_index)
+	else:
+		if not _layer_name_edit.has_focus():
+			_layer_name_edit.text = ""
+		_layer_opacity_spinbox.set_value_no_signal(0.0)
+		_layer_blend_option.select(0)
+	_updating_layer_properties = false
 	_updating_duration_spin = true
 	_duration_spinbox.value = float(asset.call("get_frame_duration", str(session.get("active_frame_id"))))
 	_updating_duration_spin = false
@@ -842,6 +867,11 @@ func _update_button_selection(asset: RefCounted) -> void:
 			button.focus_mode = Control.FOCUS_ALL
 	for layer_id in _layer_buttons.keys():
 		var button: Button = _layer_buttons[layer_id] as Button
+		var layer_index: int = int(asset.call("get_layer_index", str(layer_id)))
+		if layer_index >= 0:
+			var layer: Object = (asset.get("layers") as Array)[layer_index] as Object
+			button.text = str(layer.get("name"))
+			button.tooltip_text = "Layer %d · %s" % [layer_index + 1, str(layer.get("name"))]
 		var selected: bool = str(session.get("active_layer_id")) == str(layer_id)
 		if button.button_pressed != selected:
 			button.button_pressed = selected
