@@ -7,6 +7,7 @@ Modular, Android-first pixel art editor for shoot-'em-up assets built directly i
 - [Codebase Guide](docs/CODEBASE.md) — runtime flow, module ownership, project structure and test commands.
 - [Data Model Reference](docs/DATA_MODEL.md) — asset, layer/frame/cel, sharing, component-instance and persistence concepts.
 - [Baseline Audit](docs/development/BASELINE_AUDIT.md) — verified repository state, UI/input findings, and validation boundaries.
+- [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) — Godot 4.8 Colab validation, software-rendered captures, and screenshot review workflow.
 - [Editor v2 Rebuild Plan](docs/EDITOR_V2_REBUILD_PLAN.md) — architecture decision, module ownership, migration gates, and acceptance criteria.
 - [Editor v2 Reference Matrix](docs/development/EDITOR_V2_REFERENCE_MATRIX.md) — current test coverage, known gaps, and required migration fixtures.
 
@@ -22,6 +23,10 @@ The workflow specification records the inspected baseline, target timeline/cel b
 1. Download the repository ZIP from GitHub and extract it, or clone the repository.
 2. Open **Godot 4.8** -> choose **Import** -> select this project's `project.godot`.
 3. Let Godot import the project and generate its local `.godot/` cache, then press **Play (▶)** to launch.
+
+## Google Colab Graphics Testing
+
+Open [`tools/colab_graphics_test.ipynb`](tools/colab_graphics_test.ipynb) in Google Colab to run the automated checks and capture scene screenshots for visual review. See [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) for setup and limitations.
 
 ## Run Validation (Godot 4.8)
 
