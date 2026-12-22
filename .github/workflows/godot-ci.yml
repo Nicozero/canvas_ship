@@ -55,7 +55,8 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-model.log; then
             exit 1
           fi
-          grep -Eq '^Editor v2 data-model probe: 0 failed        run: |
+          grep -Eq '^Editor v2 data-model probe: 0 failed
+        run: |
           set -euo pipefail
           godot --headless --path . --script res://tests/test_runner.gd 2>&1 | tee tests.log
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' tests.log; then
