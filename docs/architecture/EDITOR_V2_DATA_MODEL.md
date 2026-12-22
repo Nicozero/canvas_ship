@@ -101,3 +101,18 @@ The first command layer lives under `editor_v2/commands/`:
 `editor_v2/services/project_repository.gd` saves and loads the Editor v2 DTO without depending on `StudioState` or scene-tree nodes. Saves write and flush a temporary JSON file, preserve the previous file as a backup during replacement, and restore the backup if replacement fails. Loads fall back to a valid backup if the primary file is missing or invalid.
 
 `tests/editor_v2_repository_smoke.gd` verifies first save/load, overwrite, shared-cel and pixel preservation, backup recovery, malformed-primary fallback, and invalid-document rejection. The repository accepts only the Editor v2 DTO; production asset DTO conversion remains the responsibility of `asset_dto_adapter.gd`.
+
+
+## Frame timeline command layer
+
+The first reversible frame-operation batch lives under `editor_v2/commands/`:
+
+- `insert_blank_frame_command.gd`: creates an empty cel payload per layer using command-owned stable IDs, making redo deterministic.
+- `delete_frame_command.gd`: removes one frame and captures only payloads that become orphaned; shared content stays in the document.
+- `reorder_frame_command.gd`: moves the existing frame object by stable ID and preserves the selected frame identity.
+- `set_frame_duration_command.gd`: changes one exposure duration and restores its exact prior value on undo.
+- `make_cel_unique_command.gd`: detaches one exposure, reconnects its original cel ID on undo, and lets the document prune the detached payload.
+
+The document exposes validated timeline operations. Frame deletion is rejected when it would leave the asset with no frames. Frame duration is restricted to 1–24 ticks. Frame creation requires exactly one fresh content ID per layer. Save/reload remains DTO-based and does not copy pixel dictionaries into frame records.
+
+`tests/editor_v2_timeline_command_smoke.gd` covers the operations, undo/redo, stable identity, shared-cel preservation, orphan pruning/restoration, and repository round-trip. CI integration is added in the same batch; its result is pending until GitHub Actions completes. Layer operations and production UI integration remain separate gates.
