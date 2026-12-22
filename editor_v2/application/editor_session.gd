@@ -13,6 +13,7 @@ var active_color: String = "#ffffff"
 var zoom: float = 1.0
 var pan: Vector2 = Vector2.ZERO
 var is_playing: bool = false
+var onion_skin_enabled: bool = false
 var gesture_owner: String = ""
 
 
@@ -30,6 +31,7 @@ func bind_project(next_project: RefCounted) -> bool:
 	zoom = 1.0
 	pan = Vector2.ZERO
 	is_playing = false
+	onion_skin_enabled = false
 	gesture_owner = ""
 	selected_instance_id = ""
 	changed.emit()
@@ -48,6 +50,7 @@ func select_profile(profile_id: String) -> bool:
 	if active_profile_id == profile_id:
 		return true
 	active_profile_id = profile_id
+	is_playing = false
 	selected_instance_id = ""
 	_reset_profile_selection()
 	changed.emit()
@@ -60,8 +63,10 @@ func select_frame(frame_id: String) -> bool:
 		return false
 	for frame in (asset.get("frames") as Array):
 		if str((frame as Object).get("id")) == frame_id:
-			active_frame_id = frame_id
-			changed.emit()
+			if active_frame_id != frame_id:
+				is_playing = false
+				active_frame_id = frame_id
+				changed.emit()
 			return true
 	return false
 
@@ -72,8 +77,10 @@ func select_layer(layer_id: String) -> bool:
 		return false
 	for layer in (asset.get("layers") as Array):
 		if str((layer as Object).get("id")) == layer_id:
-			active_layer_id = layer_id
-			changed.emit()
+			if active_layer_id != layer_id:
+				is_playing = false
+				active_layer_id = layer_id
+				changed.emit()
 			return true
 	return false
 
@@ -99,6 +106,7 @@ func set_tool(tool_id: String) -> bool:
 		return false
 	if active_tool == tool_id:
 		return true
+	is_playing = false
 	active_tool = tool_id
 	changed.emit()
 	return true
@@ -110,6 +118,7 @@ func set_active_color(hex_color: String) -> bool:
 		return false
 	if active_color == hex_color:
 		return true
+	is_playing = false
 	active_color = hex_color
 	changed.emit()
 	return true
@@ -126,7 +135,16 @@ func set_pan(value: Vector2) -> void:
 
 
 func set_playing(value: bool) -> void:
+	if is_playing == value:
+		return
 	is_playing = value
+	changed.emit()
+
+
+func set_onion_skin_enabled(value: bool) -> void:
+	if onion_skin_enabled == value:
+		return
+	onion_skin_enabled = value
 	changed.emit()
 
 
@@ -134,6 +152,7 @@ func set_playing(value: bool) -> void:
 func begin_gesture(owner: String) -> bool:
 	if owner.is_empty() or not gesture_owner.is_empty():
 		return false
+	is_playing = false
 	gesture_owner = owner
 	changed.emit()
 	return true
@@ -193,6 +212,7 @@ func get_session_snapshot() -> Dictionary:
 		"zoom": zoom,
 		"pan": pan,
 		"is_playing": is_playing,
+		"onion_skin_enabled": onion_skin_enabled,
 		"gesture_owner": gesture_owner,
 	}
 
