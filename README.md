@@ -2,9 +2,13 @@
 
 Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
 
+## Project planning
+
+The product direction and proposed development phases are documented in [ROADMAP.md](ROADMAP.md). The active editor workflow and staged redesign are specified in [docs/WORKFLOW_REDESIGN.md](docs/WORKFLOW_REDESIGN.md). The roadmap records candidate future features; it does not imply that deferred gameplay, online, or community systems are currently implemented.
+
 ## Editor redesign
 
-The current workflow and staged redesign are documented in [docs/WORKFLOW_REDESIGN.md](docs/WORKFLOW_REDESIGN.md). This is a working specification: it records the inspected baseline, target timeline/cel behavior, integrated component editing, preserved shmup features, and deferred gameplay ideas.
+The workflow specification records the inspected baseline, target timeline/cel behavior, integrated component editing, preserved shmup features, and deferred gameplay ideas.
 
 ## How to Open in Godot 4.8
 1. Download the repository ZIP from GitHub and extract it, or clone the repository.
