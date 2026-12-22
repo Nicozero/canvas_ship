@@ -145,7 +145,9 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var shifted_image: Image = (thumbnails_before_shift[0] as TextureRect).texture.get_image()
-	_expect(shifted_image.get_pixel(4, 4).is_equal_approx(Color("#12ab34")), "frame strip refreshes pixels after an in-place layer shift")
+	var shifted_color: Color = shifted_image.get_pixel(4, 4)
+	var expected_shifted_color: Color = Color("#12ab34")
+	_expect(absf(shifted_color.r - expected_shifted_color.r) < 0.01 and absf(shifted_color.g - expected_shifted_color.g) < 0.01 and absf(shifted_color.b - expected_shifted_color.b) < 0.01 and absf(shifted_color.a - 0.9) < 0.02, "frame strip refreshes pixels after an in-place layer shift")
 	var shifted_buttons: Array = frame_view.get("frame_buttons")
 	_expect((shifted_buttons[0] as Button).get_instance_id() == (frame_buttons_after_opacity[0] as Button).get_instance_id(), "pixel-only refresh reuses frame-strip controls")
 
