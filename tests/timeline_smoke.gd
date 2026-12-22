@@ -62,6 +62,34 @@ func _run() -> void:
 		_expect(source_style.border_width_left == 2, "shared cel border marks the other frame")
 		_expect((active_marks[shared_frame_index] as Label).visible, "active marker follows the selected frame")
 
+	# Layer/tab selection changes only frame-strip styling; they must not
+	# destroy and recreate the frame controls or thumbnail textures.
+	var initial_frame_button_id: int = (frame_buttons[0] as Button).get_instance_id()
+	var layer_count: int = (asset.get("layers", []) as Array).size()
+	if layer_count > 1:
+		main.call("_on_timeline_layer_selected", 1)
+		await process_frame
+		var after_layer_buttons: Array = main.get("_frame_buttons")
+		var after_layer_styles: Array = main.get("_frame_panel_styles")
+		_expect((after_layer_buttons[0] as Button).get_instance_id() == initial_frame_button_id, "changing active layer reuses frame-strip controls")
+		_expect((after_layer_styles[0] as StyleBoxFlat).border_width_left == 0, "shared-cel border follows the newly selected layer")
+		main.call("_on_timeline_layer_selected", 0)
+		await process_frame
+		var restored_styles: Array = main.get("_frame_panel_styles")
+		_expect((restored_styles[0] as StyleBoxFlat).border_width_left == 2, "shared-cel border returns when selecting its layer")
+	var slots_tab: Button = main.get("_tab_slots_btn")
+	slots_tab.emit_signal("pressed")
+	await process_frame
+	var after_tab_buttons: Array = main.get("_frame_buttons")
+	var after_tab_styles: Array = main.get("_frame_panel_styles")
+	_expect((after_tab_buttons[0] as Button).get_instance_id() == initial_frame_button_id, "switching inspector tabs reuses frame-strip controls")
+	_expect((after_tab_styles[0] as StyleBoxFlat).border_width_left == 0, "shared-cel border is hidden outside the layers tab")
+	var layers_tab: Button = main.get("_tab_layers_btn")
+	layers_tab.emit_signal("pressed")
+	await process_frame
+	var after_return_styles: Array = main.get("_frame_panel_styles")
+	_expect((after_return_styles[0] as StyleBoxFlat).border_width_left == 2, "shared-cel border returns on the layers tab")
+
 	var inspector_list: VBoxContainer = main.get("_inspector_list")
 	var inspector_before_frame_change: int = inspector_list.get_child(0).get_instance_id()
 	main.call("_select_frame_for_edit", 0)

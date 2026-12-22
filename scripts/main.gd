@@ -545,6 +545,7 @@ func _build_side_panel(parent: Control) -> void:
 	_tab_layers_btn.custom_minimum_size = Vector2(0, 40)
 	_bind_btn(_tab_layers_btn, "Layers Tab", "Generic reorderable pixel layers (Layer 1, Layer 2, ...).", func() -> void:
 		_inspector_tab = "layers"
+		_update_frame_strip_selection()
 		_rebuild_inspector()
 	)
 	tabs.add_child(_tab_layers_btn)
@@ -555,6 +556,7 @@ func _build_side_panel(parent: Control) -> void:
 	_tab_slots_btn.custom_minimum_size = Vector2(0, 40)
 	_bind_btn(_tab_slots_btn, "Slots Tab", "Tap Thruster, Gun, or Accessory directly to browse and attach parts.", func() -> void:
 		_inspector_tab = "slots"
+		_update_frame_strip_selection()
 		_rebuild_inspector()
 	)
 	tabs.add_child(_tab_slots_btn)
@@ -787,8 +789,6 @@ func _get_frame_strip_structure_signature(asset: Dictionary) -> String:
 		int(asset.get("width", 32)),
 		int(asset.get("height", 32)),
 		int(asset.get("fps", 8)),
-		state.active_layer_idx,
-		_inspector_tab,
 		frame_signature,
 		layer_signature,
 		slot_signature
@@ -917,6 +917,7 @@ func _update_timeline_selection() -> void:
 
 func _on_timeline_layer_selected(layer_index: int) -> void:
 	state.active_layer_idx = layer_index
+	_update_frame_strip_selection()
 	_rebuild_timeline()
 	_rebuild_inspector()
 

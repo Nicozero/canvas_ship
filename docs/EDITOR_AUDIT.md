@@ -100,7 +100,7 @@ The cel model distinguishes frame, layer, cel reference and pixel-content payloa
 
 ### Batch 1 — Refresh ownership and frame-strip stability
 
-Selection and playback no longer recreate frame-strip controls. Frame-strip structure signatures skip unrelated rebuilds; committed pixel edits refresh the active frame and every frame sharing the edited cel. The inspector skips rebuilds when its visible data is unchanged. Canvas composite/onion textures use render signatures to skip unrelated refreshes, with explicit invalidation for in-place pixel mutations and undo/redo. Brush interpolation and committed shape stamping stream directly into the cel. A broader dirty-domain refresh system remains a separate task; preserve a full-sync fallback.
+Selection and playback no longer recreate frame-strip controls. Frame-strip structure signatures skip unrelated rebuilds; active-layer and inspector-tab changes update selection/shared-exposure styling in place rather than invalidating frame controls. Committed pixel edits refresh the active frame and every frame sharing the edited cel. The inspector skips rebuilds when its visible data is unchanged. Canvas composite/onion textures use render signatures to skip unrelated refreshes, with explicit invalidation for in-place pixel mutations and undo/redo. Brush interpolation and committed shape stamping stream directly into the cel. A broader dirty-domain refresh system remains a separate task; preserve a full-sync fallback.
 
 ### Batch 2 — Timeline API and visual semantics
 
