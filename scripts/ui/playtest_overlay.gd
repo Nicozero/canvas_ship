@@ -455,7 +455,7 @@ func _on_toggle_hitboxes() -> void:
 	_refresh_buttons()
 
 func _refresh_buttons() -> void:
-	_mode_btn.text = _mode.capitalize()
+	_mode_btn.text = "Stage 01" if _mode == "stage" else _mode.capitalize()
 	ThemeFactory.style_button(_mode_btn, true, ThemeFactory.WARN, 12, 6, 4)
 	_auto_btn.text = "Auto: %s" % ("ON" if _auto_fire else "OFF")
 	ThemeFactory.style_button(_auto_btn, _auto_fire, ThemeFactory.ACCENT, 11, 4, 4)
