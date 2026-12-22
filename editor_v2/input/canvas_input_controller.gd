@@ -55,7 +55,10 @@ func handle_input(event: InputEvent, canvas_control: Control) -> bool:
 			handled = _append_position(mouse_motion.position)
 	elif event is InputEventScreenTouch:
 		var screen_touch: InputEventScreenTouch = event as InputEventScreenTouch
-		if screen_touch.pressed:
+		if screen_touch.canceled and _pointer_kind == "touch" and screen_touch.index == _touch_index:
+			cancel_gesture()
+			handled = true
+		elif screen_touch.pressed:
 			handled = _begin_gesture("touch", screen_touch.index, screen_touch.position, canvas_control)
 		elif _pointer_kind == "touch" and screen_touch.index == _touch_index:
 			handled = _finish_gesture()
@@ -113,7 +116,10 @@ func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, c
 	if _frame_index < 0 or _document_width <= 0 or _document_height <= 0 or _canvas_size.x <= 0.0 or _canvas_size.y <= 0.0:
 		cancel_gesture()
 		return false
-	return _append_position(position)
+	if not _append_position(position):
+		cancel_gesture()
+		return false
+	return true
 
 
 func _append_position(position: Vector2) -> bool:
