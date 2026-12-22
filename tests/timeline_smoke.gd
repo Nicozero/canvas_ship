@@ -18,6 +18,12 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 
+	var timeline_view: ScrollContainer = main.get("_timeline_view")
+	_expect(timeline_view != null, "editor uses the extracted TimelineView module")
+	if timeline_view != null and timeline_view.get_child_count() > 0:
+		var timeline_rows: VBoxContainer = timeline_view.get_child(0)
+		_expect(timeline_rows.get_child_count() >= 2, "TimelineView builds its frame header and layer rows")
+
 	var studio_state: RefCounted = main.get("state")
 	var asset: Dictionary = studio_state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
