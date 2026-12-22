@@ -133,7 +133,8 @@ func _draw_pixel_title() -> void:
 	pixel_size *= 1.0 + sin(_time * 1.4) * 0.018
 	var glyph_width: float = pixel_size * 5.0
 	var glyph_gap: float = pixel_size
-	var total_width: float = glyph_width * float(title_text.length()) + glyph_gap * float(title_text.length() - 1)
+	var title_char_count: int = title_text.length()
+	var total_width: float = glyph_width * float(title_char_count) + glyph_gap * float(title_char_count - 1)
 	var origin := Vector2((size.x - total_width) * 0.5, size.y * 0.135)
 	for char_index in range(title_text.length()):
 		var character: String = title_text.substr(char_index, 1)
@@ -144,7 +145,8 @@ func _draw_pixel_title() -> void:
 			for column_index in range(row.length()):
 				if row.substr(column_index, 1) != "1":
 					continue
-				var pixel_position: Vector2 = glyph_origin + Vector2(float(column_index), float(row_index)) * pixel_size
+				var pixel_offset := Vector2(float(column_index), float(row_index)) * pixel_size
+				var pixel_position: Vector2 = glyph_origin + pixel_offset
 				var pixel_rect := Rect2(pixel_position, Vector2.ONE * pixel_size)
 				draw_rect(pixel_rect.translated(Vector2(2.0, 2.0)), Color("#06466c"))
 				var pixel_color := Color("#e0faff") if char_index % 3 == 0 else Color("#67e8f9")
