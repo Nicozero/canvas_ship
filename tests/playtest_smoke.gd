@@ -104,9 +104,12 @@ func _initialize() -> void:
 				push_error("Playtest smoke: Stage 01 boss phase/health setup is invalid.")
 
 			# Boss collision/debug bounds and the stage-clear transition use the same state.
-			if not bool(overlay.call("_point_inside_hitbox", Vector2(40.0, 0.0), Vector2.ZERO, Vector2(42.0, 34.0))):
+			if not bool(overlay.call("_point_inside_hitbox", Vector2(40.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
 				failed += 1
 				push_error("Playtest smoke: boss hitbox rejected a point inside its bounds.")
+			if bool(overlay.call("_point_inside_hitbox", Vector2(42.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
+				failed += 1
+				push_error("Playtest smoke: boss hitbox accepted a point on its boundary.")
 			overlay.call("_finish_stage")
 			var stage_title: Label = overlay.get("_game_over_title") as Label
 			if not bool(overlay.get("_stage_cleared")) or stage_title == null or stage_title.text != "STAGE CLEAR":
