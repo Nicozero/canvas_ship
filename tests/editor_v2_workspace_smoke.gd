@@ -90,7 +90,19 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 		]:
 			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact landscape moves timeline actions into the scrollable toolbar")
 		_expect(frame_scroll.size.y >= 44.0, "compact screens preserve touch-sized frame buttons")
+	if compact_landscape:
+		_expect(not (workspace.call("get_header_panel") as Control).visible, "compact landscape hides the separate header panel")
+		for header_control in [
+			workspace.get("_undo_button"),
+			workspace.get("_redo_button"),
+			workspace.get("_export_button"),
+			workspace.get("_project_menu_button"),
+		]:
+			_expect((header_control as Control).get_parent() == toolbar_row, "compact landscape keeps header actions reachable in the toolbar scroll")
 	else:
+		_expect((workspace.call("get_header_panel") as Control).visible, "header panel returns outside compact landscape")
+		_expect((workspace.get("_undo_button") as Control).get_parent() == workspace.call("get_header_row"), "header actions return to their original row")
+	if not compact_portrait and not compact_landscape:
 		_expect(timeline_heading.visible, "timeline heading returns outside compact layouts")
 		_expect((workspace.get("_play_button") as Control).get_parent() == timeline_heading, "timeline actions return to the timeline heading")
 	var canvas: Control = workspace.call("get_canvas_panel") as Control
