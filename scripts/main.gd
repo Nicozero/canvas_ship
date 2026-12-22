@@ -75,6 +75,7 @@ var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
+var _timeline_scroll: ScrollContainer
 var _timeline_rows: VBoxContainer
 var _timeline_frame_buttons: Array[Button] = []
 var _timeline_layer_buttons: Array[Button] = []
@@ -483,16 +484,16 @@ func _build_side_panel(parent: Control) -> void:
 	var timeline_panel: PanelContainer = PanelContainer.new()
 	ThemeFactory.style_panel(timeline_panel, ThemeFactory.BG_CARD, ThemeFactory.BORDER, 8, 5, 5)
 	_side_vb.add_child(timeline_panel)
-	var timeline_scroll: ScrollContainer = ScrollContainer.new()
-	timeline_scroll.custom_minimum_size = Vector2(0, 116)
-	timeline_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	timeline_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	timeline_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	timeline_panel.add_child(timeline_scroll)
+	_timeline_scroll = ScrollContainer.new()
+	_timeline_scroll.custom_minimum_size = Vector2(0, 116)
+	_timeline_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_timeline_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_timeline_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	timeline_panel.add_child(_timeline_scroll)
 	_timeline_rows = VBoxContainer.new()
 	_timeline_rows.add_theme_constant_override("separation", 3)
 	_timeline_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	timeline_scroll.add_child(_timeline_rows)
+	_timeline_scroll.add_child(_timeline_rows)
 
 	# Inspector tab switcher: Layers | Slots
 	var tabs: HBoxContainer = HBoxContainer.new()
@@ -718,6 +719,7 @@ func _rebuild_frame_strip() -> void:
 			_on_frame_strip_pressed(i)
 		)
 		frame_item.add_child(fb)
+		_frame_buttons.append(fb)
 
 		var thumbnail: TextureRect = TextureRect.new()
 		thumbnail.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -868,6 +870,15 @@ func _rebuild_timeline() -> void:
 				_timeline_component_buttons.append({"button": component_cell, "frame": frame_index, "placed_id": placed_id})
 			_timeline_rows.add_child(component_row)
 	_update_timeline_selection()
+	_scroll_timeline_to_selection()
+
+func _scroll_timeline_to_selection() -> void:
+	if _timeline_scroll == null:
+		return
+	for cell_data in _timeline_cell_buttons:
+		if int(cell_data.get("frame", -1)) == state.active_frame_idx and int(cell_data.get("layer", -1)) == state.active_layer_idx:
+			_timeline_scroll.call_deferred("ensure_control_visible", cell_data["button"])
+			return
 
 func _update_timeline_selection() -> void:
 	for frame_index in range(_timeline_frame_buttons.size()):
