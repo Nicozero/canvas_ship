@@ -369,7 +369,7 @@ func _build_top_bar(parent: Control) -> void:
 	_play_btn.text = "▶ Play"
 	_play_btn.custom_minimum_size = Vector2(80, 44)
 	ThemeFactory.style_button(_play_btn, true, ThemeFactory.SUCCESS, 14)
-	_bind_btn(_play_btn, func() -> void: playtest.open_playtest())
+	_bind_btn(_play_btn, _toggle_anim_play)
 	hb.add_child(_play_btn)
 
 	_top_more_btn = Button.new()
@@ -830,10 +830,12 @@ func _process(delta: float) -> void:
 		var preview_guard: int = 0
 		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512 and not _preview_finished:
 			_preview_accum -= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame]))
-			var preview_step: Dictionary = state.advance_animation_frame(_preview_frame, frames.size(), _preview_direction, state.animation_playback_mode)
+			# The live preview is an always-running loop, independent of the
+			# editor canvas playback mode (Once / Ping-Pong / Loop).
+			var preview_step: Dictionary = state.advance_animation_frame(_preview_frame, frames.size(), _preview_direction, "loop")
 			_preview_frame = int(preview_step.get("frame", _preview_frame))
 			_preview_direction = int(preview_step.get("direction", _preview_direction))
-			_preview_finished = bool(preview_step.get("finished", false))
+			_preview_finished = false
 			preview_advanced = true
 			preview_guard += 1
 		if preview_advanced:
@@ -1011,8 +1013,13 @@ func _rebuild_frame_strip() -> void:
 	_update_frame_strip_playback_button()
 
 func _update_frame_strip_playback_button() -> void:
-	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
-	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	var play_label: String = "⏸" if _anim_playing else "▶"
+	if _frame_play_btn != null:
+		_frame_play_btn.text = play_label
+		ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	if _play_btn != null:
+		_play_btn.text = "⏸ Pause" if _anim_playing else "▶ Play"
+		ThemeFactory.style_button(_play_btn, _anim_playing, ThemeFactory.SUCCESS, 14)
 
 func _update_frame_strip_selection() -> void:
 	if _frame_strip_view != null:
@@ -1220,6 +1227,7 @@ func _open_top_menu() -> void:
 		_queue_sync_all()
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
+		{"label": "Playtest Sandbox", "callback": func() -> void: playtest.open_playtest()},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
 		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
