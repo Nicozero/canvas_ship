@@ -836,6 +836,8 @@ func _make_snapshot() -> Dictionary:
 		"profile_id": active_profile_id,
 		"layer_idx": active_layer_idx,
 		"frame_idx": active_frame_idx,
+		"selected_placed_id": selected_placed_id,
+		"active_tool": active_tool,
 		"data": asset.duplicate(true),
 	}
 
