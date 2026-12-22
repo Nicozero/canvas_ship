@@ -488,7 +488,10 @@ func _build_canvas_host(parent: Control) -> void:
 	preview_sync_btn.custom_minimum_size = Vector2(28, 22)
 	ThemeFactory.style_button(preview_sync_btn, false, ThemeFactory.ACCENT, 12, 2, 2)
 	preview_sync_btn.pressed.connect(func() -> void:
-		_preview_frame = state.active_frame_idx
+		var preview_asset: Dictionary = _ensure_preview_asset_context()
+		var preview_frames: Array = preview_asset.get("frames", [])
+		var sync_frame: int = state.active_frame_idx if preview_asset == state.get_active_asset() else int(preview_asset.get("frame_idx", 0))
+		_preview_frame = clampi(sync_frame, 0, maxi(0, preview_frames.size() - 1))
 		_preview_accum = 0.0
 		_refresh_preview_texture()
 	)
@@ -1217,10 +1220,6 @@ func _open_top_menu() -> void:
 		_preview_open = not _preview_open
 		_preview_card.visible = _preview_open
 		if _preview_open:
-			_preview_frame = state.active_frame_idx
-			_preview_accum = 0.0
-			_preview_direction = 1
-			_preview_finished = false
 			_refresh_preview_texture()
 	var cb_resize: Callable = func(v: String) -> void:
 		var sz: int = int(v)
@@ -1285,10 +1284,7 @@ func _open_frame_menu() -> void:
 		state.animation_playback_mode = v
 		state.save_to_disk()
 		_anim_direction = 1
-		_preview_direction = 1
-		_preview_finished = false
 		_anim_accum = 0.0
-		_preview_accum = 0.0
 		_queue_sync_all()
 	var cb_onion: Callable = func() -> void:
 		state.onion_skin = not state.onion_skin
