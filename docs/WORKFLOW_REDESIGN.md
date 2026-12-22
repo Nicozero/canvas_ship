@@ -11,21 +11,20 @@ The redesign changes the editing workflow; it does not remove the project's spec
 
 ## Current implementation baseline
 
-The current project already contains:
-- Generic pixel layers and frame-based animation with exposure ticks, onion skin, playback, and frame operations.
-- Legacy projects use per-frame pixel maps and frame-to-frame links; the new schema migrates these to frame cel references and shared content payloads.
-- Reusable libraries for guns, thrusters, accessories, and bullets.
-- Ship `placed_slots` with position, mirroring, visibility, and drawing-order data.
-- Gun-to-bullet references and a playtest overlay.
-- JSON persistence/import/export and undo/redo.
+The current project contains:
+- Generic pixel layers, a layer-by-frame timeline, frame exposure ticks, onion skin, playback, and frame operations.
+- Stable cel content resources in `cel_contents`, referenced by per-frame/layer cel IDs; legacy frame-link projects migrate automatically.
+- Reusable libraries for guns, thrusters, accessories, bullets, and effects.
+- Ship `placed_slots` with position, mirroring, quarter-turn rotation, visibility, drawing order, and component animation mapping.
+- Direct mounted-component selection and in-canvas editing with instance overrides, rotated coordinate mapping, onion skin, and baking.
+- Gun-to-bullet references, a playtest overlay, JSON persistence/import/export, and undo/redo.
 
-Important current limitations observed in code:
-- The editor presents animation as a thumbnail frame strip and a separate Layers/Slots inspector, rather than a layer-by-frame timeline.
-- Linked cels are created through a hidden pick mode: activate a layer's chain icon, then choose a frame thumbnail. This conflates frame navigation with cel-link editing.
-- Legacy link storage ties a cel to another frame as its source, making the data model more fragile than a shared content resource.
-- Editing a placed slot currently switches into a separate slot-asset editing context. The redesign should make mounted-component editing possible in the ship workspace without losing the assembled context.
+Remaining editor work:
+- The timeline matrix is functional but still needs richer cel context actions, touch-target review, and real device/desktop usability validation.
+- Component playback currently follows, holds, or reverses relative to ship frames with an offset; independent time-based clips and per-component playback clocks are not implemented.
+- Asset browser, template creation, and export workflows still need a later usability pass.
 
-These are the baseline facts; proposed behavior below is the target, not a claim that it already exists.
+The checklists below distinguish implemented behavior from remaining work.
 
 ## Core editor workflow
 
@@ -119,15 +118,16 @@ The redesign must retain:
 - [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.
 - [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
 - [x] Keep frame/playhead selection separate from cel selection.
-- [ ] Add richer cel context actions, direct blank-cel creation, and polish shared-cel indicators.
+- [x] Add cel actions for sharing with selected/all frames, Make Unique, and Clear Cel; blank frame/layer cels are ready for drawing.
+- [x] Highlight all frames that share the selected cel content.
 - [x] Keep the selected frame/cel visible by automatically scrolling the frame strip and timeline during navigation and playback.
 - [ ] Validate horizontal/vertical scrolling and touch target sizing on device and desktop.
 
 ### Phase 3 — Integrated component editing
-- Add a component hierarchy/track view for mounted instances.
-- Support in-context component editing and instance overrides.
-- Keep source asset editing explicit and reversible.
-- Preserve placement and component animation independently.
+- [x] Add mounted-instance tracks to the ship timeline.
+- [x] Support in-context component editing and instance overrides.
+- [x] Keep source asset editing explicit and reversible.
+- [x] Preserve placement and component animation independently, including per-instance animation mapping modes.
 
 ### Phase 4 — Animation and authoring polish
 - Improve animation clips, exposure controls, onion skin, preview, and batch timeline operations.
