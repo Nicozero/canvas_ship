@@ -681,11 +681,12 @@ func _make_button(label: String, minimum_size: Vector2) -> Button:
 func _apply_responsive_layout() -> void:
 	if _workspace == null:
 		return
-	var portrait: bool = size.y > size.x
-	var compact_header: bool = size.x < 520.0
-	var compact_portrait: bool = portrait and size.x < 520.0
-	var compact_landscape: bool = not portrait and size.y < 400.0
-	_profile_label.visible = size.x >= 340.0
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var portrait: bool = viewport_size.y > viewport_size.x
+	var compact_header: bool = viewport_size.x < 520.0
+	var compact_portrait: bool = portrait and viewport_size.x < 520.0
+	var compact_landscape: bool = not portrait and viewport_size.y < 400.0
+	_profile_label.visible = viewport_size.x >= 340.0
 	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
 	_status_label.visible = not compact_header
 	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
@@ -728,7 +729,7 @@ func _apply_responsive_layout() -> void:
 	if compact_landscape:
 		_frame_scroll.custom_minimum_size.y = 56.0
 		_timeline_panel.custom_minimum_size.y = 72.0
-		_canvas_panel.custom_minimum_size = Vector2(180, 80 if size.y < 340.0 else 120)
+		_canvas_panel.custom_minimum_size = Vector2(180, 80 if viewport_size.y < 340.0 else 120)
 	elif compact_portrait:
 		_frame_scroll.custom_minimum_size.y = 56.0
 		_timeline_panel.custom_minimum_size.y = 136.0
@@ -768,7 +769,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null:
 		return
-	_profile_label.text = "DANKYANZ" if size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
+	_profile_label.text = "DANKYANZ" if get_viewport_rect().size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection(asset)
