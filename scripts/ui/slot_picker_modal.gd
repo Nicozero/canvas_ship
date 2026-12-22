@@ -83,7 +83,8 @@ func _ready() -> void:
 	_tab_custom.custom_minimum_size = Vector2(0, 42)
 	_tab_custom.pressed.connect(_set_tab.bind("custom"))
 	var new_btn: Button = Button.new()
-	new_btn.text = "+ NEW"
+	new_btn.text = "+ BLANK"
+	new_btn.tooltip_text = "Create a new blank custom asset"
 	new_btn.custom_minimum_size = Vector2(88, 42)
 	ThemeFactory.style_button(new_btn, false, ThemeFactory.SUCCESS, 14)
 	new_btn.pressed.connect(_on_new_item)
@@ -351,7 +352,8 @@ func _add_item_card(item: Dictionary) -> void:
 	act_row.add_child(edit_b)
 
 	var clone_b: Button = Button.new()
-	clone_b.text = "Clone"
+	clone_b.text = "Use Template" if is_pre else "Duplicate"
+	clone_b.tooltip_text = "Create an editable custom asset from this premade template" if is_pre else "Create a separate editable copy of this custom asset"
 	clone_b.custom_minimum_size = Vector2(68, 38)
 	ThemeFactory.style_button(clone_b, false, ThemeFactory.TEXT_DIM, 13)
 	clone_b.pressed.connect(func() -> void:
