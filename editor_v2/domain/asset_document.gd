@@ -419,9 +419,11 @@ func set_placed_slot_transform(instance_id: String, rotation: int, mirror_x: boo
 		return false
 	var next_rotation: int = posmod(rotation, 4)
 	var current: Dictionary = get_placed_slot_transform(instance_id)
-	if int(current.get("rotation", 0)) == next_rotation \
-	and bool(current.get("mirror_x", false)) == mirror_x \
-	and str(current.get("z_order", "front")) == z_order:
+	if (
+		int(current.get("rotation", 0)) == next_rotation
+		and bool(current.get("mirror_x", false)) == mirror_x
+		and str(current.get("z_order", "front")) == z_order
+	):
 		return false
 	slot["rotation"] = next_rotation
 	slot["mirror_x"] = mirror_x
@@ -447,8 +449,10 @@ func set_placed_slot_playback(instance_id: String, animation_mode: String, frame
 		return false
 	var next_offset: int = clampi(frame_offset, -4096, 4096)
 	var current: Dictionary = get_placed_slot_playback(instance_id)
-	if str(current.get("animation_mode", "sync")) == animation_mode \
-	and int(current.get("frame_offset", 0)) == next_offset:
+	if (
+		str(current.get("animation_mode", "sync")) == animation_mode
+		and int(current.get("frame_offset", 0)) == next_offset
+	):
 		return false
 	slot["animation_mode"] = animation_mode
 	slot["frame_offset"] = next_offset
