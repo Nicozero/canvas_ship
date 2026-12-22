@@ -466,6 +466,24 @@ func _capture_failures() -> int:
 	return failures
 
 
+func _stale_screenshots() -> Array[String]:
+	var stale: Array[String] = []
+	var directory: DirAccess = DirAccess.open(_report_dir)
+	if directory == null:
+		return stale
+	var current_files: Dictionary = {}
+	for capture: Dictionary in _captures:
+		current_files[str(capture.get("screenshot", "")).get_file()] = true
+	for filename: String in directory.get_files():
+		if (
+			filename.begins_with("latest_") and filename.ends_with(".png")
+			and not current_files.has(filename)
+		):
+			stale.append(filename)
+	stale.sort()
+	return stale
+
+
 func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 	var version: Dictionary = Engine.get_version_info()
 	var viewport: Vector2i = Vector2i(get_viewport().get_visible_rect().size)
@@ -474,6 +492,12 @@ func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 	var wall_fps: float = float(_frame_count) / elapsed if elapsed > 0.0 else 0.0
 	var min_fps: float = 1000.0 / _frame_max_ms if _frame_max_ms > 0.0 else 0.0
 	var max_fps: float = 1000.0 / _frame_min_ms if _frame_min_ms < INF else 0.0
+	var stale_files: Array = payload.get("stale_screenshots", [])
+	if not stale_files.is_empty():
+		report += "\n## Stale screenshots from unvisited scenes\n\n"
+		for filename: String in stale_files:
+			report += "- %s\n" % filename
+		report += "\nThese files were left untouched; they are not evidence from this run.\n"
 	var errors: Array = logs.get("errors", [])
 	var warnings: Array = logs.get("warnings", [])
 	var error_count: int = errors.size() + int(logs.get("dropped_errors", 0))
@@ -521,6 +545,7 @@ func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 		"scene_metrics": _scene_metrics,
 		"ui_audits": _ui_audits,
 		"editor_snapshot": _editor_snapshot,
+		"stale_screenshots": _stale_screenshots(),
 		"logs": {
 			"error_count": error_count,
 			"warning_count": warning_count,
