@@ -10,7 +10,7 @@ func save_document(path: String, document: RefCounted) -> Dictionary:
 		return {"ok": false, "error": "A destination path and document are required."}
 	var validation_errors: Array = document.call("validate")
 	if not validation_errors.is_empty():
-		return {"ok": false, "error": "Document validation failed: %s" % "; ".join(validation_errors)}
+		return {"ok": false, "error": "Document validation failed: %s" % str(validation_errors)}
 
 	var dto: Dictionary = document.call("to_dto")
 	var json_text: String = JSON.stringify(dto)

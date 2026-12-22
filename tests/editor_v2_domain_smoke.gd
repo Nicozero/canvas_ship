@@ -98,5 +98,5 @@ func _expect(condition: bool, label: String) -> void:
 		push_error("FAIL: " + label)
 
 func _test_empty_document_is_invalid() -> void:
-	var empty_document: RefCounted = AssetDocumentScript.new()
+	var empty_document: Variant = AssetDocumentScript.new()
 	_expect(not empty_document.validate().is_empty(), "empty document cannot pass domain validation")
