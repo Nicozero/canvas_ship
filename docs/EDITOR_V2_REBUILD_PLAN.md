@@ -384,4 +384,16 @@ The frame/layer structure batch passed the complete Godot 4.8 workflow (run #957
 
 ## Immediate next task
 
-Add frame duplication and editable frame duration to the timeline. Duplicate frames should initially share existing cel IDs (so Make Unique remains the explicit detach operation); duration changes must be reversible and constrained to the document's supported tick range. Test duplicate/Make Unique interaction, undo/redo, and project save/reload. The production editor remains untouched; physical device validation remains separate.
+The frame duplication/duration batch passed the full Godot 4.8 workflow (run #985), including the entire legacy regression suite and all Editor v2 gates.
+
+## Progress update — Frame duplication and duration
+
+- Added `FrameExposure.set_duration_ticks` and AssetDocument duration accessors with a supported 1–24 tick range.
+- Added reversible SetFrameDurationCommand and a compact timeline SpinBox that follows the selected stable frame ID.
+- Added DuplicateFrameCommand and a per-frame Duplicate action; duplicates preserve duration and initially share the source cel IDs.
+- The new duplicate is selected immediately and can be detached with Make Unique; undo/redo preserves duplicate and detached-cel IDs.
+- Added DTO round-trip coverage for duration and linked/detached cel identity.
+
+## Immediate next task
+
+Add animation preview playback and onion-skin references. Playback must advance by each frame's duration ticks at the asset FPS, loop without creating history entries, and stop cleanly on editing or project replacement. Onion skin should render adjacent frames as low-opacity guides without changing the saved image or export output. Add deterministic timing tests and compositor/export parity checks. The production editor remains untouched; physical device validation remains separate.
