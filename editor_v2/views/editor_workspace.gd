@@ -50,6 +50,7 @@ var _play_button: Button
 var _timeline_title_label: Label
 var _updating_duration_spin: bool = false
 var _playback_elapsed_seconds: float = 0.0
+var _playback_cycle_duration: float = 0.0
 var _frame_texture_cache: Dictionary = {}
 var _layer_list: VBoxContainer
 var _undo_button: Button
@@ -533,6 +534,7 @@ func _apply_responsive_layout() -> void:
 func _on_session_changed() -> void:
 	if session != null and not bool(session.get("is_playing")):
 		_playback_elapsed_seconds = 0.0
+		_playback_cycle_duration = 0.0
 	_refresh_ui(false)
 
 
@@ -786,12 +788,14 @@ func _process(delta: float) -> void:
 	if frames.size() <= 1 or fps <= 0:
 		_stop_playback()
 		return
-	var cycle_duration: float = 0.0
-	for frame in frames:
-		cycle_duration += float((frame as Object).get("duration_ticks")) / float(fps)
+	if _playback_cycle_duration <= 0.0:
+		_playback_cycle_duration = _calculate_playback_cycle_duration(asset)
+	if _playback_cycle_duration <= 0.0:
+		_stop_playback()
+		return
 	_playback_elapsed_seconds += maxf(delta, 0.0)
-	if cycle_duration > 0.0 and _playback_elapsed_seconds >= cycle_duration:
-		_playback_elapsed_seconds = fposmod(_playback_elapsed_seconds, cycle_duration)
+	if _playback_elapsed_seconds >= _playback_cycle_duration:
+		_playback_elapsed_seconds = fposmod(_playback_elapsed_seconds, _playback_cycle_duration)
 	var steps: int = 0
 	while steps < frames.size():
 		var frame_index: int = int(session.call("get_active_frame_index"))
@@ -806,8 +810,20 @@ func _process(delta: float) -> void:
 		steps += 1
 
 
+func _calculate_playback_cycle_duration(asset: RefCounted) -> float:
+	var frames: Array = asset.get("frames")
+	var fps: int = int(asset.get("fps"))
+	if fps <= 0:
+		return 0.0
+	var total_seconds: float = 0.0
+	for frame in frames:
+		total_seconds += float((frame as Object).get("duration_ticks")) / float(fps)
+	return total_seconds
+
+
 func _stop_playback() -> void:
 	_playback_elapsed_seconds = 0.0
+	_playback_cycle_duration = 0.0
 	if session != null and bool(session.get("is_playing")):
 		session.call("set_playing", false)
 	elif _play_button != null:
@@ -824,6 +840,10 @@ func _on_play_pressed() -> void:
 		_stop_playback()
 		return
 	_playback_elapsed_seconds = 0.0
+	_playback_cycle_duration = _calculate_playback_cycle_duration(asset)
+	if _playback_cycle_duration <= 0.0:
+		_stop_playback()
+		return
 	session.call("set_playing", true)
 
 
