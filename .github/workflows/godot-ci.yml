@@ -683,7 +683,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
  main-menu.log
-
       - name: Smoke test main scene
         run: |
           set -euo pipefail
