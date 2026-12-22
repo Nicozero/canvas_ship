@@ -1785,7 +1785,8 @@ func test_pixel_canvas_rapid_taps_keep_incremental_composite_current() -> bool:
 	_expect(state.undo_stack.size() == undo_count_before + 12, "rapid taps remain separate undo transactions")
 	var render_metrics: Dictionary = canvas.get_render_diagnostics()
 	_expect(int(render_metrics.get("incremental_refresh_count", 0)) == 12, "each rapid tap uses an incremental composite refresh")
-	_expect(int(render_metrics.get("last_dirty_pixel_count", 0)) == 1, "each tap refreshes only its changed pixel")
+	var last_dirty_pixel_count: int = int(render_metrics.get("last_dirty_pixel_count", 0))
+	_expect(last_dirty_pixel_count >= 1 and last_dirty_pixel_count <= 4, "each tap refreshes only its changed pixel and symmetry copies")
 	var expected_active: Image = state.render_asset_frame_image(asset, 0, false)
 	var expected_shared: Image = state.render_asset_frame_image(asset, 1, false) if frames.size() > 1 else expected_active
 	for y in range(expected_active.get_height()):
