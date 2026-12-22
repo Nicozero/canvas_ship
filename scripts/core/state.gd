@@ -321,6 +321,11 @@ func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 	var lid: String = str(ld.get("id", "layer_1"))
 	return _resolve_cel_map(asset, active_frame_idx, lid)
 
+## Returns whether a frame/layer cel currently contains visible pixel entries.
+## UI callers use this query instead of depending on the private cel resolver.
+func has_cel_pixels(asset: Dictionary, frame_idx: int, layer_id: String) -> bool:
+	return not _resolve_cel_map(asset, frame_idx, layer_id).is_empty()
+
 func copy_active_cel() -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)

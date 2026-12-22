@@ -917,7 +917,7 @@ func _rebuild_timeline() -> void:
 
 		for frame_index in range(frames.size()):
 			var linked: bool = state.is_cel_linked(asset, frame_index, layer_id)
-			var populated: bool = not state._resolve_cel_map(asset, frame_index, layer_id).is_empty()
+			var populated: bool = state.has_cel_pixels(asset, frame_index, layer_id)
 			var cell: Button = Button.new()
 			cell.text = "↗" if linked else ("●" if populated else "·")
 			cell.tooltip_text = ("Shared cel" if linked else ("Cel" if populated else "Empty cel")) + " · Layer %d · Frame %d" % [layer_index + 1, frame_index + 1]
@@ -969,11 +969,13 @@ func _rebuild_timeline() -> void:
 			component_row.add_child(component_button)
 			for frame_index in range(frames.size()):
 				var component_cell: Button = Button.new()
-				component_cell.text = "●"
+				var component_frames: Array = component_asset.get("frames", [])
+				var component_frame_index: int = state.get_placed_component_frame_index(placed_slot, frame_index, component_frames.size())
+				component_cell.text = str(component_frame_index + 1)
 				component_cell.custom_minimum_size = Vector2(44, 40)
 				var animation_mode: String = str(placed_slot.get("animation_mode", "sync"))
 				var frame_offset: int = int(placed_slot.get("frame_offset", 0))
-				component_cell.tooltip_text = "%s · %s animation · frame offset %d" % [component_name, animation_mode.capitalize(), frame_offset]
+				component_cell.tooltip_text = "%s · ship frame %d → component frame %d · %s animation · offset %d" % [component_name, frame_index + 1, component_frame_index + 1, animation_mode.capitalize(), frame_offset]
 				ThemeFactory.style_button(component_cell, placed_id == state.selected_placed_id and frame_index == state.active_frame_idx, ThemeFactory.WARN, 11, 1, 1)
 				component_cell.pressed.connect(func() -> void:
 					state.selected_placed_id = placed_id

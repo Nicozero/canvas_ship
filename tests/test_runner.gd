@@ -19,6 +19,7 @@ func _initialize() -> void:
 		"test_library_usage_protects_mounted_and_referenced_assets",
 		"test_premade_template_clone_is_independent_and_custom",
 		"test_layer_lock_blocks_pixel_and_cel_mutations",
+		"test_public_cel_pixel_query",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
 		"test_layer_blend_modes_composite_and_persist",
@@ -1185,6 +1186,20 @@ func test_premade_template_clone_is_independent_and_custom() -> bool:
 	state.init_defaults()
 	return true
 
+
+func test_public_cel_pixel_query() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var pixels: Dictionary = state.get_active_pixel_map(asset)
+	pixels.clear()
+	_expect(not state.has_cel_pixels(asset, 0, layer_id), "public cel query reports an empty cel")
+	pixels["2,3"] = "#abcdef"
+	_expect(state.has_cel_pixels(asset, 0, layer_id), "public cel query reports populated pixel content")
+	pixels.clear()
+	return true
 
 func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	state.init_defaults()
