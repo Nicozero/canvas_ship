@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, and reversible command/history prototype are in place. The repository service is the next batch: prove JSON save/reload, backup recovery, and exact document/reference preservation. Then complete the create/draw/undo/redo/save/reload/export vertical slice. The production editor UI and state model remain untouched.
+Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, reversible command/history prototype, and repository save/load service are in place. The current batch adds an end-to-end vertical-slice smoke test that composes the existing modules: production DTO import, domain document creation, stroke execution, undo/redo, repository save/reload, production DTO export, production rendering, and PNG file export. The production editor UI and state model remain untouched. This integration gate is pending its Godot 4.8 CI run; it is not considered complete until CI passes.
