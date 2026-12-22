@@ -15,6 +15,7 @@ func _initialize() -> void:
 	var test_names: Array[String] = [
 		"test_default_editor_palette_and_radial",
 		"test_asset_browser_search_matches_name_and_id",
+		"test_library_usage_protects_mounted_and_referenced_assets",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
 		"test_component_rotation_transform_and_bake",
@@ -1070,6 +1071,30 @@ func test_animation_playback_loop_once_and_pingpong_modes() -> bool:
 	_expect(state.animation_playback_mode == "pingpong", "playback mode persists through settings load")
 	state._apply_bundle({"animation_playback_mode": "unknown"})
 	_expect(state.animation_playback_mode == "loop", "unknown saved playback modes safely fall back to loop")
+	state.init_defaults()
+	return true
+
+
+func test_library_usage_protects_mounted_and_referenced_assets() -> bool:
+	state.init_defaults()
+	var custom_gun: Dictionary = state.create_new_library_item("gun", "Test Gun")
+	var gun_id: String = str(custom_gun.get("id", ""))
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", gun_id)
+	_expect(state.get_library_item_usage_count("gun", gun_id) == 1, "mounted gun usage is counted across ship profiles")
+	_expect(not state.delete_library_item("gun", gun_id), "mounted custom gun cannot be deleted")
+	var ship: Dictionary = state.get_active_asset()
+	(ship.get("placed_slots", []) as Array).erase(placed)
+	_expect(state.get_library_item_usage_count("gun", gun_id) == 0, "unplacing a gun clears its usage count")
+	_expect(state.delete_library_item("gun", gun_id), "unused custom gun can be deleted")
+	var custom_bullet: Dictionary = state.create_new_library_item("bullet", "Test Bullet")
+	var bullet_id: String = str(custom_bullet.get("id", ""))
+	var linked_gun: Dictionary = state.create_new_library_item("gun", "Linked Gun")
+	linked_gun["bullet_id"] = bullet_id
+	_expect(state.get_library_item_usage_count("bullet", bullet_id) == 1, "gun bullet references count as asset usage")
+	_expect(not state.delete_library_item("bullet", bullet_id), "bullet referenced by a gun cannot be deleted")
+	linked_gun["bullet_id"] = "pulse_orb"
+	_expect(state.get_library_item_usage_count("bullet", bullet_id) == 0, "changing the gun's bullet link clears the old usage")
+	_expect(state.delete_library_item("bullet", bullet_id), "unreferenced custom bullet can be deleted")
 	state.init_defaults()
 	return true
 
