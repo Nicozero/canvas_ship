@@ -44,6 +44,14 @@ The reporter can verify that the configured startup scene loaded, observe scene-
 
 It does not automatically validate drawing, erasing, fill, undo/redo, playback semantics, timeline editing, touch accuracy, or save/load correctness. Those require interaction-level tests; the report deliberately marks gameplay/editor behavior as not automated. A successful screenshot or clean Logger count does not prove those workflows work.
 
+## Button visual smoke test
+
+GitHub Actions runs `tests/button_visual_smoke.gd` with Xvfb and Mesa software rendering (not Godot headless mode). It renders one styled button in normal, hover, pressed, and disabled states, compares the same-run button crops to confirm each state changes visible pixels, and saves a four-state contact sheet.
+
+The test also instantiates the real Main Menu and Asset Studio scenes, audits every visible Button for non-zero bounds, resolvable normal/hover/pressed/disabled styleboxes, visible text/font data, valid icon dimensions, and sizing against the combined minimum size. Scene screenshots and `button_states.png` are uploaded as the `button-visual-evidence` CI artifact for seven days.
+
+This is a rendered-state smoke test, not a golden-image test: it avoids brittle pixel-perfect baselines across different fonts and Mesa versions. Review the uploaded PNGs for visual regressions that require human judgment. Android GPU rendering and touch appearance still need device review.
+
 ## Android setup
 
 1. Keep the Git checkout in a folder shared with Android apps, for example /sdcard/Projects/canvas_ship.
