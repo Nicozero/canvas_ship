@@ -78,6 +78,25 @@ func _initialize() -> void:
 			if stage_enemies.size() != 4 or int(overlay.get("_stage_event_index")) != 1:
 				failed += 1
 				push_error("Playtest smoke: Stage 01 opening formation did not spawn.")
+
+			# The next timed encounter must replace stragglers, not stack on top.
+			overlay.call("_update_stage", 7.2, Vector2(720, 1280))
+			stage_enemies = overlay.get("_enemies")
+			if stage_enemies.size() != 5 or int(overlay.get("_stage_event_index")) != 2:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 transition stacked or missed the V formation.")
+
+			# Fast-forward through the remaining schedule; the boss must be the
+			# sole active encounter and expose its three-phase health state.
+			overlay.call("_update_stage", 45.0, Vector2(720, 1280))
+			stage_enemies = overlay.get("_enemies")
+			if stage_enemies.size() != 1 or not bool(stage_enemies[0].get("boss", false)):
+				failed += 1
+				push_error("Playtest smoke: Stage 01 boss did not replace the final formation.")
+			elif int(stage_enemies[0].get("boss_phase", 0)) != 1 or int(stage_enemies[0].get("max_hp", 0)) != 90:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 boss phase/health setup is invalid.")
+
 			# Exercise the mode cycle and HUD update path before closing.
 			overlay.call("_cycle_mode")
 			overlay.call("_on_toggle_auto")
