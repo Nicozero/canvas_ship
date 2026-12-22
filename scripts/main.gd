@@ -100,6 +100,9 @@ var _anim_playing: bool = false
 var _anim_accum: float = 0.0
 var _preview_accum: float = 0.0
 var _preview_frame: int = 0
+var _preview_direction: int = 1
+var _preview_finished: bool = false
+var _anim_direction: int = 1
 
 func _ready() -> void:
 	theme = ThemeFactory.make_app_theme()
@@ -607,13 +610,16 @@ func _process(delta: float) -> void:
 	else:
 		_preview_frame = posmod(_preview_frame, frames.size())
 
-	if _preview_open and frames.size() > 1:
+	if _preview_open and not _preview_finished and frames.size() > 1:
 		_preview_accum += delta
 		var preview_advanced: bool = false
 		var preview_guard: int = 0
-		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512:
+		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512 and not _preview_finished:
 			_preview_accum -= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame]))
-			_preview_frame = posmod(_preview_frame + 1, frames.size())
+			var preview_step: Dictionary = state.advance_animation_frame(_preview_frame, frames.size(), _preview_direction, state.animation_playback_mode)
+			_preview_frame = int(preview_step.get("frame", _preview_frame))
+			_preview_direction = int(preview_step.get("direction", _preview_direction))
+			_preview_finished = bool(preview_step.get("finished", false))
 			preview_advanced = true
 			preview_guard += 1
 		if preview_advanced:
@@ -622,14 +628,24 @@ func _process(delta: float) -> void:
 	if _anim_playing and frames.size() > 1:
 		_anim_accum += delta
 		var animation_advanced: bool = false
+		var animation_finished: bool = false
 		var animation_guard: int = 0
-		while _anim_accum >= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx])) and animation_guard < 512:
+		while _anim_accum >= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx])) and animation_guard < 512 and _anim_playing:
 			_anim_accum -= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx]))
-			state.set_active_frame((state.active_frame_idx + 1) % frames.size(), false)
-			animation_advanced = true
+			var animation_step: Dictionary = state.advance_animation_frame(state.active_frame_idx, frames.size(), _anim_direction, state.animation_playback_mode)
+			var next_frame: int = int(animation_step.get("frame", state.active_frame_idx))
+			_anim_direction = int(animation_step.get("direction", _anim_direction))
+			animation_finished = bool(animation_step.get("finished", false))
+			if next_frame != state.active_frame_idx:
+				state.set_active_frame(next_frame, false)
+				animation_advanced = true
+			if animation_finished:
+				_anim_playing = false
+				_anim_accum = 0.0
 			animation_guard += 1
 		if animation_advanced:
 			_pixel_canvas.refresh_textures()
+		if animation_advanced or animation_finished:
 			_update_frame_strip_selection()
 
 func _sync_all() -> void:
@@ -1239,6 +1255,12 @@ func _open_top_menu() -> void:
 	var cb_preview: Callable = func() -> void:
 		_preview_open = not _preview_open
 		_preview_card.visible = _preview_open
+		if _preview_open:
+			_preview_frame = state.active_frame_idx
+			_preview_accum = 0.0
+			_preview_direction = 1
+			_preview_finished = false
+			_refresh_preview_texture()
 	var cb_resize: Callable = func(v: String) -> void:
 		var sz: int = int(v)
 		state.resize_active_asset(sz, sz, "center")
@@ -1292,6 +1314,15 @@ func _open_frame_menu() -> void:
 		asset["fps"] = clampi(int(asset.get("fps", 8)) + d, 1, 24)
 		state.save_to_disk()
 		_show_toast("FPS: %d" % int(asset["fps"]))
+	var cb_playback_mode: Callable = func(v: String) -> void:
+		state.animation_playback_mode = v
+		state.save_to_disk()
+		_anim_direction = 1
+		_preview_direction = 1
+		_preview_finished = false
+		_anim_accum = 0.0
+		_preview_accum = 0.0
+		_sync_all()
 	var cb_onion: Callable = func() -> void:
 		state.onion_skin = not state.onion_skin
 		state.save_to_disk()
@@ -1360,6 +1391,11 @@ func _open_frame_menu() -> void:
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
+		{"type": "segment", "label": "Playback", "value": state.animation_playback_mode, "options": [
+			{"label": "Loop", "value": "loop"},
+			{"label": "Once", "value": "once"},
+			{"label": "Ping-Pong", "value": "pingpong"},
+		], "callback": cb_playback_mode},
 		{"type": "stepper", "label": "Exposure (ticks)", "display": str(state.get_frame_exposure_ticks(frames[fi])), "callback": cb_exposure},
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "stepper", "label": "Previous Ghosts", "display": str(state.onion_skin_prev_frames), "disabled": not state.onion_skin, "callback": cb_onion_prev},
@@ -1650,6 +1686,8 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	_anim_accum = 0.0
 	_preview_frame = selected_index
 	_preview_accum = 0.0
+	_preview_direction = 1
+	_preview_finished = false
 	state.set_active_frame(selected_index)
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
@@ -1661,7 +1699,9 @@ func _toggle_anim_play() -> void:
 	# Start each playback session on a clean frame boundary; a leftover
 	# accumulator can otherwise skip the first frame after resuming.
 	_anim_accum = 0.0
-	if not _anim_playing:
+	if _anim_playing:
+		_anim_direction = 1
+	else:
 		state.save_to_disk()
 	_rebuild_frame_strip()
 

@@ -20,6 +20,7 @@ func _initialize() -> void:
 		"test_component_rotation_transform_and_bake",
 		"test_component_animation_frame_mapping_modes",
 		"test_multi_frame_onion_skin_range_and_fade",
+		"test_animation_playback_loop_once_and_pingpong_modes",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
@@ -1048,5 +1049,27 @@ func test_asset_browser_search_matches_name_and_id() -> bool:
 	_expect(browser._item_matches_search(item, "bullet_pulse"), "asset search can match stable asset IDs")
 	_expect(not browser._item_matches_search(item, "thruster"), "asset search excludes non-matching items")
 	browser.free()
+	return true
+
+
+func test_animation_playback_loop_once_and_pingpong_modes() -> bool:
+	state.init_defaults()
+	var loop_step: Dictionary = state.advance_animation_frame(2, 3, 1, "loop")
+	_expect(int(loop_step["frame"]) == 0 and not bool(loop_step["finished"]), "loop playback wraps from the last frame to the first")
+	var once_middle: Dictionary = state.advance_animation_frame(1, 3, 1, "once")
+	_expect(int(once_middle["frame"]) == 2 and not bool(once_middle["finished"]), "once playback advances normally before the final frame")
+	var once_end: Dictionary = state.advance_animation_frame(2, 3, 1, "once")
+	_expect(int(once_end["frame"]) == 2 and bool(once_end["finished"]), "once playback stops on the final frame")
+	var pingpong_end: Dictionary = state.advance_animation_frame(2, 3, 1, "pingpong")
+	_expect(int(pingpong_end["frame"]) == 1 and int(pingpong_end["direction"]) == -1, "ping-pong reverses at the last frame without duplicating it")
+	var pingpong_start: Dictionary = state.advance_animation_frame(0, 3, -1, "pingpong")
+	_expect(int(pingpong_start["frame"]) == 1 and int(pingpong_start["direction"]) == 1, "ping-pong reverses at the first frame")
+	var reverse_once: Dictionary = state.advance_animation_frame(0, 3, -1, "once")
+	_expect(int(reverse_once["frame"]) == 0 and bool(reverse_once["finished"]), "reverse once playback stops at the first frame")
+	state._apply_bundle({"animation_playback_mode": "pingpong"})
+	_expect(state.animation_playback_mode == "pingpong", "playback mode persists through settings load")
+	state._apply_bundle({"animation_playback_mode": "unknown"})
+	_expect(state.animation_playback_mode == "loop", "unknown saved playback modes safely fall back to loop")
+	state.init_defaults()
 	return true
 

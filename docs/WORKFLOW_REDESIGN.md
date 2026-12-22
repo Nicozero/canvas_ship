@@ -132,6 +132,7 @@ The redesign must retain:
 ### Phase 4 — Animation and authoring polish
 - [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
 - [x] Add configurable previous/next onion-skin frame ranges and distance-faded opacity, including rotated/mirrored component editing contexts.
+- [x] Add Loop, Once, and Ping-Pong playback modes to the editor preview and canvas playback.
 - Improve animation clips, exposure controls, preview, and additional batch timeline operations.
 - [x] Add live asset-library search by name or stable asset ID.
 - Improve asset browser organization, templates, and export workflows.
