@@ -57,6 +57,15 @@ jobs:
           fi
           grep -Fq 'Editor v2 data-model probe: 0 failed' editor-v2-model.log
 
+      - name: Generate and verify Editor v1 reference fixtures
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/generate_editor_v1_fixtures.gd 2>&1 | tee editor-v1-fixtures.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v1-fixtures.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v1 fixture generator: 3 fixtures, 0 failed' editor-v1-fixtures.log
+
       - name: Run regression tests
         run: |
           set -euo pipefail
