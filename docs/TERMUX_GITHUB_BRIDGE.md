@@ -11,7 +11,9 @@ This is a pull-based bridge: the phone makes outbound HTTPS requests to GitHub. 
 - The token is entered with hidden terminal input and stored in `~/.config/dankyanz-bridge/config.json` with owner-only permissions (`0600`). Never commit this file or paste the token into a GitHub issue/chat.
 - Configure the exact GitHub username permitted to create bridge tasks. Issues from any other author are ignored.
 - The issue body must be a JSON object with exactly `bridge_command` and optional `request_id`. The command must match the hard-coded allowlist. No shell parsing, `eval`, or arbitrary command arguments are supported.
-- The allowlist is `device_info`, `repo_status`, `godot_version`, and `test_suite`.
+- The allowlist is `device_info`, `repo_status`, `git_log`, `git_diff`, `git_fetch`, `git_pull`, `godot_version`, and `test_suite`.
+- `git_pull` refuses to run if the working tree contains modified, staged, or untracked files, requires a configured upstream, and uses `git pull --ff-only` to prevent merge commits or conflict resolution. Review local changes before requesting it.
+- `git_fetch` contacts the configured `origin` remote and updates remote-tracking refs; it does not merge changes into the working tree.
 - The agent writes a started marker before running a task, posts bounded output, and closes the issue. A task with a started marker is not automatically repeated after a crash; inspect it before manually recovering it.
 - Treat output as private project/device information. Do not add personal identifiers, phone numbers, Wi-Fi details, or location data to commands or reports.
 
@@ -56,7 +58,7 @@ This is a pull-based bridge: the phone makes outbound HTTPS requests to GitHub. 
 
 ## Requesting a task from ChatGPT
 
-Create a GitHub issue in `Nicozero/canvas_ship` with a title beginning `[TERMUX]` and the JSON body below. The issue author must be the configured allowed GitHub username.
+Create a GitHub issue in `Nicozero/canvas_ship` with a title beginning `[TERMUX]` and a JSON body. The issue author must be the configured allowed GitHub username.
 
 Example: request device details:
 
@@ -67,16 +69,32 @@ Example: request device details:
 }
 ```
 
-Other supported `bridge_command` values:
+Supported commands:
 
 | Command | Result |
 |---|---|
 | `device_info` | Platform, OS release, architecture, Python version, Termux prefix (where available). |
 | `repo_status` | `git status --short --branch` for the configured local checkout. |
+| `git_log` | The latest eight commits (`git log --oneline`). |
+| `git_diff` | Summary of staged and unstaged tracked-file changes; does not expose full file contents. |
+| `git_fetch` | Fetch and prune remote-tracking refs from `origin`; does not change checked-out files. |
+| `git_pull` | Fast-forward-only pull for the current branch, only when the working tree is clean and an upstream is configured. |
 | `godot_version` | Godot CLI version, if `godot` or `godot4` is on Termux PATH. |
 | `test_suite` | Import, compile check, and the repository's five existing headless test runners, but only if a Godot CLI binary is available. |
 
 The agent replies on the issue with the result and closes it. ChatGPT can then read the issue/comment through the existing GitHub integration.
+
+## Git behavior and recommended workflow
+
+Use the read-only commands first:
+
+1. `repo_status` to see whether the checkout is clean.
+2. `git_log` to confirm the current commit.
+3. `git_diff` to review the size of local tracked-file changes.
+4. `git_fetch` to refresh remote information.
+5. Request `git_pull` only when you intend to update the phone's checkout and it is clean.
+
+The bridge does not commit, push, switch branches, reset, stash, or run user-provided Git arguments. Keep commits and pushes explicit so local work is not silently overwritten or published.
 
 ## Godot-on-Android limitation
 
@@ -87,6 +105,7 @@ The Android Godot Editor app does not automatically install a Linux-style `godot
 - `401` or `403`: check token expiry and repository scope; ensure Issues read/write and Metadata read permissions are granted.
 - No tasks are picked up: confirm the issue title begins `[TERMUX]`, the issue body is valid JSON, the author matches the configured GitHub login, and the agent is running against the same repository.
 - A task has a started marker but no result: inspect the phone/Termux process first. The agent intentionally avoids repeating a possibly completed operation. Close the stale issue and create a new task after resolving the cause.
+- A pull is refused: inspect `git status --short --branch`, commit or stash local work yourself, and confirm the current branch has an upstream.
 - Stop the agent with `Ctrl+C`. Revoke the fine-grained token in GitHub settings if the phone is lost or the token may have been exposed.
 
 ## Implementation notes
