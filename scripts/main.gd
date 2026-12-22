@@ -729,6 +729,7 @@ func _update_frame_strip_selection() -> void:
 		var is_active: bool = (i == state.active_frame_idx)
 		fb.text = "▶" if is_active else ""
 		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
+	_rebuild_timeline()
 
 func _rebuild_timeline() -> void:
 	if _timeline_rows == null:
@@ -796,7 +797,7 @@ func _open_cel_share_menu(anchor: Control, layer_id: String) -> void:
 	add_child(menu)
 	for frame_index in range(frames.size()):
 		if frame_index != state.active_frame_idx:
-			menu.add_item("Share with Frame %d" % (frame_index + 1), frame_index)
+			menu.add_item("Use Frame %d cel here" % (frame_index + 1), frame_index)
 	menu.id_pressed.connect(func(target_frame: int) -> void:
 		if state.link_active_cel_to_frame(target_frame):
 			_show_toast("Cel shared with Frame %d." % (target_frame + 1))
@@ -863,6 +864,7 @@ func _build_layers_list() -> void:
 		sel_b.pressed.connect(func() -> void:
 				state.active_layer_idx = i
 			_rebuild_frame_strip()
+			_rebuild_timeline()
 			_rebuild_inspector()
 		)
 		hb.add_child(sel_b)
