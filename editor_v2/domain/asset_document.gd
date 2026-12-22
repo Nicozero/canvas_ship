@@ -221,6 +221,27 @@ func get_cel_reference_count(frame_index: int, layer_id: String) -> int:
 		return 0
 	return _count_content_references(content_id)
 
+
+## Reads the persistent visibility/lock flags for a stable layer ID.
+func get_layer_flag(layer_id: String, flag_name: String) -> bool:
+	if flag_name not in ["visible", "locked"]:
+		return false
+	for layer in layers:
+		if str((layer as Object).get("id")) == layer_id:
+			return bool((layer as Object).get(flag_name))
+	return false
+
+
+## Changes only visibility or edit-lock state; cel references and pixel payloads remain untouched.
+func set_layer_flag(layer_id: String, flag_name: String, value: bool) -> bool:
+	if flag_name not in ["visible", "locked"] or layer_id.is_empty():
+		return false
+	for layer in layers:
+		if str((layer as Object).get("id")) == layer_id:
+			layer.set(flag_name, value)
+			return true
+	return false
+
 ## Adds a blank exposure with one new, unique cel payload per layer.
 func add_empty_frame(frame_id: String, content_ids_by_layer: Dictionary, insert_index: int = -1, duration_ticks: int = 1) -> bool:
 	if frame_id.is_empty() or layers.is_empty() or content_ids_by_layer.size() != layers.size():
