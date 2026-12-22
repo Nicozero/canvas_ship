@@ -653,12 +653,19 @@ func _build_side_panel(parent: Control) -> void:
 	)
 	tabs.add_child(_tab_slots_btn)
 
+	# A plain Control wrapper keeps the inspector's row minimum widths from
+	# propagating into the side panel; the inner ScrollContainer owns overflow.
+	var inspector_viewport: Control = Control.new()
+	inspector_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inspector_viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inspector_viewport.clip_contents = true
+	_side_vb.add_child(inspector_viewport)
+
 	var list_scroll: ScrollContainer = ScrollContainer.new()
-	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_side_vb.add_child(list_scroll)
+	inspector_viewport.add_child(list_scroll)
 
 	_inspector_view = InspectorView.new()
 	_inspector_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
