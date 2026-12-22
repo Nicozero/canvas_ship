@@ -29,7 +29,6 @@ func _initialize() -> void:
 	var resource_started: int = Time.get_ticks_usec()
 	for _iteration in range(20):
 		var copy: Resource = resource_doc.duplicate(true)
-		copy.free()
 	var resource_clone_ms: float = float(Time.get_ticks_usec() - resource_started) / 1000.0
 
 	var ref_started: int = Time.get_ticks_usec()
