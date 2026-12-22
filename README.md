@@ -2,6 +2,11 @@
 
 Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
 
+## Code documentation
+
+- [Codebase Guide](docs/CODEBASE.md) — runtime flow, module ownership, project structure and test commands.
+- [Data Model Reference](docs/DATA_MODEL.md) — asset, layer/frame/cel, sharing, component-instance and persistence concepts.
+
 ## Project planning
 
 The product direction and proposed development phases are documented in [ROADMAP.md](ROADMAP.md). The active editor workflow and staged redesign are specified in [docs/WORKFLOW_REDESIGN.md](docs/WORKFLOW_REDESIGN.md). The roadmap records candidate future features; it does not imply that deferred gameplay, online, or community systems are currently implemented.
