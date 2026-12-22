@@ -13,6 +13,8 @@ var session: RefCounted
 var history: RefCounted
 var last_input_callback_usec: int = 0
 var last_command_usec: int = 0
+var last_stroke_started_usec: int = 0
+var _gesture_started_usec: int = 0
 
 var _pointer_kind: String = ""
 var _touch_index: int = -1
@@ -86,6 +88,7 @@ func get_metrics() -> Dictionary:
 	return {
 		"input_callback_usec": last_input_callback_usec,
 		"command_usec": last_command_usec,
+		"stroke_started_usec": last_stroke_started_usec,
 		"gesture_active": is_gesture_active(),
 	}
 
@@ -103,6 +106,7 @@ func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, c
 		return false
 
 	_pointer_kind = pointer_kind
+	_gesture_started_usec = Time.get_ticks_usec()
 	_touch_index = touch_index
 	_frame_index = int(session.call("get_active_frame_index"))
 	_layer_id = str(session.get("active_layer_id"))
@@ -183,6 +187,7 @@ func _finish_gesture() -> bool:
 			last_command_usec = Time.get_ticks_usec() - command_start
 	if session != null:
 		session.call("end_gesture", CANVAS_GESTURE_OWNER)
+	last_stroke_started_usec = _gesture_started_usec if committed else 0
 	_reset_gesture()
 	if committed:
 		call_deferred("_emit_stroke_committed", changes_count)
@@ -195,6 +200,7 @@ func _emit_stroke_committed(pixel_count: int) -> void:
 
 func _reset_gesture() -> void:
 	_pointer_kind = ""
+	_gesture_started_usec = 0
 	_target_document = null
 	_touch_index = -1
 	_frame_index = -1
