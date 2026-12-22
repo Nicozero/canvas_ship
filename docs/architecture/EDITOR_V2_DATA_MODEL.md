@@ -130,3 +130,10 @@ The vertical slice is a headless foundation test, not a replacement editor UI or
 `editor_v2/services/project_dto_adapter.gd` bridges the production version-3 project bundle and the domain graph. It receives a normalizer callback (currently `StudioState.ensure_frame_layers`) so unnormalized built-in/runtime library dictionaries are normalized at the compatibility boundary before conversion. The adapter preserves profile order, library order, custom templates, project settings, stable IDs, and instance overrides.
 
 `tests/editor_v2_project_graph_smoke.gd` creates two instances from one custom gun source, edits one instance independently, verifies that the other still resolves the shared source, and round-trips the complete project graph through the production bundle structure. Unresolved shared-library references are rejected.
+
+
+## Project-level component compositor
+
+`editor_v2/services/project_compositor.gd` renders mounted instances in two passes: back components, the profile's pixel layers, then front components. It resolves instance overrides before shared library assets, maps component frames using sync/hold/reverse modes, and applies the production rotation, horizontal mirror, anchor, clipping, and alpha-blend behavior.
+
+Nested component attachments are not recursive in this first pass. The compositor's parity test uses the production renderer as an oracle for mounted components, including an edited instance override and multiple transforms/z-orders.

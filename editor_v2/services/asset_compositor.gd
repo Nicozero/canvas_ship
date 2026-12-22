@@ -5,15 +5,29 @@ extends RefCounted
 func render_frame(document: RefCounted, frame_index: int) -> Image:
 	if document == null:
 		return null
-	var frames: Array = document.get("frames")
-	var layers: Array = document.get("layers")
-	if frame_index < 0 or frame_index >= frames.size() or layers.is_empty():
-		return null
 	var width: int = int(document.get("width"))
 	var height: int = int(document.get("height"))
 	if width <= 0 or height <= 0:
 		return null
 	var output: Image = Image.create_empty(width, height, false, Image.FORMAT_RGBA8)
+	if not render_layers_into(output, document, frame_index):
+		return null
+	return output
+
+
+## Composites only the document's pixel layers into an existing target image.
+## ProjectCompositor uses this between back and front mounted components.
+func render_layers_into(target: Image, document: RefCounted, frame_index: int) -> bool:
+	if target == null or document == null:
+		return false
+	var frames: Array = document.get("frames")
+	var layers: Array = document.get("layers")
+	if frame_index < 0 or frame_index >= frames.size() or layers.is_empty():
+		return false
+	var width: int = int(document.get("width"))
+	var height: int = int(document.get("height"))
+	if target.get_width() != width or target.get_height() != height:
+		return false
 	var contents: Dictionary = document.get("cel_contents")
 
 	# Layer zero is the top track in the editor, so composite from bottom to top.
@@ -28,11 +42,11 @@ func render_frame(document: RefCounted, frame_index: int) -> Image:
 		var content_id: String = str(document.call("get_cel_content_id", frame_index, layer_id))
 		var content: Object = contents.get(content_id) as Object
 		if content == null:
-			return null
+			return false
 		var pixels: Dictionary = content.get("pixels")
 		var source: Image = _make_layer_image(width, height, pixels)
-		_blend_layer_image(output, source, opacity, str(layer.get("blend_mode")))
-	return output
+		_blend_layer_image(target, source, opacity, str(layer.get("blend_mode")))
+	return true
 
 
 func export_frame_png(path: String, document: RefCounted, frame_index: int) -> Error:
