@@ -50,7 +50,8 @@ project.godot
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
-| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
+| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |
+| docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
 
 ## Architectural responsibilities
@@ -79,11 +80,11 @@ PixelCanvas is a custom Control using nearest-neighbor filtering. It maintains z
 
 PlaytestOverlay is a CanvasLayer sandbox, not the complete game runtime. It tracks its own ship movement, animation, bullets, enemies, waves and HUD state while previewing the current authored ship and gun-linked bullet visuals. Arcade, story, roguelite and online modes remain roadmap directions, not features implied by this sandbox.
 
-The sandbox currently exposes four playtest modes: Stage 01, Waves, Dummies and Free. Stage 01 is a deterministic, time-driven encounter schedule implemented in `scripts/ui/playtest_overlay.gd`, not a separate stage-data resource or the future Stage Editor. Its formations replace surviving enemies at each scheduled boundary so missed kills do not accumulate into later encounters. The final encounter is a moving boss with three health-dependent attack phases; defeating it displays the Stage Clear overlay.
+The playtest overlay currently exposes four modes: Stage 01, Waves, Dummies and Free. Stage 01 is a deterministic, time-driven encounter schedule implemented in `scripts/ui/playtest_overlay.gd`, not a separate stage-data resource or the future Stage Editor. Its formations replace surviving enemies at each scheduled boundary so missed kills do not accumulate into later encounters. The final encounter is a moving boss with three health-dependent attack phases; defeating it displays the Stage Clear overlay.
 
-The playtest overlay keeps its collision model local to the sandbox. Player and regular-enemy collisions use explicit half-extents, while the boss uses a separate bounding rectangle aligned with its drawn silhouette. The debug hitbox display uses those same bounds. Gyro steering remains optional, has a neutral-position calibration step, and is independent of touch and keyboard movement.
+The playtest overlay keeps its collision model local to the sandbox. Player and regular-enemy collisions use explicit half-extents, while the boss uses a separate bounding rectangle aligned with its drawn silhouette. The debug hitbox display uses those same bounds. Tilt steering is optional, reads accelerometer input, has a neutral-position calibration step, and is independent of touch and keyboard movement. The current UI calls this control "Gyro", but the implementation uses `Input.get_accelerometer()`; do not treat it as gyroscope-rate input.
 
-`tests/playtest_smoke.gd` covers overlay startup, touch ownership, Stage 01 formation timing and replacement, boss setup and attack-phase transitions, boss hitbox boundaries, projectile-driven boss defeat and the Stage Clear state.
+`tests/playtest_smoke.gd` covers overlay startup, touch ownership, Stage 01 formation timing and replacement, boss setup and attack-phase transitions, boss hitbox boundaries, projectile-driven boss defeat and the Stage Clear state. The current automated suite does not simulate sensor readings, so accelerometer direction, sensitivity and calibration still require real-device validation.
 
 ## Change workflow
 
@@ -101,10 +102,15 @@ Run from the repository root with Godot 4.8 installed:
 
 ```sh
 godot --headless --path . --import
+godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
 godot --headless --path . --script res://tests/test_runner.gd
+godot --headless --path . --script res://tests/touch_smoke.gd
+godot --headless --path . --script res://tests/radial_touch_smoke.gd
+godot --headless --path . --script res://tests/playtest_smoke.gd
+godot --headless --path . --quit-after 300
 ```
 
-The README states that the regression runner exits non-zero when a check fails. Check the current CI workflow for the exact automated job matrix.
+GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow.
 
 ## Persistence naming
 
