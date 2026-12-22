@@ -78,7 +78,8 @@ func _capture_startup_scene() -> void:
 
 
 func _on_scene_changed() -> void:
-	_scene_transition_count += 1
+	if _startup_scene_status == "PASS":
+		_scene_transition_count += 1
 	var current_scene: Node = get_tree().current_scene
 	if current_scene != null:
 		_request_scene_capture(current_scene)
@@ -161,7 +162,9 @@ func _write_report() -> void:
 	if not DirAccess.dir_exists_absolute(absolute_report_dir):
 		var make_dir_error: Error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
 		if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
-			push_error("AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error))
+			var directory_error: String = "AndroidTestReporter: cannot create report directory."
+			directory_error += " Error code: %d." % int(make_dir_error)
+			push_error(directory_error)
 			return
 
 	var report_file: FileAccess = FileAccess.open(REPORT_FILE, FileAccess.WRITE)
@@ -177,7 +180,9 @@ func _write_report() -> void:
 	var project_name: String = str(ProjectSettings.get_setting("application/config/name", "DANKYANZ"))
 	var viewport_size: Vector2i = Vector2i(get_viewport().get_visible_rect().size)
 	var elapsed_seconds: float = float(Time.get_ticks_msec() - _run_started_ticks) / 1000.0
-	var average_frame_ms: float = _frame_time_total_ms / float(_frame_count) if _frame_count > 0 else 0.0
+	var average_frame_ms: float = 0.0
+	if _frame_count > 0:
+		average_frame_ms = _frame_time_total_ms / float(_frame_count)
 	var average_fps: float = float(_frame_count) / elapsed_seconds if elapsed_seconds > 0.0 else 0.0
 	var min_fps: float = 1000.0 / _frame_time_max_ms if _frame_time_max_ms > 0.0 else 0.0
 	var max_fps: float = 1000.0 / _frame_time_min_ms if _frame_time_min_ms < INF else 0.0
@@ -202,7 +207,9 @@ func _write_report() -> void:
 	report += "| Startup scene loaded | %s | %s |\n" % [_startup_scene_status, "Current scene available after startup." if _startup_scene_status == "PASS" else "No startup scene was available."]
 	var navigation_status: String = "PASS" if _scene_transition_count > 0 else "NOT EXERCISED"
 	report += "| Scene navigation | %s | %d scene change signal(s). |\n" % [navigation_status, _scene_transition_count]
-	var capture_status: String = "PASS" if not _captures.is_empty() and capture_failures == 0 else "FAIL"
+	var capture_status: String = "FAIL"
+	if not _captures.is_empty() and capture_failures == 0:
+		capture_status = "PASS"
 	report += "| Screenshot capture | %s | %d captured, %d failed. |\n" % [capture_status, _captures.size() - capture_failures, capture_failures]
 	report += "| Gameplay/editor behavior | NOT AUTOMATED | Requires interaction-level assertions; no pass is inferred from screenshots. |\n"
 	report += "| Engine debugger errors | NOT AVAILABLE | GDScript cannot read the complete Godot Output/Debugger log. |\n\n"
