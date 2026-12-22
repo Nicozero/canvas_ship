@@ -278,6 +278,7 @@ func _end_press(position: Vector2) -> void:
 	var delta := position - _press_start
 	if _swiping and delta.length() >= swipe_distance and not _swipe_item_id.is_empty():
 		action_triggered.emit(_swipe_item_id)
+		close_fan()
 	else:
 		_fan_open = not _fan_open
 		_rebuild_fan_buttons()
