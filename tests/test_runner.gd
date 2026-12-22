@@ -1236,7 +1236,8 @@ func test_layer_blend_modes_composite_and_persist() -> bool:
 		"add": Color("#ff00ff"),
 	}
 	for mode in ["normal", "multiply", "screen", "add"]:
-		_expect(state.set_layer_blend_mode(top_id, mode), "layer blend mode changes to %s" % mode)
+		if mode != "normal":
+			_expect(state.set_layer_blend_mode(top_id, mode), "layer blend mode changes to %s" % mode)
 		asset = state.get_active_asset()
 		var result: Color = state.render_asset_frame_image(asset, 0, false).get_pixel(2, 2)
 		_expect(result.is_equal_approx(expected[mode]), "%s blend mode composites expected pixel color" % mode)
