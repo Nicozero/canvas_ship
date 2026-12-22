@@ -117,7 +117,7 @@ godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow also runs the Editor v2 project graph, mounted-component inspector, reference-ship export/round-trip, compositor, persistence, and interaction smoke suites.
+GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, and startup smoke suites.
 
 ## Persistence naming
 
@@ -128,26 +128,6 @@ Local editor state is stored at `user://dankyanz_studio.json`. The filename is i
 
 The main editor switches between a horizontal canvas/inspector arrangement in landscape and a vertical arrangement in portrait. Inspector rail dimensions scale with viewport size within bounded minimum/maximum sizes, the canvas minimum size is reduced on compact devices, and toolbar button widths contract below 390 px. The frame strip and layer timeline keep their content in horizontal scroll regions so their frame-count-dependent minimum widths do not force the inspector beyond compact viewports. In compact landscape, the timeline viewport also reduces its minimum height and relies on vertical scrolling so the frame strip and inspector tabs remain visible. Floating context menus size themselves to the available viewport width and clamp their placement within screen margins. Automated layout smoke tests cover standard and compact portrait/landscape viewport sizes plus context-menu edge placement.
 
+## Editor implementation policy
 
-## Editor v2 layer inspector
-
-The Editor v2 workspace exposes layer name, opacity, and blend mode through a dedicated inspector row. Edits are issued as stable-layer-ID commands; name-only edits refresh metadata without recomposing the canvas, while opacity/blend edits invalidate rendered frame caches. The project repository serializes these properties as part of the layer DTO.
-
-
-## Editor v2 mounted component inspector
-
-The Editor v2 mounted-component inspector selects placed instances by stable instance ID and edits ship-local anchor coordinates, quarter-turn rotation, mirror-pair state, front/behind draw order, and component animation mapping. The mirror-pair flag preserves the original mounted instance and adds its horizontally mirrored counterpart across the ship's X centerline. Animation mapping supports Follow (ship-frame sync), Hold, and Reverse, with a signed frame offset.
-
-Placement, transform, playback, and shared-versus-instance override changes are reversible commands. CommandHistory retains the exact AssetDocument or ProjectDocument target for each command so mixed-target undo/redo remains correct when the active view changes; history trimming and redo-branch truncation keep target references aligned with commands. The workspace renders through ProjectCompositor so the inspector's instance overrides and transforms are visible in the ship preview.
-
-The dedicated mounted-component inspector smoke test covers stable-ID selection, anchor edits, transform and playback controls, mirrored counterpart placement, z-order composition, frame mapping, mixed-target history, instance pixel isolation, and project save/reload. Godot 4.8 CI run #1440 passed. Physical Android touch accuracy and visual acceptance remain release gates.
-
-## Editor v2 project bundle interoperability
-
-ProjectDtoAdapter bridges the Editor v2 domain graph and the production `dankyanz.bundle.v2` JSON contract. Editor v2 exports include both the production format marker and internal schema version 3; imports accept the established production format marker when the production exporter omits the internal version field. Unknown explicit schema versions and unsupported format markers are rejected. The adapter strips structural identifiers from project settings so user settings cannot override the bundle format/version.
-
-The deterministic reference ship fixture at `tests/fixtures/editor_v2/reference_ship.json` covers three ship exposures, shared hull cels, multiple layers, mounted guns/thruster/accessory, instance-local gun artwork, and linked animated bullet assets. `tests/editor_v2_reference_ship_smoke.gd` verifies Editor v2 repository persistence, production StudioState import/export, compositor pixel parity, per-frame PNG round-trips, spritesheet PNG round-trips, animation metadata, and re-import. Godot 4.8 workflow run #1458 passed. This is headless validation; it does not replace Android device acceptance.
-
-## Editor v2 compact workspace behavior
-
-The Editor v2 workspace derives breakpoints from the actual viewport rectangle. Its side inspector uses one vertical scroll region so long layer lists and property controls do not force the canvas outside the screen. On compact portrait screens the inspector scrolls below the canvas; on compact landscape screens header and timeline actions move into the horizontally scrolling toolbar while the frame strip remains visible. Touch targets remain at least 44 px.
+The production editor under `scripts/` and `scenes/main.tscn` is the sole supported editor implementation. The parallel Editor v2 prototype was retired because it was not integrated into the application entry flow and duplicated document, command, rendering, persistence, and test infrastructure. Its design record is preserved in `docs/archive/EDITOR_V2_RETIREMENT.md`; do not reintroduce a second editor architecture without an explicit migration plan and acceptance gate.
