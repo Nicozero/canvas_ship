@@ -108,10 +108,10 @@ func _initialize() -> void:
 				var render_diagnostics: Dictionary = pixel_canvas.call(
 					"get_render_diagnostics"
 				)
-				if int(render_diagnostics.get("full_refresh_count", 0)) != 1:
+				if int(render_diagnostics.get("texture_refresh_count", 0)) != 1:
 					failed += 1
 					push_error(
-						"Title menu smoke: startup should composite the initial canvas only once."
+						"Title menu smoke: startup should refresh the initial canvas only once."
 					)
 			var startup_phases: Dictionary = editor.get("_startup_phase_timings")
 			if (
