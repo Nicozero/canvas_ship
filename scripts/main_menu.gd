@@ -116,6 +116,7 @@ func _build_menu() -> void:
 	var play_button := _make_menu_button("PLAY", true, ThemeFactory.SUCCESS, 58)
 	play_button.pressed.connect(_open_play)
 	actions.add_child(play_button)
+	play_button.call_deferred("grab_focus")
 
 	var editor_button := _make_menu_button("R&D (EDITOR)", false, ThemeFactory.ACCENT, 58)
 	editor_button.pressed.connect(_open_editor)
@@ -274,7 +275,7 @@ func _open_editor() -> void:
 	set_process(true)
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(
 		EDITOR_SCENE_PATH)
-	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+	if status in [ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, ResourceLoader.THREAD_LOAD_FAILED]:
 		var request_error: Error = ResourceLoader.load_threaded_request(
 			EDITOR_SCENE_PATH, "PackedScene", true)
 		if request_error != OK:
@@ -306,6 +307,8 @@ func _on_fullscreen_toggled(enabled: bool) -> void:
 	if not enabled:
 		mode = DisplayServer.WINDOW_MODE_WINDOWED
 	DisplayServer.window_set_mode(mode)
+	if not enabled:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	_settings.set_value("display", "fullscreen", enabled)
 	_save_settings()
 
