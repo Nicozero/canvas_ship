@@ -130,7 +130,8 @@ The redesign must retain:
 - [x] Preserve placement and component animation independently, including per-instance animation mapping modes.
 
 ### Phase 4 — Animation and authoring polish
-- Improve animation clips, exposure controls, onion skin, preview, and batch timeline operations.
+- [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
+- Improve animation clips, exposure controls, onion skin, preview, and additional batch timeline operations.
 - Improve asset browser, templates, and export workflows.
 
 ### Phase 5 — Validation and cleanup
