@@ -663,7 +663,7 @@ func _build_workspace() -> void:
 	mirror_row.add_theme_constant_override("separation", 6)
 	_mounted_component_inspector.add_child(mirror_row)
 	_mounted_component_mirror_button = CheckButton.new()
-	_mounted_component_mirror_button.text = "Mirror X"
+	_mounted_component_mirror_button.text = "Mirror Pair"
 	_mounted_component_mirror_button.custom_minimum_size = Vector2(0, 44)
 	_mounted_component_mirror_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mounted_component_mirror_button.toggled.connect(_on_mounted_component_mirror_toggled)
