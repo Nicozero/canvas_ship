@@ -14,7 +14,11 @@ var failed: int = 0
 
 func _initialize() -> void:
 	await _verify_workspace_size(Vector2i(720, 1280), true)
+	await _verify_workspace_size(Vector2i(360, 640), true)
+	await _verify_workspace_size(Vector2i(320, 568), true)
 	await _verify_workspace_size(Vector2i(1280, 720), false)
+	await _verify_workspace_size(Vector2i(640, 360), false)
+	await _verify_workspace_size(Vector2i(568, 320), false)
 	print("Editor v2 workspace smoke: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -54,6 +58,15 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	await process_frame
 
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
+	if viewport_size.x < 700:
+		print("EDITOR_V2_LAYOUT %s header=%s toolbar=%s canvas=%s side=%s timeline=%s" % [
+			viewport_size,
+			(workspace.call("get_header_panel") as Control).get_global_rect(),
+			(workspace.call("get_toolbar_panel") as Control).get_global_rect(),
+			(workspace.call("get_canvas_panel") as Control).get_global_rect(),
+			(workspace.call("get_side_panel") as Control).get_global_rect(),
+			(workspace.call("get_timeline_panel") as Control).get_global_rect()
+		])
 	for control in [
 		workspace.call("get_header_panel"),
 		workspace.call("get_toolbar_panel"),
