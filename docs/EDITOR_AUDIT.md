@@ -65,7 +65,7 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 
 **Status: improved.** The pixel-modified callback previously invalidated the timeline structure and rebuilt its controls after every completed drawing gesture, even though pixel edits do not change frame/layer/cel relationships. It also cleared thumbnail caches globally. The callback now updates cel-population indicators in existing timeline controls, refreshes only the edited frame and linked exposures, and skips preview invalidation while the preview is collapsed. This follows the dirty-region/view-invalidation model observed in Aseprite's `ToolLoopManager`.
 
-**Remaining work:** the canvas still recomposes the active frame image for visual refresh. Add dirty-rectangle compositing only after measuring CPU composition versus texture upload on the target device. See [Aseprite Drawing Pipeline](ASEPRITE_DRAWING_PIPELINE.md) for the source-reference map and porting boundary.
+**Remaining work:** the active canvas now recomposes only changed pixel coordinates for ordinary drawing edits. Frame thumbnails, onion overlays, and expanded preview refreshes are coalesced after rapid edits. Validate CPU composition, texture upload, and dependent-view timing on target Android hardware. See [Aseprite Drawing Pipeline](ASEPRITE_DRAWING_PIPELINE.md) for the source-reference map and porting boundary.
 
 ## Startup synchronization follow-up
 
