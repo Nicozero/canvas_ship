@@ -720,7 +720,7 @@ func _build_workspace() -> void:
 	_mounted_component_frame_offset_spinbox.min_value = -4096.0
 	_mounted_component_frame_offset_spinbox.max_value = 4096.0
 	_mounted_component_frame_offset_spinbox.step = 1.0
-	_mounted_component_frame_offset_spinbox.custom_minimum_size = Vector2(0, 40)
+	_mounted_component_frame_offset_spinbox.custom_minimum_size = Vector2(0, 44)
 	_mounted_component_frame_offset_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mounted_component_frame_offset_spinbox.focus_mode = Control.FOCUS_ALL
 	_mounted_component_frame_offset_spinbox.value_changed.connect(_on_mounted_component_frame_offset_changed)
