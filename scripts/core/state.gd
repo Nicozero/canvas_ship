@@ -180,6 +180,8 @@ func init_defaults() -> void:
 		for item_variant in items_variant:
 			if typeof(item_variant) == TYPE_DICTIONARY:
 				ensure_frame_layers(item_variant)
+	_advance_id_counter_from_value(profiles)
+	_advance_id_counter_from_value(libraries)
 
 # ---------- ACTIVE ASSET ACCESS ----------
 func is_editing_slot() -> bool:
@@ -826,6 +828,10 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	if typeof(data_variant) != TYPE_DICTIONARY:
 		return
 	var data: Dictionary = (data_variant as Dictionary).duplicate(true)
+	if data.is_empty() or typeof(data.get("layers", null)) != TYPE_ARRAY or typeof(data.get("frames", null)) != TYPE_ARRAY:
+		return
+	# Normalize the detached copy before changing any live profile/component reference.
+	ensure_frame_layers(data)
 	if bool(snap.get("is_slot", false)):
 		var ref_variant: Variant = snap.get("slot_ref", null)
 		if typeof(ref_variant) != TYPE_DICTIONARY:
@@ -871,7 +877,6 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	restored_asset["frame_idx"] = active_frame_idx
 
 
-# ---------- LIBRARY & BULLET LINKING ----------
 # ---------- LIBRARY & BULLET LINKING ----------
 func find_library_item(slot_type: String, item_id: String) -> Dictionary:
 	if not libraries.has(slot_type):
