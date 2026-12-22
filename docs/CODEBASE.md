@@ -56,6 +56,8 @@ project.godot
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
+| tools/colab_graphics_test.ipynb | Google Colab workflow for Godot 4.8 regression checks and Xvfb/Mesa scene captures. |
+| docs/COLAB_GRAPHICS_TESTING.md | Colab setup, visual capture workflow, and rendering limitations. |
 | docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
@@ -118,6 +120,10 @@ godot --headless --path . --quit-after 300
 ```
 
 GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, and startup smoke suites.
+
+## Colab graphics testing
+
+`tools/colab_graphics_test.ipynb` clones the repository into Colab, installs Godot 4.8, runs the documented headless validation suite, then separately launches a selected scene under Xvfb/Mesa to capture rendered frames. The visual workflow is documented in `docs/COLAB_GRAPHICS_TESTING.md`. Attach its exported review bundle to the project conversation for pixel-level review; Colab does not connect to a specific ChatGPT conversation. Software rendering is a visual smoke test, not Android device certification.
 
 ## Persistence naming
 
