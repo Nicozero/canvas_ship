@@ -326,6 +326,11 @@ func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 func has_cel_pixels(asset: Dictionary, frame_idx: int, layer_id: String) -> bool:
 	return not _resolve_cel_map(asset, frame_idx, layer_id).is_empty()
 
+## Returns an isolated copy of a cel's pixels for read-only UI operations.
+## Mutating the returned dictionary never changes the asset's stored cel content.
+func get_cel_pixels_copy(asset: Dictionary, frame_idx: int, layer_id: String) -> Dictionary:
+	return _resolve_cel_map(asset, frame_idx, layer_id).duplicate(true)
+
 func copy_active_cel() -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
@@ -367,6 +372,50 @@ func paste_active_cel() -> bool:
 	push_undo()
 	_set_cel_pixels(asset, active_frame_idx, layer_id, clipped_pixels)
 	_prune_cel_contents(asset)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+## Copies every layer cel and frame exposure into the editor's frame clipboard.
+func copy_frame_to_clipboard(frame_idx: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if frame_idx < 0 or frame_idx >= frames.size():
+		return false
+	var copied_layers: Dictionary = {}
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		var layer_id: String = str(layer.get("id", ""))
+		if not layer_id.is_empty():
+			copied_layers[layer_id] = _resolve_cel_map(asset, frame_idx, layer_id).duplicate(true)
+	clipboard_frame = {
+		"layers": copied_layers,
+		"duration_ticks": get_frame_exposure_ticks(frames[frame_idx])
+	}
+	return true
+
+## Pastes frame clipboard artwork into unlocked layers as independent cel content.
+func paste_frame_from_clipboard(frame_idx: int) -> bool:
+	if clipboard_frame.is_empty() or typeof(clipboard_frame.get("layers", null)) != TYPE_DICTIONARY:
+		return false
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if frame_idx < 0 or frame_idx >= frames.size():
+		return false
+	var target_frame: Dictionary = frames[frame_idx]
+	var copied_layers: Dictionary = clipboard_frame.get("layers", {})
+	push_undo()
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		var layer_id: String = str(layer.get("id", ""))
+		if not layer_id.is_empty() and not bool(layer.get("locked", false)):
+			var copied_pixels: Dictionary = copied_layers.get(layer_id, {})
+			_set_cel_pixels(asset, frame_idx, layer_id, copied_pixels)
+	target_frame["duration_ticks"] = clampi(int(clipboard_frame.get("duration_ticks", 1)), 1, 24)
+	_prune_cel_contents(asset)
+	ensure_frame_layers(asset)
 	save_to_disk()
 	state_changed.emit()
 	return true
