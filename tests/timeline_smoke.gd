@@ -1,0 +1,83 @@
+extends SceneTree
+
+const MainScene = preload("res://scenes/main.tscn")
+
+var failed: int = 0
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _expect(condition: bool, label: String) -> void:
+	if not condition:
+		failed += 1
+		push_error("FAIL: " + label)
+
+func _run() -> void:
+	var main: Control = MainScene.instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+
+	var studio_state: RefCounted = main.get("state")
+	var asset: Dictionary = studio_state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	_expect(frames.size() >= 2, "default project exposes multiple animation frames")
+	if frames.size() < 2:
+		studio_state.add_frame(false)
+		await process_frame
+		await process_frame
+		asset = studio_state.get_active_asset()
+		frames = asset.get("frames", [])
+
+	studio_state.active_layer_idx = 0
+	studio_state.set_active_frame(0, false)
+	var layer: Dictionary = studio_state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var pixels: Dictionary = studio_state.get_active_pixel_map(asset)
+	pixels["2,2"] = "#abcdef"
+
+	studio_state.add_frame(false)
+	var shared_frame_index: int = studio_state.active_frame_idx
+	_expect(studio_state.link_active_cel_to_frame(0), "timeline fixture links the new frame to the source cel")
+	await process_frame
+	await process_frame
+
+	var frame_buttons: Array = main.get("_frame_buttons")
+	var active_marks: Array = main.get("_frame_active_marks")
+	var panel_styles: Array = main.get("_frame_panel_styles")
+	var thumbnails: Array = main.get("_frame_thumbnails")
+	_expect(frame_buttons.size() == frames.size(), "frame strip control count matches the current frame count")
+	_expect(active_marks.size() == frame_buttons.size(), "each frame has one active marker")
+	_expect(panel_styles.size() == frame_buttons.size(), "each frame has one shared-cel border style")
+	_expect(thumbnails.size() == frame_buttons.size(), "each frame has one thumbnail control")
+
+	if panel_styles.size() > shared_frame_index and active_marks.size() > shared_frame_index:
+		var source_style: StyleBoxFlat = panel_styles[0] as StyleBoxFlat
+		_expect(source_style.border_width_left == 2, "shared cel border marks the other frame")
+		_expect((active_marks[shared_frame_index] as Label).visible, "active marker follows the selected frame")
+
+	main.call("_select_frame_for_edit", 0)
+	await process_frame
+	if active_marks.size() > shared_frame_index and panel_styles.size() > shared_frame_index:
+		_expect((active_marks[0] as Label).visible, "active marker moves when selecting another frame")
+		_expect(not (active_marks[shared_frame_index] as Label).visible, "previous active marker is hidden")
+		var shared_style: StyleBoxFlat = panel_styles[shared_frame_index] as StyleBoxFlat
+		_expect(shared_style.border_width_left == 2, "shared-cel border remains correct after frame selection")
+
+	var edited_pixels: Dictionary = studio_state.get_active_pixel_map(asset)
+	edited_pixels["3,4"] = "#12ab34"
+	main.call("_on_pixels_modified")
+	if thumbnails.size() > shared_frame_index:
+		var source_texture: Texture2D = (thumbnails[0] as TextureRect).texture
+		var shared_texture: Texture2D = (thumbnails[shared_frame_index] as TextureRect).texture
+		_expect(source_texture != null and shared_texture != null, "edited and shared frames retain thumbnail textures")
+		if source_texture != null and shared_texture != null:
+			var source_image: Image = source_texture.get_image()
+			var shared_image: Image = shared_texture.get_image()
+			_expect(source_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "source thumbnail refreshes after drawing")
+			_expect(shared_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "all frames sharing the edited cel refresh after drawing")
+
+	main.queue_free()
+	await process_frame
+	print("Timeline workflow smoke: %d failed" % failed)
+	quit(1 if failed > 0 else 0)
