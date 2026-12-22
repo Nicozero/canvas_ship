@@ -56,8 +56,8 @@ func _verify_playback_and_onion_skin() -> void:
 	_expect(previous_texture.get_image().get_pixel(1, 1).is_equal_approx(Color("#ff0000")), "previous onion skin uses the previous frame")
 	_expect(next_texture.get_image().get_pixel(1, 1).is_equal_approx(Color("#0000ff")), "next onion skin uses the next frame")
 	_expect(previous_overlay.modulate.a < 0.5 and next_overlay.modulate.a < 0.5, "onion references are low opacity")
-	var canvas: TextureRect = workspace.call("get_canvas_control") as TextureRect
-	var current_texture: ImageTexture = canvas.texture as ImageTexture
+	var canvas: Control = workspace.call("get_canvas_control") as Control
+	var current_texture: ImageTexture = (workspace.call("get_canvas_texture") as TextureRect).texture as ImageTexture
 	_expect(current_texture.get_image().get_pixel(1, 1).is_equal_approx(Color("#00ff00")), "current frame remains the primary canvas image")
 	_expect((workspace.get("_frame_texture_cache") as Dictionary).size() == 3, "current and adjacent frame textures are cached")
 
