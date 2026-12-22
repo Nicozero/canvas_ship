@@ -487,5 +487,17 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-The pinned gdtoolkit 4.8.0 lint gate and targeted Godot 4.8 compatibility audit passed in CI run #1483. The initial lint baseline's unused locals/argument and trailing whitespace were fixed; only legacy line-length and class-order style rules remain deferred in `.gdlintrc`. Next, implement automated Android debug APK export and run the documented narrow-phone, standard-phone, and desktop acceptance matrix. Keep feature expansion frozen until the reference ship passes on real devices and the v0.1.0-alpha artifacts are reproducible.
+## Progress update — automated Android debug export
+
+- Added the Godot 4.8 **Android Debug** export preset, ARM64-only for the first alpha test matrix, with provisional package ID `com.nicozero.dankyanz` and version `0.1.0-alpha`.
+- Enabled ETC2/ASTC texture import after the first real export attempt exposed Godot's Android export requirement.
+- Added a reproducible CI toolchain: Java 17, SHA-256-pinned Android command-line tools, API 36/build-tools 36.1.0, NDK 29.0.14206865, CMake 3.22.1, and matching Godot 4.8 export templates.
+- CI creates an ephemeral debug keystore, exports the APK, verifies package/version/signature/ARM64 payload, and uploads the `dankyanz-android-debug` artifact.
+- Workflow run #1498 passed the full Godot/lint suite and Android export verification. The APK artifact is 28 MB and expires after seven days. It is debug-signed, not a store-release build.
+- Added `docs/development/ANDROID_DEVICE_QA.md` with the narrow-phone, standard-phone, and desktop landscape acceptance matrix.
+- Physical-device touch, sensor, safe-area, orientation, save/reload, and dense-playtest checks remain unverified.
+
+## Immediate next task
+
+Run the physical-device acceptance matrix in `docs/development/ANDROID_DEVICE_QA.md` on a narrow Android phone and a standard Android phone, plus a desktop landscape viewport. Fix every reproducible blocker, then package the first `v0.1.0-alpha` desktop archive and Android APK. Do not start directional animation or weapon-authoring expansion until this device-tested alpha gate is complete.
 
