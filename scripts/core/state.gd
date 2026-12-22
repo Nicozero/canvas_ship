@@ -930,6 +930,26 @@ func _apply_pixel_patch_snapshot(snapshot: Dictionary) -> void:
 		else:
 			pixel_map[pixel_key] = previous_value
 
+	# Preserve the same editor-context restoration behavior as full snapshots.
+	if bool(snapshot.get("is_slot", false)):
+		editing_slot = (snapshot.get("slot_ref", {}) as Dictionary).duplicate(true)
+	else:
+		active_profile_id = str(snapshot.get("profile_id", active_profile_id))
+		editing_slot = {}
+	var restored_asset: Dictionary = get_active_asset()
+	if restored_asset.is_empty():
+		return
+	ensure_frame_layers(restored_asset)
+	var restored_layers: Array = restored_asset.get("layers", [])
+	active_layer_idx = clampi(int(snapshot.get("layer_idx", 0)), 0, maxi(0, restored_layers.size() - 1))
+	var restored_frames: Array = restored_asset.get("frames", [])
+	if restored_frames.is_empty():
+		return
+	active_frame_idx = clampi(int(snapshot.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, restored_frames.size() - 1)
+	selected_placed_id = str(snapshot.get("selected_placed_id", ""))
+	active_tool = str(snapshot.get("active_tool", active_tool))
+	restored_asset["frame_idx"] = active_frame_idx
+
 func _make_snapshot() -> Dictionary:
 	var asset: Dictionary = get_active_asset()
 	return {
