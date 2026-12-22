@@ -138,7 +138,9 @@ func _send_key(workspace: Control, keycode: Key, command: bool = false, shift: b
 	event.ctrl_pressed = command
 	event.shift_pressed = shift
 	event.echo = echo
-	workspace.call("handle_shortcut", event)
+	# Push through the owning Viewport so GUI focus, shortcut routing, and
+	# input-handled propagation are exercised instead of calling the dispatcher.
+	workspace.get_viewport().push_input(event, true)
 
 
 func _session_pan(session: RefCounted) -> Vector2:
