@@ -113,7 +113,7 @@ func _map_display_pixel_to_component(pixel: Vector2i) -> Dictionary:
 	if normal_hit and mirror_hit:
 		var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
 		var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
-		use_mirror = pixel.distance_squared_to(mirror_center) < pixel.distance_squared_to(normal_center)
+		use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
 	var bounds: Rect2i = mirror_bounds if use_mirror else normal_bounds
 	var local: Vector2i = pixel - bounds.position
 	if use_mirror:
@@ -227,6 +227,9 @@ func _update_cached_texture(existing: ImageTexture, img: Image) -> ImageTexture:
 func _refresh_active_layer_texture() -> void:
 	if state == null:
 		return
+	if not _component_edit_context().is_empty():
+		_refresh_component_context_texture()
+		return
 	var asset: Dictionary = state.get_active_asset()
 	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
@@ -244,7 +247,7 @@ func _build_checker_texture(w: int = 32, h: int = 32) -> void:
 func _update_grid_rect() -> void:
 	if state == null:
 		return
-	var asset: Dictionary = state.get_active_asset()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: float = float(maxi(1, int(asset.get("width", 32))))
 	var h: float = float(maxi(1, int(asset.get("height", 32))))
 	var pad: float = 28.0
@@ -261,7 +264,7 @@ func _update_grid_rect() -> void:
 func _screen_to_pixel(pos: Vector2) -> Vector2i:
 	if state == null:
 		return Vector2i(-1, -1)
-	var asset: Dictionary = state.get_active_asset()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var px: int = int(floor((pos.x - _grid_rect.position.x) / _cell_size))
