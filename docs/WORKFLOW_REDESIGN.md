@@ -65,7 +65,8 @@ The editor now supports a first version of mounted-component editing:
 - [x] Show mounted components as attachment tracks in the ship timeline, with selection per ship frame.
 - [x] Select mounted components directly on the canvas with the Move tool, including mirrored copies.
 - [ ] Move/rotate/mirror and adjust attachment placement without changing source artwork.
-- [ ] Add direct in-place pixel drawing on a mounted component; the current component editor uses the full canvas for the component and the preview card for ship context.
+- [x] Draw directly on a mounted component while the assembled ship remains on the canvas; ship-space gestures map into component-local pixels, including mirrored copies.
+- [ ] Improve context visual clarity and mirrored onion-skin presentation for complex component assemblies.
 - [ ] Add richer component playback synchronization and offset controls.
 - Keep slot definitions separate from component artwork.
 
