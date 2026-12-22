@@ -358,6 +358,7 @@ func test_malformed_animation_collections_are_normalized() -> bool:
 	asset["frames"] = [{"id": "kept_frame", "layers": {}}, 17]
 	state.ensure_frame_layers(asset)
 	_expect((asset["layers"] as Array).size() == 1 and str((asset["layers"][0] as Dictionary).get("id", "")) == "kept_layer", "normalization retains valid layers and skips malformed entries")
+	_expect(str((asset["layers"][0] as Dictionary).get("blend_mode", "")) == "normal", "normalization materializes the default blend mode")
 	_expect((asset["frames"] as Array).size() == 1 and str((asset["frames"][0] as Dictionary).get("id", "")) == "kept_frame", "normalization retains valid frames and skips malformed entries")
 	state.init_defaults()
 	return true

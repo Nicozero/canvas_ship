@@ -637,8 +637,10 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		layer_data["visible"] = bool(layer_data.get("visible", true))
 		layer_data["locked"] = bool(layer_data.get("locked", false))
 		layer_data["opacity"] = clampf(float(layer_data.get("opacity", 1.0)), 0.0, 1.0)
-		if str(layer_data.get("blend_mode", "normal")) not in ["normal", "multiply", "screen", "add"]:
-			layer_data["blend_mode"] = "normal"
+		var blend_mode: String = str(layer_data.get("blend_mode", "normal"))
+		if blend_mode not in ["normal", "multiply", "screen", "add"]:
+			blend_mode = "normal"
+		layer_data["blend_mode"] = blend_mode
 
 	var raw_frames: Variant = asset.get("frames", [])
 	var frames: Array = []

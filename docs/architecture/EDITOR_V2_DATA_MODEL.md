@@ -42,7 +42,7 @@ Ownership and invariants:
 - A failed `load_dto` does not replace the currently loaded document.
 - Frame DTOs contain cel IDs only; they do not duplicate pixel dictionaries.
 
-The prototype DTO is `dankyanz.editor_v2.asset.v1`. It is deliberately separate from the production `dankyanz.asset.v2` serializer until a repository adapter is implemented and tested. The current editor remains unchanged.
+The prototype DTO is `dankyanz.editor_v2.asset.v1`. It is deliberately separate from the production `dankyanz.asset.v2` serializer until a repository adapter is implemented and tested. The production normalizer now materializes `blend_mode: normal` when older layer records omit the field, keeping legacy defaults explicit and making normalized DTO parity deterministic. The current editor remains otherwise unchanged.
 
 ## Validation
 
