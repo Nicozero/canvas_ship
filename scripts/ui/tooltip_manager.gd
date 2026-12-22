@@ -1,9 +1,8 @@
 extends CanvasLayer
-## Global Android hold-to-show (450ms) tooltip system with safe click suppression.
+## Android hold-to-show (450ms) descriptions; tooltips never intercept button actions.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const HOLD_SECONDS := 0.45
-const SUPPRESS_SECONDS := 0.35
 
 var _panel: PanelContainer
 var _title_lbl: Label
@@ -16,8 +15,6 @@ var _hold_start_pos: Vector2 = Vector2.ZERO
 var _hold_timer: float = 0.0
 var _tooltip_shown_for_hold: bool = false
 
-var _suppressed_ctrl: Control = null
-var _suppress_until: float = 0.0
 
 func _ready() -> void:
 	layer = 120
@@ -47,13 +44,6 @@ func register_tip(ctrl: Control, title: String, desc: String) -> void:
 	ctrl.gui_input.connect(_on_ctrl_input.bind(ctrl, title, desc))
 	ctrl.mouse_exited.connect(_cancel_hold.bind(ctrl))
 
-func was_suppressed(ctrl: Control) -> bool:
-	var now_s: float = Time.get_ticks_msec() / 1000.0
-	if _suppressed_ctrl == ctrl and now_s <= _suppress_until:
-		_suppressed_ctrl = null
-		return true
-	return false
-
 func hide_tooltip() -> void:
 	if _panel != null:
 		_panel.visible = false
@@ -69,8 +59,6 @@ func _process(delta: float) -> void:
 	_hold_timer += delta
 	if _hold_timer >= HOLD_SECONDS:
 		_tooltip_shown_for_hold = true
-		_suppressed_ctrl = _holding_ctrl
-		_suppress_until = (Time.get_ticks_msec() / 1000.0) + 1.5
 		_show_for(_holding_ctrl, _holding_title, _holding_desc)
 
 func _on_ctrl_input(event: InputEvent, ctrl: Control, title: String, desc: String) -> void:
@@ -108,7 +96,6 @@ func _start_hold(ctrl: Control, title: String, desc: String, pos: Vector2) -> vo
 
 func _release_hold(ctrl: Control) -> void:
 	if _holding_ctrl == ctrl and _tooltip_shown_for_hold:
-		_suppress_until = (Time.get_ticks_msec() / 1000.0) + SUPPRESS_SECONDS
 		_panel.visible = false
 	_reset_hold()
 

@@ -64,7 +64,7 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 ## Input timing audit
 
 - Main toolbar buttons use direct `Button.pressed` callbacks through `_bind_btn`; there is no general click debounce or intentional wait before actions.
-- `TooltipManager` uses a **450 ms hold threshold** to show help on Android. It suppresses the release click after a tooltip was shown. This is long-press help behavior, not a normal tap delay.
+- `TooltipManager` uses a **450 ms hold threshold** to show help on Android. Tooltips are informational only: they do not suppress the current action or the next tap. Toolbar buttons use `ACTION_MODE_BUTTON_PRESS`, so their callback runs on pointer-down. A regression test covers tapping the same toolbar control after a completed long-press tooltip.
 - The **450 ms save debounce** applies only to disk serialization after edits settle. It does not delay UI updates or button callbacks.
 - Scoped invalidation removes much of the unnecessary full-workspace synchronization after common edits.
 - Remaining full refreshes are intentional for broad operations such as undo/redo, project replacement, context transitions, and imports.
