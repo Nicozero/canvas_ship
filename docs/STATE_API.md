@@ -137,7 +137,9 @@ The state model owns compositing and serialization so the canvas, preview, and e
 - `add_custom_profile(prof_name, w, h, fps)`: creates a custom asset profile.
 - `rename_profile(pid, new_name)`: renames a profile.
 - `save_current_as_template(tpl_name)`, `delete_custom_template(tpl_id)`, `load_template_into_active(tpl)`: manage user templates.
-- `save_to_disk()`: writes the current project state to `user://dankyanz_studio.json`.
+- `save_to_disk()`: marks the project dirty and requests persistence. The main scene restarts a short one-shot debounce timer so rapid edits (including text input) are serialized once after input settles. Standalone `StudioState` instances without a scheduler retain synchronous writes.
+- `set_save_scheduler(callable)`: injects the scene-tree-owned save scheduler; `StudioState` remains `RefCounted` and does not own timers.
+- `flush_save_to_disk()`: synchronously writes the latest canonical state if a save is pending. The main scene calls this on application pause and window close, and the timer calls it after the debounce interval.
 - `load_from_disk()`: loads the stable save path, falls back to previous DANKYANZ/Starforge filenames, and migrates a successfully loaded legacy filename by saving to the stable path.
 
 The local filename is independent of `SCHEMA_VERSION`. Bump the schema only when the serialized data structure changes incompatibly or requires an explicit migration. Export format identifiers have their own versions.

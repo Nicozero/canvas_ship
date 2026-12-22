@@ -13,6 +13,7 @@ func _initialize() -> void:
 	state.init_defaults()
 
 	var test_names: Array[String] = [
+		"test_save_scheduler_coalesces_and_flushes",
 		"test_default_editor_palette_and_radial",
 		"test_asset_browser_search_matches_name_and_id",
 		"test_library_usage_protects_mounted_and_referenced_assets",
@@ -75,6 +76,24 @@ func _expect(condition: bool, label: String) -> void:
 	else:
 		failed += 1
 		push_error("FAIL: " + label)
+
+var _save_schedule_requests: int = 0
+
+func _count_save_schedule_request() -> void:
+	_save_schedule_requests += 1
+
+func test_save_scheduler_coalesces_and_flushes() -> bool:
+	state.init_defaults()
+	_save_schedule_requests = 0
+	state.set_save_scheduler(Callable(self, "_count_save_schedule_request"))
+	state.save_to_disk()
+	state.save_to_disk()
+	_expect(_save_schedule_requests == 2, "repeated edits restart the debounce scheduler")
+	_expect(state._save_pending, "scheduled edits remain pending until flushed")
+	state.flush_save_to_disk()
+	_expect(not state._save_pending, "successful flush clears the pending-save flag")
+	state.set_save_scheduler(Callable())
+	return true
 
 func test_default_editor_palette_and_radial() -> bool:
 	var palette: Array = state.palette
