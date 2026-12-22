@@ -39,11 +39,18 @@ var _canvas_panel: PanelContainer
 var _side_panel: PanelContainer
 var _timeline_panel: PanelContainer
 var _canvas_texture: TextureRect
+var _onion_previous_texture: TextureRect
+var _onion_next_texture: TextureRect
 var _canvas_placeholder: Label
 var _status_label: Label
 var _frame_row: HBoxContainer
 var _duration_spinbox: SpinBox
+var _onion_skin_button: Button
+var _play_button: Button
+var _timeline_title_label: Label
 var _updating_duration_spin: bool = false
+var _playback_elapsed_seconds: float = 0.0
+var _frame_texture_cache: Dictionary = {}
 var _layer_list: VBoxContainer
 var _undo_button: Button
 var _redo_button: Button
@@ -197,6 +204,22 @@ func get_frame_menu_button(frame_id: String) -> MenuButton:
 
 func get_frame_duration_spinbox() -> SpinBox:
 	return _duration_spinbox
+
+
+func get_onion_skin_button() -> Button:
+	return _onion_skin_button
+
+
+func get_play_button() -> Button:
+	return _play_button
+
+
+func get_onion_previous_texture() -> TextureRect:
+	return _onion_previous_texture
+
+
+func get_onion_next_texture() -> TextureRect:
+	return _onion_next_texture
 
 
 func get_layer_button(layer_id: String) -> Button:
@@ -355,6 +378,10 @@ func _build_workspace() -> void:
 	canvas_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	canvas_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas_panel.add_child(canvas_center)
+	_onion_previous_texture = _make_onion_texture(Color(1.0, 0.25, 0.25, 0.28))
+	canvas_center.add_child(_onion_previous_texture)
+	_onion_next_texture = _make_onion_texture(Color(0.25, 0.55, 1.0, 0.28))
+	canvas_center.add_child(_onion_next_texture)
 	_canvas_texture = TextureRect.new()
 	_canvas_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_canvas_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -415,8 +442,10 @@ func _build_timeline() -> void:
 	column.add_theme_constant_override("separation", 5)
 	_timeline_panel.add_child(column)
 	var heading: HBoxContainer = HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 4)
 	column.add_child(heading)
-	heading.add_child(ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM))
+	_timeline_title_label = ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM)
+	heading.add_child(_timeline_title_label)
 	_status_label = ThemeFactory.make_label("No project", 11, ThemeFactory.TEXT_MUTED)
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -430,6 +459,15 @@ func _build_timeline() -> void:
 	_duration_spinbox.tooltip_text = "Selected frame duration in ticks"
 	_duration_spinbox.value_changed.connect(_on_frame_duration_changed)
 	heading.add_child(_duration_spinbox)
+	_onion_skin_button = _make_button("Onion", Vector2(60, 44))
+	_onion_skin_button.toggle_mode = true
+	_onion_skin_button.tooltip_text = "Show adjacent frames as editing guides"
+	_onion_skin_button.pressed.connect(_on_onion_skin_pressed)
+	heading.add_child(_onion_skin_button)
+	_play_button = _make_button("Play", Vector2(56, 44))
+	_play_button.toggle_mode = true
+	_play_button.pressed.connect(_on_play_pressed)
+	heading.add_child(_play_button)
 	_add_frame_button = _make_button("+ Frame", Vector2(92, 44))
 	_add_frame_button.pressed.connect(_on_add_frame_pressed)
 	heading.add_child(_add_frame_button)
