@@ -14,6 +14,7 @@ var zoom: float = 1.0
 var pan: Vector2 = Vector2.ZERO
 var is_playing: bool = false
 var onion_skin_enabled: bool = false
+var grid_enabled: bool = false
 var gesture_owner: String = ""
 
 
@@ -32,6 +33,7 @@ func bind_project(next_project: RefCounted) -> bool:
 	pan = Vector2.ZERO
 	is_playing = false
 	onion_skin_enabled = false
+	grid_enabled = false
 	gesture_owner = ""
 	selected_instance_id = ""
 	changed.emit()
@@ -131,12 +133,33 @@ func set_active_color(hex_color: String) -> bool:
 
 
 func set_zoom(value: float) -> void:
-	zoom = clampf(value, 0.25, 16.0)
+	var next_zoom: float = clampf(value, 0.25, 16.0)
+	if is_equal_approx(zoom, next_zoom):
+		return
+	zoom = next_zoom
 	changed.emit()
 
 
 func set_pan(value: Vector2) -> void:
+	if pan.is_equal_approx(value):
+		return
 	pan = value
+	changed.emit()
+
+
+func set_view(next_zoom: float, next_pan: Vector2) -> void:
+	var clamped_zoom: float = clampf(next_zoom, 0.25, 16.0)
+	if is_equal_approx(zoom, clamped_zoom) and pan.is_equal_approx(next_pan):
+		return
+	zoom = clamped_zoom
+	pan = next_pan
+	changed.emit()
+
+
+func set_grid_enabled(value: bool) -> void:
+	if grid_enabled == value:
+		return
+	grid_enabled = value
 	changed.emit()
 
 
@@ -219,6 +242,7 @@ func get_session_snapshot() -> Dictionary:
 		"pan": pan,
 		"is_playing": is_playing,
 		"onion_skin_enabled": onion_skin_enabled,
+		"grid_enabled": grid_enabled,
 		"gesture_owner": gesture_owner,
 	}
 
