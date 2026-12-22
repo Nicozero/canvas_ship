@@ -414,6 +414,8 @@ func _build_side_panel(parent: Control) -> void:
 	parent.add_child(_side_panel)
 
 	_side_vb = VBoxContainer.new()
+	_side_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_side_vb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side_vb.add_theme_constant_override("separation", 6)
 	_side_panel.add_child(_side_vb)
 
@@ -479,12 +481,15 @@ func _build_side_panel(parent: Control) -> void:
 	tabs.add_child(_tab_slots_btn)
 
 	var list_scroll: ScrollContainer = ScrollContainer.new()
+	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_side_vb.add_child(list_scroll)
 
 	_inspector_list = VBoxContainer.new()
 	_inspector_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_inspector_list.add_theme_constant_override("separation", 6)
 	list_scroll.add_child(_inspector_list)
 
@@ -802,6 +807,7 @@ func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
 	for source_idx in range(frames.size()):
 		if source_idx == active_frame:
 			continue
+		var source_frame: Dictionary = frames[source_idx]
 		var source_label: String = "Frame %d" % (source_idx + 1)
 		if source_idx == linked_source_idx:
 			source_label += "  ✓ LINKED"
@@ -818,7 +824,7 @@ func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
 		})
 	entries.append({"type": "divider"})
 	entries.append({
-		"label": "Unlink Cel · Clear Pixels",
+		"label": "Unlink Cel · Keep Pixels",
 		"disabled": linked_source_idx < 0,
 		"callback": func() -> void:
 			state.active_layer_idx = layer_idx
@@ -1102,6 +1108,14 @@ func _open_frame_menu() -> void:
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
+	var cb_link_previous: Callable = func() -> void:
+		if state.link_active_cel_to_frame(fi - 1):
+			_show_toast("Layer cel linked to previous frame.")
+		else:
+			_show_toast("Could not link this cel.")
+	var cb_unlink: Callable = func() -> void:
+		if state.unlink_active_cel():
+			_show_toast("Cel is now independent.")
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
@@ -1109,6 +1123,8 @@ func _open_frame_menu() -> void:
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
+		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
+		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
