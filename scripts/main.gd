@@ -222,7 +222,8 @@ func _get_performance_snapshot() -> Dictionary:
 		"max_button_action_ms": _perf_max_button_action_ms,
 		"domain_counts": _perf_domain_counts.duplicate(),
 		"domain_last_ms": _perf_domain_last_ms.duplicate(),
-		"domain_max_ms": _perf_domain_max_ms.duplicate()
+		"domain_max_ms": _perf_domain_max_ms.duplicate(),
+		"canvas_render": _pixel_canvas.get_render_diagnostics() if _pixel_canvas != null else {}
 	}
 
 func _record_button_action_duration(elapsed_ms: float) -> void:
