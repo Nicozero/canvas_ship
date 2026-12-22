@@ -48,6 +48,8 @@ static func style_button(
 	pad_v: int = 6,
 	radius: int = 8
 ) -> void:
+	# Activate on touch-down instead of waiting for finger release.
+	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	var bg_n: Color = Color(accent_color.r, accent_color.g, accent_color.b, 0.20) if active else BG_ELEVATED
 	var bg_h: Color = Color(accent_color.r, accent_color.g, accent_color.b, 0.28) if active else BG_CARD
 	var bg_p: Color = Color(accent_color.r, accent_color.g, accent_color.b, 0.36) if active else Color("#243452")
@@ -65,6 +67,8 @@ static func style_button(
 	btn.focus_mode = Control.FOCUS_NONE
 
 static func style_danger_button(btn: Button, confirming: bool = false, font_size: int = 14) -> void:
+	# Keep destructive confirmation taps responsive like every other editor button.
+	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	var bg: Color = DANGER if confirming else Color(0.957, 0.247, 0.369, 0.14)
 	var bd: Color = DANGER.lightened(0.2) if confirming else Color(0.957, 0.247, 0.369, 0.55)
 	btn.add_theme_stylebox_override("normal", make_box(bg, bd, 8, 1, 10, 6))

@@ -3,6 +3,7 @@ extends SceneTree
 const StateScript = preload("res://scripts/core/state.gd")
 const PixelCanvasScript = preload("res://scripts/ui/pixel_canvas.gd")
 const SlotPickerModalScript = preload("res://scripts/ui/slot_picker_modal.gd")
+const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 var passed: int = 0
 var failed: int = 0
@@ -13,6 +14,7 @@ func _initialize() -> void:
 	state.init_defaults()
 
 	var test_names: Array[String] = [
+		"test_android_buttons_activate_on_press",
 		"test_save_scheduler_coalesces_and_flushes",
 		"test_scoped_ui_invalidation_domains",
 		"test_default_editor_palette_and_radial",
@@ -76,6 +78,17 @@ func _initialize() -> void:
 
 	print("Godot regression tests: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+func test_android_buttons_activate_on_press() -> bool:
+	var regular_button: Button = Button.new()
+	ThemeFactory.style_button(regular_button)
+	_expect(regular_button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "regular editor buttons activate on touch-down")
+	var danger_button: Button = Button.new()
+	ThemeFactory.style_danger_button(danger_button)
+	_expect(danger_button.action_mode == BaseButton.ACTION_MODE_BUTTON_PRESS, "destructive confirmation buttons activate on touch-down")
+	regular_button.free()
+	danger_button.free()
+	return true
 
 func _expect(condition: bool, label: String) -> void:
 	if condition:

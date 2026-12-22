@@ -282,6 +282,8 @@ func _build_ui() -> void:
 	_build_toast()
 
 func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -> void:
+	# Toolbar actions should fire as soon as the finger touches the button.
+	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	tooltips.register_tip(btn, tip_title, tip_desc)
 	btn.pressed.connect(func() -> void:
 		if tooltips.was_suppressed(btn):
