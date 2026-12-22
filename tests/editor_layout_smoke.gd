@@ -32,7 +32,17 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 	await process_frame
 
 	var editor_state: RefCounted = editor.get("state") as RefCounted
+	editor_state.set("layout_override", "auto")
+	_expect(
+		int(editor.call("_get_requested_screen_orientation")) == DisplayServer.SCREEN_SENSOR,
+		"Auto follows the device orientation sensor"
+	)
 	editor_state.set("layout_override", orientation)
+	var expected_orientation: int = DisplayServer.SCREEN_PORTRAIT if orientation == "portrait" else DisplayServer.SCREEN_LANDSCAPE
+	_expect(
+		int(editor.call("_get_requested_screen_orientation")) == expected_orientation,
+		"%s requests the matching mobile orientation" % orientation
+	)
 	editor.call("_apply_layout_orientation")
 	await process_frame
 	await process_frame

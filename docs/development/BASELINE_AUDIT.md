@@ -42,7 +42,7 @@ The historical Android screenshots show two distinct problems:
 
 The first issue has a confirmed source-level cause. In `scripts/main.gd::_apply_layout_orientation()`, portrait mode sets the canvas host's `size_flags_stretch_ratio` to `0.0`. The canvas host is the only vertically expanding child in the portrait `BoxContainer`; a zero stretch ratio prevents it from receiving the spare height. The side panel keeps its 290 px minimum height, so the remaining workspace space is left unused.
 
-**Repair included with this audit:** portrait canvas stretch ratio is set to `1.0`, allowing the canvas to consume the available vertical workspace. A new `tests/editor_layout_smoke.gd` checks portrait and landscape workspace fill, and CI runs it. The separate question of whether the Android layout override should also rotate the device remains open; it must be validated on hardware rather than inferred from desktop/headless behavior.
+**Repair included with this audit:** portrait canvas stretch ratio is set to `1.0`, allowing the canvas to consume the available vertical workspace. A new `tests/editor_layout_smoke.gd` checks portrait and landscape workspace fill, and CI runs it. The follow-up orientation change maps Auto / Port / Land to Godot's Android screen-orientation API. Android receives sensor, portrait, or landscape orientation requests; desktop retains the layout-preview behavior. The API mapping is covered by the layout smoke test, while actual device rotation still requires hardware validation.
 
 ## Input delay: what is and is not proven
 

@@ -135,6 +135,7 @@ var _preview_finished: bool = false
 var _anim_direction: int = 1
 var _layout_initialized: bool = false
 var _last_layout_is_land: bool = false
+var _last_requested_screen_orientation: int = -1
 
 func _ready() -> void:
 	theme = ThemeFactory.make_app_theme()
@@ -669,9 +670,30 @@ func _build_toast() -> void:
 	_toast_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_child(_toast_lbl)
 
+## Maps the saved layout choice to the corresponding mobile screen orientation.
+## Auto follows the device sensor; desktop keeps using the layout preview only.
+func _get_requested_screen_orientation() -> int:
+	match state.layout_override:
+		"portrait":
+			return DisplayServer.SCREEN_PORTRAIT
+		"landscape":
+			return DisplayServer.SCREEN_LANDSCAPE
+		_:
+			return DisplayServer.SCREEN_SENSOR
+
+func _apply_device_orientation() -> void:
+	if OS.get_name() != "Android":
+		return
+	var requested_orientation: int = _get_requested_screen_orientation()
+	if requested_orientation == _last_requested_screen_orientation:
+		return
+	DisplayServer.screen_set_orientation(requested_orientation)
+	_last_requested_screen_orientation = requested_orientation
+
 func _apply_layout_orientation() -> void:
 	if _workspace == null or _side_panel == null:
 		return
+	_apply_device_orientation()
 	var is_land: bool = (size.x > size.y)
 	if state.layout_override == "portrait":
 		is_land = false
@@ -1151,7 +1173,7 @@ func _open_top_menu() -> void:
 			{"label": "64", "value": "64"},
 		], "callback": cb_resize},
 		{"label": "Custom Resize (W×H / Anchor)...", "callback": cb_custom_resize},
-		{"type": "header", "label": "Android Layout"},
+		{"type": "header", "label": "Screen / Layout"},
 		{"type": "segment", "value": state.layout_override, "options": [
 			{"label": "Auto", "value": "auto"},
 			{"label": "Port", "value": "portrait"},
