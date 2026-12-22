@@ -740,6 +740,10 @@ func _apply_layout_orientation() -> void:
 	_last_layout_is_land = is_land
 
 	_workspace.vertical = not is_land
+	# Compact landscape has less vertical room; the timeline remains scrollable
+	# but yields height so the frame strip and inspector tabs stay on-screen.
+	if _timeline_view != null:
+		_timeline_view.custom_minimum_size.y = 88.0 if viewport_size.y < 400.0 else 116.0
 	if is_land:
 		# Scale the inspector rail with the available width while preserving
 		# enough canvas space on compact landscape phones.
