@@ -80,7 +80,7 @@ The agent replies on the issue with the result and closes it. ChatGPT can then r
 
 ## Godot-on-Android limitation
 
-The Android Godot Editor app does not automatically install a Linux-style `godot` CLI executable into Termux. The bridge checks for a CLI and reports a clear skip if none exists; it does not try to automate or control the Godot Android Editor UI. Use the Android Editor for interactive device testing, and use the bridge for device status, repository status, battery data, and any CLI checks supported by the installed environment. Godot's official Android editor is an Android app, while the documented command-line workflow expects an editor binary that can run in a terminal.
+The Android Godot Editor app does not automatically install a Linux-style `godot` CLI executable into Termux. The bridge checks for a CLI and reports a clear skip if none exists; it does not try to automate or control the Godot Android Editor UI. Use the Android Editor for interactive device testing, and use the bridge for basic platform information, repository status, and any CLI checks supported by the installed environment. Godot's official Android editor is an Android app, while the documented command-line workflow expects an editor binary that can run in a terminal.
 
 ## Recovery and troubleshooting
 
