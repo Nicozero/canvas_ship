@@ -46,16 +46,6 @@ func _build_menu() -> void:
 	eyebrow.add_theme_color_override("font_color", ThemeFactory.ACCENT)
 	heading.add_child(eyebrow)
 
-	var title := Label.new()
-	title.text = "DANKYANZ"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 46)
-	title.add_theme_color_override("font_color", Color("#f0f8ff"))
-	title.add_theme_color_override("font_shadow_color", Color("#087eaa"))
-	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 3)
-	heading.add_child(title)
-
 	var subtitle := Label.new()
 	subtitle.text = "BUILD YOUR SHIP. SHAPE THE BULLET HELL."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
