@@ -396,4 +396,18 @@ The frame duplication/duration batch passed the full Godot 4.8 workflow (run #98
 
 ## Immediate next task
 
-Add animation preview playback and onion-skin references. Playback must advance by each frame's duration ticks at the asset FPS, loop without creating history entries, and stop cleanly on editing or project replacement. Onion skin should render adjacent frames as low-opacity guides without changing the saved image or export output. Add deterministic timing tests and compositor/export parity checks. The production editor remains untouched; physical device validation remains separate.
+The animation preview batch passed the full Godot 4.8 workflow (run #1027), including all Editor v2 tests, legacy regressions, touch, responsive layout, and main-scene smoke gates.
+
+## Progress update — Animation playback and onion skin
+
+- Added transient session state for playback and onion-skin enablement; project replacement resets both.
+- Added a Play/Pause control that advances by each frame's duration ticks at the asset FPS and loops without creating history commands.
+- Cached the total animation cycle duration and per-frame preview textures to avoid repeated composition during playback.
+- Added previous/next onion-skin textures with low-opacity red/blue tints; these remain separate from the current frame and are never included in PNG export.
+- Playback stops on manual frame/layer selection, tool/color changes, canvas interaction, structural edits, duration edits, and undo/redo.
+- Fixed a playback interruption caused by programmatic duration SpinBox updates and verified canvas pointer input stops playback.
+- Added deterministic tests for duration timing, looping, cache reuse, onion opacity, export parity, and project replacement.
+
+## Immediate next task
+
+Implement a pixel-accurate canvas viewport with zoom, pan, and optional pixel grid. Pointer-to-pixel mapping must use the same transform as rendering, nearest-neighbor sampling must remain intact, and onion skins must stay aligned with the current frame. Support mouse-wheel/keyboard zoom, middle-button pan, and a touch-friendly Hand tool. Add tests for edge mapping, zoom levels, pan offsets, grid visibility thresholds, and drawing/picking after transforms. The production editor remains untouched; physical device validation remains separate.
