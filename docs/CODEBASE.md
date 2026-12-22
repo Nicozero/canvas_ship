@@ -102,4 +102,4 @@ The README states that the regression runner exits non-zero when a check fails. 
 
 ## Persistence naming
 
-Local editor state is stored at `user://dankyanz_studio_v1.json`. This filename is specific to the current DANKYANZ identity. JSON import still recognizes the previous `starforge.*` format identifiers so older development exports remain importable.
+Local editor state is stored at `user://dankyanz_studio.json`. The filename is intentionally independent of the internal schema version (currently 3). On startup, the editor falls back to `user://dankyanz_studio_v1.json` and `user://starforge_studio_v1.json`; after successfully loading either legacy file, it writes the data to the stable filename. JSON import also recognizes historical `starforge.*` format identifiers so older development exports remain importable.
