@@ -79,6 +79,12 @@ PixelCanvas is a custom Control using nearest-neighbor filtering. It maintains z
 
 PlaytestOverlay is a CanvasLayer sandbox, not the complete game runtime. It tracks its own ship movement, animation, bullets, enemies, waves and HUD state while previewing the current authored ship and gun-linked bullet visuals. Arcade, story, roguelite and online modes remain roadmap directions, not features implied by this sandbox.
 
+The sandbox currently exposes four playtest modes: Stage 01, Waves, Dummies and Free. Stage 01 is a deterministic, time-driven encounter schedule implemented in `scripts/ui/playtest_overlay.gd`, not a separate stage-data resource or the future Stage Editor. Its formations replace surviving enemies at each scheduled boundary so missed kills do not accumulate into later encounters. The final encounter is a moving boss with three health-dependent attack phases; defeating it displays the Stage Clear overlay.
+
+The playtest overlay keeps its collision model local to the sandbox. Player and regular-enemy collisions use explicit half-extents, while the boss uses a separate bounding rectangle aligned with its drawn silhouette. The debug hitbox display uses those same bounds. Gyro steering remains optional, has a neutral-position calibration step, and is independent of touch and keyboard movement.
+
+`tests/playtest_smoke.gd` covers overlay startup, touch ownership, Stage 01 formation timing and replacement, boss setup and attack-phase transitions, boss hitbox boundaries, projectile-driven boss defeat and the Stage Clear state.
+
 ## Change workflow
 
 1. Inspect state.gd before changing asset, timeline, serialization, undo/redo or rendering behavior.
