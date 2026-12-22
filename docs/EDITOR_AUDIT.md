@@ -113,7 +113,7 @@ The editor intentionally has no transient tooltip system. Control descriptions m
 
 ## Validation limitations
 
-Godot 4.8 CI confirms headless import, script compilation, regression tests, and smoke checks. A debug-only Performance Diagnostics overlay now exposes FPS, process/physics time, static memory, object/node counts, render calls/primitives, full/scoped editor sync timing, and per-view refresh duration/counts for the frame strip, timeline, inspector, canvas, and preview, plus synchronous callback duration/counts for main toolbar and context-menu actions. It provides measurements on the device but does not itself establish acceptable Android gyro calibration, touch ergonomics, frame-time performance, memory behavior, export/install correctness, or thermal behavior; those still require target-device testing.
+Godot 4.8 CI confirms headless import, script compilation, regression tests, and smoke checks. A debug-only Performance Diagnostics overlay now exposes FPS, process/physics time, static memory, object/node counts, render calls/primitives, full/scoped editor sync timing, and per-view refresh duration/counts for the frame strip, timeline, inspector, canvas, and preview. Canvas diagnostics separately report CPU composite time, texture-update time, dirty-pixel count, and incremental/full refresh totals, alongside synchronous callback duration/counts for main toolbar and context-menu actions. It provides measurements on the device but does not itself establish acceptable Android gyro calibration, touch ergonomics, frame-time performance, memory behavior, export/install correctness, or thermal behavior; those still require target-device testing.
 
 ## Decision
 

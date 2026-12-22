@@ -45,7 +45,7 @@ The updated path refreshes the edited frame and any frames sharing its cel, upda
 - The dirty-pixel compositor is regression-tested against the full renderer for normal, multiply, screen, and add blend modes, including opacity and erasing an upper-layer pixel to reveal a lower layer.
 - Frame thumbnails, onion overlays, and expanded preview refreshes are now coalesced after rapid pixel edits; timeline indicators and undo/redo availability remain immediate.
 - Measure CPU recomposition and GPU upload costs separately on the target Android device. Godot's `ImageTexture.update(image)` avoids reallocating texture storage when dimensions/format are unchanged, but it still replaces the texture image; it is not a partial-rectangle upload API. CPU work is now dirty-pixel scoped, while texture upload remains full-image.
-- Rapid-tap coverage now verifies twelve separate sparse undo transactions, incremental composite parity with the full renderer, and linked-exposure consistency. Cancellation/rollback and target-device texture-upload timing remain to be validated.
+- Rapid-tap coverage verifies twelve separate sparse undo transactions, incremental composite parity with the full renderer, and linked-exposure consistency. The debug Performance Diagnostics overlay separates CPU composition time from `ImageTexture.update()` time and reports dirty-pixel and refresh counts (including symmetry copies), allowing target-device profiling to identify the remaining bottleneck. Cancellation/rollback and actual Android timing remain to be validated.
 
 ## Licensing and porting boundary
 
