@@ -39,6 +39,7 @@ var _undo_button: Button
 var _redo_button: Button
 var _add_frame_button: Button
 var _add_layer_button: Button
+var _export_button: Button
 var _profile_label: Label
 var _id_sequence: int = 0
 
@@ -95,6 +96,10 @@ func get_add_frame_button() -> Button:
 
 func get_add_layer_button() -> Button:
 	return _add_layer_button
+
+
+func get_export_button() -> Button:
+	return _export_button
 
 
 func get_tool_button(tool_id: String) -> Button:
@@ -191,6 +196,9 @@ func _build_header() -> void:
 	_redo_button = _make_button("Redo", Vector2(68, 44))
 	_redo_button.pressed.connect(_on_redo_pressed)
 	row.add_child(_redo_button)
+	_export_button = _make_button("Export", Vector2(82, 44))
+	_export_button.pressed.connect(_on_export_pressed)
+	row.add_child(_export_button)
 
 
 func _build_toolbar() -> void:
@@ -622,3 +630,47 @@ func _make_document_id(asset: RefCounted, prefix: String) -> String:
 			"cel":
 				collision = (asset.get("cel_contents") as Dictionary).has(candidate)
 	return candidate
+
+
+
+## Exports the selected frame through the same compositor used by the canvas preview.
+func export_active_frame(path: String) -> Error:
+	if session == null or path.is_empty():
+		return ERR_INVALID_PARAMETER
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return ERR_INVALID_PARAMETER
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	if frame_index < 0:
+		return ERR_INVALID_PARAMETER
+	var directory_path: String = path.get_base_dir()
+	if not directory_path.is_empty():
+		var directory_error: Error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory_path))
+		if directory_error != OK and directory_error != ERR_ALREADY_EXISTS:
+			return directory_error
+	var export_error: Error = int(_compositor.call("export_frame_png", path, asset, frame_index))
+	if export_error == OK and _status_label != null:
+		_status_label.text = "EXPORTED · %s" % path.get_file()
+	return export_error
+
+
+func get_default_export_path() -> String:
+	if session == null:
+		return ""
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	if asset == null or frame_index < 0:
+		return ""
+	return "user://editor_v2_exports/%s_frame_%03d.png" % [
+		str(asset.get("id")),
+		frame_index + 1,
+	]
+
+
+func _on_export_pressed() -> void:
+	var export_path: String = get_default_export_path()
+	if export_path.is_empty():
+		return
+	var export_error: Error = export_active_frame(export_path)
+	if export_error != OK and _status_label != null:
+		_status_label.text = "EXPORT FAILED · %d" % int(export_error)
