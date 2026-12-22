@@ -45,6 +45,7 @@ func _verify_playback_and_onion_skin() -> void:
 
 	_expect(session.call("select_frame", "frame_b"), "middle frame can be selected")
 	var onion_button: Button = workspace.call("get_onion_skin_button") as Button
+	onion_button.button_pressed = true
 	onion_button.pressed.emit()
 	_expect(bool(session.get("onion_skin_enabled")), "Onion button enables transient session state")
 	var previous_overlay: TextureRect = workspace.call("get_onion_previous_texture") as TextureRect
@@ -66,11 +67,13 @@ func _verify_playback_and_onion_skin() -> void:
 	var exported: Image = Image.load_from_file(EXPORT_PATH)
 	_expect(exported.get_data() == expected_current.get_data(), "onion overlays never contaminate exported pixels")
 
+	onion_button.button_pressed = false
 	onion_button.pressed.emit()
 	_expect(not bool(session.get("onion_skin_enabled")), "Onion button disables the overlay state")
 	_expect(not previous_overlay.visible and not next_overlay.visible, "disabling onion skin hides both references")
 
 	var play_button: Button = workspace.call("get_play_button") as Button
+	play_button.button_pressed = true
 	play_button.pressed.emit()
 	_expect(bool(session.get("is_playing")) and play_button.text == "Pause", "Play starts transient playback")
 	workspace.call("_process", 0.249)
@@ -87,6 +90,7 @@ func _verify_playback_and_onion_skin() -> void:
 	_expect(session.call("select_frame", "frame_c"), "manual frame selection succeeds")
 	_expect(not bool(session.get("is_playing")) and play_button.text == "Play", "manual frame selection stops playback")
 	session.call("set_tool", "pick")
+	play_button.button_pressed = true
 	play_button.pressed.emit()
 	_expect(bool(session.get("is_playing")), "playback can restart after selection")
 	_emit_mouse_click(canvas, _canvas_position(canvas, 0, 0))
