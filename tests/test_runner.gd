@@ -1751,7 +1751,7 @@ func test_incremental_frame_pixel_composite_matches_full_render() -> bool:
 		var expected: Image = state.render_asset_frame_image(asset, 0, false)
 		for y in range(expected.get_height()):
 			for x in range(expected.get_width()):
-				_expect(incremental.get_pixel(x, y).is_equal_approx(expected.get_pixel(x, y)), "%s incremental composite matches full render at %d,%d" % [blend_mode, x, y])
+				_expect(incremental.get_pixel(x, y).is_equal_approx(expected.get_pixel(x, y)), "%s incremental composite at %d,%d: got %s expected %s" % [blend_mode, x, y, str(incremental.get_pixel(x, y)), str(expected.get_pixel(x, y))])
 		top_pixels["3,3"] = "#80ff0000"
 		top_pixels["4,4"] = "#ffffffff"
 	state.init_defaults()
