@@ -335,4 +335,17 @@ The project persistence and export batch passed the full Godot 4.8 workflow (run
 
 ## Immediate next task
 
-Implement the currently visible Fill and Pick tools as real canvas operations. Use a reversible fill command, constrain flood fill to the active layer/cel, route color sampling through the active frame, and add deterministic tests for undo/redo and linked-cel behavior before enabling these tools in the toolbar. The production editor remains untouched; physical device validation remains separate.
+The Fill/Pick batch passed the full Godot 4.8 workflow (run #898). Four-connected fill, linked exposure updates, Make Unique isolation, color picking, selected-color brush drawing, and the pre-existing session/tool contract all pass.
+
+## Progress update — Fill, Pick, and active color
+
+- Added a reversible four-connected PixelFillCommand using packed linear-index queues and visited storage to keep allocations bounded.
+- Fill operates on the active layer exposure only; shared exposures update together by stable cel identity, while Make Unique isolates them.
+- Pick samples the visible composited frame, updates transient EditorSession.active_color, and synchronizes the toolbar ColorPickerButton.
+- Brush strokes now use the active session color instead of a hard-coded white value.
+- Added command-level coverage for fill bounds, no-op fills, undo/redo, shared-cel propagation, and post-Make-Unique isolation; canvas smoke verifies Pick/Brush/Fill through gui_input.
+- Preserved the extensible EditorSession.set_tool contract; tools not yet implemented by the canvas router remain selectable by the session but are not exposed in the current toolbar.
+
+## Immediate next task
+
+Implement Make Unique as a reversible command and expose it in the layer/timeline workspace. The command must detach only the selected frame/layer exposure, preserve all other references, and restore the original shared ID on undo. Test redo identity, orphan cleanup, and fill/brush edits after detachment. The production editor remains untouched; physical device validation remains separate.
