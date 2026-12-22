@@ -568,6 +568,8 @@ func link_active_cel_to_frame(source_idx: int) -> bool:
 	if layer.is_empty():
 		return false
 	var layer_id: String = str(layer.get("id", ""))
+	if bool(layer.get("locked", false)):
+		return false
 	var source_content_id: String = _get_cel_content_id(asset, source_idx, layer_id)
 	var target_content_id: String = _get_cel_content_id(asset, active_frame_idx, layer_id)
 	if source_content_id.is_empty() or source_content_id == target_content_id:
@@ -587,6 +589,8 @@ func share_active_cel_with_frames(target_indices: Array[int]) -> int:
 		return 0
 	var layer: Dictionary = get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
+	if bool(layer.get("locked", false)):
+		return 0
 	var source_content_id: String = _get_cel_content_id(asset, active_frame_idx, layer_id)
 	if source_content_id.is_empty():
 		return 0
@@ -628,7 +632,7 @@ func make_active_cel_unique() -> bool:
 	ensure_frame_layers(asset)
 	var layer: Dictionary = get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
-	if not is_cel_linked(asset, active_frame_idx, layer_id):
+	if bool(layer.get("locked", false)) or not is_cel_linked(asset, active_frame_idx, layer_id):
 		return false
 	var independent_pixels: Dictionary = _resolve_cel_map(asset, active_frame_idx, layer_id).duplicate(true)
 	push_undo()
