@@ -27,6 +27,7 @@ const SYNC_INSPECTOR := StudioState.UI_INSPECTOR
 const SYNC_CANVAS := StudioState.UI_CANVAS
 const SYNC_PREVIEW := StudioState.UI_PREVIEW
 const SYNC_LAYOUT := StudioState.UI_LAYOUT
+const SYNC_FRAME_STRIP_PIXELS := StudioState.UI_FRAME_STRIP_PIXELS
 
 const TOOL_ITEMS: Array = [
 	{"id": "brush", "label": "Draw"},
@@ -738,6 +739,11 @@ func _flush_queued_sync_domains() -> void:
 		_sync_obj_bar()
 	if (domains & SYNC_FRAME_STRIP) != 0:
 		_rebuild_frame_strip()
+	if (domains & SYNC_FRAME_STRIP_PIXELS) != 0:
+		_asset_thumbnail_cache.clear()
+		_inspector_structure_signature = ""
+		_frame_strip_view.clear_thumbnail_cache()
+		_frame_strip_view.refresh_all_thumbnails()
 	if (domains & SYNC_TIMELINE) != 0:
 		_rebuild_timeline()
 	if (domains & SYNC_INSPECTOR) != 0:
