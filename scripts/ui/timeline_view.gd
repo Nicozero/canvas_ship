@@ -194,8 +194,6 @@ func rebuild() -> void:
 				var component_frame_index: int = state.get_placed_component_frame_index(placed_slot, frame_index, component_frames.size())
 				component_cell.text = str(component_frame_index + 1)
 				component_cell.custom_minimum_size = Vector2(44, 40)
-				var animation_mode: String = str(placed_slot.get("animation_mode", "sync"))
-				var frame_offset: int = int(placed_slot.get("frame_offset", 0))
 				ThemeFactory.style_button(component_cell, placed_id == state.selected_placed_id and frame_index == state.active_frame_idx, ThemeFactory.WARN, 11, 1, 1)
 				component_cell.pressed.connect(func() -> void:
 					if on_component_frame_selected.is_valid():
