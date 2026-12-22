@@ -144,8 +144,59 @@ var _anim_direction: int = 1
 var _layout_initialized: bool = false
 var _last_layout_is_land: bool = false
 var _last_requested_screen_orientation: int = -1
+var _startup_status: Label
+var _startup_progress: ProgressBar
 
 func _ready() -> void:
+	_show_startup_overlay()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	await _initialize_editor()
+
+func _show_startup_overlay() -> void:
+	var loading_layer := CanvasLayer.new()
+	loading_layer.name = "StartupLoadingLayer"
+	loading_layer.layer = 200
+	add_child(loading_layer)
+
+	var shade := ColorRect.new()
+	shade.color = ThemeFactory.BG_ROOT
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading_layer.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	loading_layer.add_child(center)
+
+	var body := VBoxContainer.new()
+	body.custom_minimum_size.x = 280.0
+	body.add_theme_constant_override("separation", 10)
+	center.add_child(body)
+
+	var title := ThemeFactory.make_label("DANKYANZ", 24, ThemeFactory.ACCENT)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(title)
+
+	_startup_status = ThemeFactory.make_label("PREPARING EDITOR...", 11, ThemeFactory.TEXT_DIM)
+	_startup_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(_startup_status)
+
+	_startup_progress = ProgressBar.new()
+	_startup_progress.min_value = 0.0
+	_startup_progress.max_value = 100.0
+	_startup_progress.value = 5.0
+	_startup_progress.show_percentage = false
+	body.add_child(_startup_progress)
+
+func _set_startup_progress(value: float, status_text: String) -> void:
+	if _startup_progress != null and is_instance_valid(_startup_progress):
+		_startup_progress.value = clampf(value, 0.0, 100.0)
+	if _startup_status != null and is_instance_valid(_startup_status):
+		_startup_status.text = status_text
+
+func _initialize_editor() -> void:
+	_set_startup_progress(12.0, "LOADING PROJECT...")
 	theme = ThemeFactory.make_app_theme()
 	state = StudioState.new()
 	_save_timer = Timer.new()
@@ -171,19 +222,52 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
+	_set_startup_progress(28.0, "BUILDING EDITOR...")
 	_init_overlays()
 	_build_ui()
 	_setup_performance_overlay()
 	resized.connect(_apply_layout_orientation)
 	_apply_layout_orientation()
-	# Let nested Containers complete their deferred sorting before the first
-	# expensive view rebuild. Template loading used to trigger a second sync
-	# after startup layout had settled, masking this cold-start ordering issue.
-	await get_tree().process_frame
+
+	# Give the base workspace a frame to render before building expensive
+	# thumbnails and rebuilding the timeline/inspector views.
+	_set_startup_progress(45.0, "PREPARING WORKSPACE...")
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
-	_sync_all()
+
+	_set_startup_progress(55.0, "LOADING FRAME STRIP...")
+	_sync_header()
+	_sync_radials()
+	_sync_obj_bar()
+	_rebuild_frame_strip()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	_set_startup_progress(72.0, "BUILDING TIMELINE...")
+	_rebuild_timeline()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	_set_startup_progress(86.0, "BUILDING INSPECTOR...")
+	_rebuild_inspector()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+
+	_set_startup_progress(96.0, "RENDERING CANVAS...")
+	_pixel_canvas.refresh_textures()
+	_refresh_preview_texture()
+	_apply_layout_orientation()
+	_set_startup_progress(100.0, "READY")
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var loading_layer: Node = get_node_or_null("StartupLoadingLayer")
+	if loading_layer != null:
+		loading_layer.queue_free()
 
 ## Captures pointer input before Control GUI routing.
 ## The corresponding button callback records input-to-handler latency.
