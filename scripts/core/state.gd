@@ -618,6 +618,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			var lid: String = str((l as Dictionary).get("id", ""))
 			if not lid.is_empty() and (not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY):
 				fl[lid] = {}
+	_ensure_cel_content_store(asset)
 
 # ---------- UNDO / REDO ----------
 func push_undo() -> void:
