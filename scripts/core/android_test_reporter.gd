@@ -206,10 +206,17 @@ func _resolve_report_dir() -> void:
 
 
 func _ensure_dir(path: String) -> bool:
-	if DirAccess.dir_exists_absolute(path):
-		return true
-	var error: Error = DirAccess.make_dir_recursive_absolute(path)
-	return error == OK or error == ERR_ALREADY_EXISTS
+	if not DirAccess.dir_exists_absolute(path):
+		var error: Error = DirAccess.make_dir_recursive_absolute(path)
+		if error != OK and error != ERR_ALREADY_EXISTS:
+			return false
+	var probe_path: String = path.path_join(".android_report_write_test")
+	var probe: FileAccess = FileAccess.open(probe_path, FileAccess.WRITE)
+	if probe == null:
+		return false
+	probe.close()
+	DirAccess.remove_absolute(probe_path)
+	return true
 
 
 func _record_steady(frame_ms: float) -> void:
