@@ -41,9 +41,9 @@ The updated path refreshes the edited frame and any frames sharing its cel, upda
 
 ## Remaining work
 
-- Add measured dirty-rectangle composition to `AssetRenderer` so the CPU composite work can be bounded to changed pixels and relevant layer regions.
-- Keep a persistent destination image for the active frame and avoid recreating layer images for every visual refresh.
-- Measure upload and composition costs separately on the target Android device. Godot's `ImageTexture.update(image)` avoids reallocating texture storage when dimensions/format are unchanged, but it still replaces the texture image; it is not a partial-rectangle upload API.
+- The active canvas now keeps a persistent composite `Image` and recomposes only changed pixel coordinates across visible layers for ordinary drawing edits. Full-frame rendering remains the fallback for context changes and mounted-component transforms.
+- The dirty-pixel compositor is regression-tested against the full renderer for normal, multiply, screen, and add blend modes, including opacity and erasing an upper-layer pixel to reveal a lower layer.
+- Measure CPU recomposition and GPU upload costs separately on the target Android device. Godot's `ImageTexture.update(image)` avoids reallocating texture storage when dimensions/format are unchanged, but it still replaces the texture image; it is not a partial-rectangle upload API. CPU work is now dirty-pixel scoped, while texture upload remains full-image.
 - Add tests for cancel/rollback, rapid taps, linked-cel edits, and multi-layer blend modes before changing the render cache model.
 
 ## Licensing and porting boundary
