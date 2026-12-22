@@ -109,14 +109,7 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-layout.log; then
             exit 1
           fi
-          grep -Eq '^Editor layout smoke: 0 failed        run: |
-          set -euo pipefail
-          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
-            exit 1
-          fi
- editor-layout.log
-
+          grep -Eq '^Editor layout smoke: 0 failed$' editor-layout.log
       - name: Smoke test main scene
         run: |
           set -euo pipefail
