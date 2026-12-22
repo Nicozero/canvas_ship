@@ -492,12 +492,6 @@ func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 	var wall_fps: float = float(_frame_count) / elapsed if elapsed > 0.0 else 0.0
 	var min_fps: float = 1000.0 / _frame_max_ms if _frame_max_ms > 0.0 else 0.0
 	var max_fps: float = 1000.0 / _frame_min_ms if _frame_min_ms < INF else 0.0
-	var stale_files: Array = payload.get("stale_screenshots", [])
-	if not stale_files.is_empty():
-		report += "\n## Stale screenshots from unvisited scenes\n\n"
-		for filename: String in stale_files:
-			report += "- %s\n" % filename
-		report += "\nThese files were left untouched; they are not evidence from this run.\n"
 	var errors: Array = logs.get("errors", [])
 	var warnings: Array = logs.get("warnings", [])
 	var error_count: int = errors.size() + int(logs.get("dropped_errors", 0))
@@ -666,6 +660,12 @@ func _build_markdown(payload: Dictionary, steady: Dictionary, logs: Dictionary) 
 			str(capture.get("resolution", "")), float(capture.get("capture_ms", 0.0)),
 			str(capture.get("screenshot", ""))
 		]
+	var stale_files: Array = payload.get("stale_screenshots", [])
+	if not stale_files.is_empty():
+		report += "\n## Stale screenshots from unvisited scenes\n\n"
+		for filename: String in stale_files:
+			report += "- %s\n" % filename
+		report += "\nThese files were left untouched; they are not evidence from this run.\n"
 	var errors: Array = logs.get("errors", [])
 	var warnings: Array = logs.get("warnings", [])
 	if not errors.is_empty():
