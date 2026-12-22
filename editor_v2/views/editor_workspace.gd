@@ -740,7 +740,7 @@ func _apply_responsive_layout() -> void:
 
 	_workspace.vertical = portrait
 	if portrait:
-		_side_panel.custom_minimum_size = Vector2(0, 84 if compact_portrait else 208)
+		_side_panel.custom_minimum_size = Vector2(0, 84 if compact_portrait else 332)
 		_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_side_panel.size_flags_vertical = Control.SIZE_FILL
 		_canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
