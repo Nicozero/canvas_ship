@@ -782,19 +782,26 @@ func _build_layers_list() -> void:
 		var linked_source_id: String = str(active_frame_links.get(layer_id, "")) if cel_linked else ""
 		var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if cel_linked else -1
 		var picking_this_layer: bool = (_cel_link_pick_layer_id == layer_id)
-		link_b.text = "✓" if cel_linked else "⛓"
-		link_b.tooltip_text = "Tap the linked frame to unlink, or another frame to relink" if cel_linked else "Choose a frame thumbnail to link this cel"
-		link_b.custom_minimum_size = Vector2(36, 38)
+		link_b.text = "Unique" if cel_linked else "Share…"
+		link_b.tooltip_text = "Make this frame independent while preserving its pixels" if cel_linked else "Share this cel with another frame"
+		link_b.custom_minimum_size = Vector2(62, 38)
 		ThemeFactory.style_button(link_b, picking_this_layer, ThemeFactory.ACCENT, 13, 2, 2)
 		link_b.pressed.connect(func() -> void:
 			state.active_layer_idx = i
-			_cel_link_pick_layer_id = "" if picking_this_layer else layer_id
+			if cel_linked:
+				_cel_link_pick_layer_id = ""
+				if state.make_active_cel_unique():
+					_show_toast("Cel made unique; artwork preserved.")
+				else:
+					_show_toast("Could not make this cel unique.")
+			else:
+				_cel_link_pick_layer_id = "" if picking_this_layer else layer_id
+				if _cel_link_pick_layer_id == layer_id:
+					_show_toast("Choose a frame to share this cel with.")
+				else:
+					_show_toast("Cel sharing cancelled.")
 			_rebuild_frame_strip()
 			_rebuild_inspector()
-			if _cel_link_pick_layer_id == layer_id:
-				_show_toast("Tap a frame thumbnail to link or unlink this layer cel.")
-			else:
-				_show_toast("Frame linking cancelled.")
 		)
 		hb.add_child(link_b)
 
@@ -1374,7 +1381,7 @@ func _on_frame_strip_pressed(frame_index: int) -> void:
 		_show_toast("Frame linking cancelled.")
 	elif not linked_source_id.is_empty() and clicked_frame_id == linked_source_id:
 		if state.unlink_active_cel():
-			_show_toast("Cel unlinked and cleared.")
+			_show_toast("Cel made unique; artwork preserved.")
 		else:
 			_show_toast("Could not unlink this cel.")
 	elif state.link_active_cel_to_frame(frame_index):
