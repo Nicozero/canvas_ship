@@ -1467,6 +1467,12 @@ func test_state_queries_do_not_mutate_editor_selection() -> bool:
 	var selected_layer: Dictionary = state.get_active_layer_dict(asset)
 	_expect(not selected_layer.is_empty(), "layer query safely resolves an out-of-range selection")
 	_expect(state.active_layer_idx == 999, "layer query does not rewrite the stored selection")
+	var malformed_asset: Dictionary = {"layers": [], "frames": []}
+	_expect(state.get_active_layer_dict(malformed_asset).is_empty(), "empty layer data is rejected without normalization")
+	_expect((malformed_asset["layers"] as Array).is_empty(), "layer query leaves malformed source arrays unchanged")
+	_expect(state.get_active_frame_dict(malformed_asset).is_empty(), "empty frame data is rejected without normalization")
+	_expect((malformed_asset["frames"] as Array).is_empty(), "frame query leaves malformed source arrays unchanged")
+
 	state.active_frame_idx = 999
 	var selected_frame: Dictionary = state.get_active_frame_dict(asset)
 	_expect(not selected_frame.is_empty(), "frame query safely resolves an out-of-range playhead")
@@ -1497,6 +1503,8 @@ func test_state_snapshot_rejects_malformed_payloads() -> bool:
 	var before: Dictionary = state.get_active_asset().duplicate(true)
 	state._apply_snapshot({})
 	state._apply_snapshot({"data": []})
+	state._apply_snapshot({"data": {}})
+	state._apply_snapshot({"data": {"layers": [], "frames": []}})
 	state._apply_snapshot({"is_slot": true, "data": before})
 	state._apply_snapshot({"profile_id": "missing_profile", "data": before})
 	_expect(state.get_active_asset() == before, "malformed or stale snapshots do not mutate the active asset")
