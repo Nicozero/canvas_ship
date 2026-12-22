@@ -16,6 +16,7 @@ func _ready() -> void:
 		return
 	_studio_state = StudioState.new()
 	_playtest = PlaytestOverlay.new()
+	_playtest.exit_button_text = "← Menu"
 	add_child(_playtest)
 	_playtest.setup(_studio_state)
 	_playtest.exited.connect(_return_to_menu)
