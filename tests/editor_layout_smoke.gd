@@ -61,6 +61,8 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 	var workspace_rect: Rect2 = workspace.get_global_rect()
 	var canvas_rect: Rect2 = canvas_host.get_global_rect()
 	var side_rect: Rect2 = side_panel.get_global_rect()
+	if viewport_size.x < 600:
+		_print_minimum_tree(side_panel, 0)
 	var viewport_rect: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
 	_expect(viewport_rect.encloses(canvas_rect), "%s canvas stays inside the viewport at %s" % [orientation, viewport_size])
 	_expect(viewport_rect.encloses(side_rect), "%s inspector stays inside the viewport at %s" % [orientation, viewport_size])
@@ -129,3 +131,13 @@ func _verify_context_menu_bounds(viewport_size: Vector2i) -> void:
 
 func _noop() -> void:
 	pass
+
+
+func _print_minimum_tree(node: Control, depth: int) -> void:
+	print("MIN %s%s class=%s size=%s combined=%s custom=%s" % [
+		"  ".repeat(depth), node.name, node.get_class(), node.size,
+		node.get_combined_minimum_size(), node.custom_minimum_size
+	])
+	for child in node.get_children():
+		if child is Control:
+			_print_minimum_tree(child as Control, depth + 1)
