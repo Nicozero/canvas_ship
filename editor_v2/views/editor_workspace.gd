@@ -7,6 +7,7 @@ signal document_changed
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
+const ProjectCompositorScript = preload("res://editor_v2/services/project_compositor.gd")
 const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
 const CanvasGridOverlayScript = preload("res://editor_v2/views/canvas_grid_overlay.gd")
 const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
@@ -14,6 +15,8 @@ const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_comman
 const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
 const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_flag_command.gd")
 const SetLayerPropertyCommandScript = preload("res://editor_v2/commands/set_layer_property_command.gd")
+const SetMountedComponentPositionCommandScript = preload("res://editor_v2/commands/set_mounted_component_position_command.gd")
+const SetMountedComponentOverrideCommandScript = preload("res://editor_v2/commands/set_mounted_component_override_command.gd")
 const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_command.gd")
 const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
 const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
@@ -32,6 +35,7 @@ const TOOL_DEFINITIONS: Array[Dictionary] = [
 var session: RefCounted
 var history: RefCounted
 var _compositor: RefCounted = AssetCompositorScript.new()
+var _project_compositor: RefCounted = ProjectCompositorScript.new()
 var _canvas_input: RefCounted = CanvasInputControllerScript.new()
 
 var _root_vbox: VBoxContainer
@@ -70,6 +74,16 @@ var _updating_duration_spin: bool = false
 var _playback_elapsed_seconds: float = 0.0
 var _playback_cycle_duration: float = 0.0
 var _frame_texture_cache: Dictionary = {}
+var _mounted_component_list: VBoxContainer
+var _mounted_component_empty_label: Label
+var _mounted_component_inspector: VBoxContainer
+var _mounted_component_context_label: Label
+var _mounted_component_x_spinbox: SpinBox
+var _mounted_component_y_spinbox: SpinBox
+var _mounted_component_override_button: Button
+var _updating_mounted_component_inspector: bool = false
+var _mounted_component_signature: String = ""
+var _mounted_component_buttons: Dictionary = {}
 var _layer_list: VBoxContainer
 var _layer_name_edit: LineEdit
 var _layer_opacity_spinbox: SpinBox
@@ -249,6 +263,14 @@ func get_onion_next_texture() -> TextureRect:
 
 func get_layer_button(layer_id: String) -> Button:
 	return _layer_buttons.get(layer_id) as Button
+
+
+func get_mounted_component_button(instance_id: String) -> Button:
+	return _mounted_component_buttons.get(instance_id) as Button
+
+
+func get_project_compositor() -> RefCounted:
+	return _project_compositor
 
 
 func get_layer_menu_button(layer_id: String) -> MenuButton:
@@ -549,6 +571,67 @@ func _build_workspace() -> void:
 	side_column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	side_column.add_theme_constant_override("separation", 6)
 	_side_scroll.add_child(side_column)
+
+	var mounted_heading: HBoxContainer = HBoxContainer.new()
+	mounted_heading.add_theme_constant_override("separation", 4)
+	side_column.add_child(mounted_heading)
+	var mounted_title: Label = ThemeFactory.make_label("MOUNTED COMPONENTS", 12, ThemeFactory.TEXT_DIM)
+	mounted_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mounted_heading.add_child(mounted_title)
+	_mounted_component_list = VBoxContainer.new()
+	_mounted_component_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_mounted_component_list.add_theme_constant_override("separation", 4)
+	side_column.add_child(_mounted_component_list)
+	_mounted_component_empty_label = ThemeFactory.make_label("No mounted components", 11, ThemeFactory.TEXT_MUTED)
+	_mounted_component_list.add_child(_mounted_component_empty_label)
+	_mounted_component_inspector = VBoxContainer.new()
+	_mounted_component_inspector.add_theme_constant_override("separation", 4)
+	_mounted_component_inspector.visible = false
+	side_column.add_child(_mounted_component_inspector)
+	var component_inspector_title: Label = ThemeFactory.make_label("COMPONENT ANCHOR", 11, ThemeFactory.TEXT_DIM)
+	_mounted_component_inspector.add_child(component_inspector_title)
+	_mounted_component_context_label = ThemeFactory.make_label("SHARED LIBRARY", 10, ThemeFactory.TEXT_MUTED)
+	_mounted_component_inspector.add_child(_mounted_component_context_label)
+	var component_x_row: HBoxContainer = HBoxContainer.new()
+	component_x_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(component_x_row)
+	var component_x_label: Label = ThemeFactory.make_label("X", 10, ThemeFactory.TEXT_MUTED)
+	component_x_label.custom_minimum_size = Vector2(32, 40)
+	component_x_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	component_x_row.add_child(component_x_label)
+	_mounted_component_x_spinbox = SpinBox.new()
+	_mounted_component_x_spinbox.min_value = -4096.0
+	_mounted_component_x_spinbox.max_value = 4096.0
+	_mounted_component_x_spinbox.step = 1.0
+	_mounted_component_x_spinbox.custom_minimum_size = Vector2(0, 40)
+	_mounted_component_x_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_x_spinbox.focus_mode = Control.FOCUS_ALL
+	_mounted_component_x_spinbox.value_changed.connect(_on_mounted_component_x_changed)
+	component_x_row.add_child(_mounted_component_x_spinbox)
+	var component_y_row: HBoxContainer = HBoxContainer.new()
+	component_y_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(component_y_row)
+	var component_y_label: Label = ThemeFactory.make_label("Y", 10, ThemeFactory.TEXT_MUTED)
+	component_y_label.custom_minimum_size = Vector2(32, 40)
+	component_y_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	component_y_row.add_child(component_y_label)
+	_mounted_component_y_spinbox = SpinBox.new()
+	_mounted_component_y_spinbox.min_value = -4096.0
+	_mounted_component_y_spinbox.max_value = 4096.0
+	_mounted_component_y_spinbox.step = 1.0
+	_mounted_component_y_spinbox.custom_minimum_size = Vector2(0, 40)
+	_mounted_component_y_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_y_spinbox.focus_mode = Control.FOCUS_ALL
+	_mounted_component_y_spinbox.value_changed.connect(_on_mounted_component_y_changed)
+	component_y_row.add_child(_mounted_component_y_spinbox)
+	_mounted_component_override_button = _make_button("Make Unique", Vector2(0, 44))
+	_mounted_component_override_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_override_button.pressed.connect(_on_mounted_component_override_pressed)
+	_mounted_component_inspector.add_child(_mounted_component_override_button)
+
+	var mounted_separator: HSeparator = HSeparator.new()
+	side_column.add_child(mounted_separator)
 	var layer_heading: HBoxContainer = HBoxContainer.new()
 	layer_heading.add_theme_constant_override("separation", 4)
 	side_column.add_child(layer_heading)
@@ -799,6 +882,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection(asset)
+	_refresh_mounted_component_inspector(asset)
 	var active_frame_index: int = int(session.call("get_active_frame_index"))
 	var active_layer_id: String = str(session.get("active_layer_id"))
 	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
@@ -1025,7 +1109,11 @@ func _get_frame_texture(asset: RefCounted, frame_index: int) -> Texture2D:
 	var cache_key: String = "%s|%s" % [str(session.get("active_profile_id")), frame_id]
 	if _frame_texture_cache.has(cache_key):
 		return _frame_texture_cache[cache_key] as Texture2D
-	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
+	var project: RefCounted = session.get("project") as RefCounted
+	var profile_id: String = str(session.get("active_profile_id"))
+	var image: Image = _project_compositor.call("render_project_frame", project, profile_id, frame_index) as Image
+	if image == null:
+		image = _compositor.call("render_frame", asset, frame_index) as Image
 	if image == null:
 		return null
 	var texture: Texture2D = ImageTexture.create_from_image(image)
@@ -1208,6 +1296,138 @@ func _on_tool_pressed(tool_id: String) -> void:
 
 func _on_frame_pressed(frame_id: String) -> void:
 	session.call("select_frame", frame_id)
+
+
+func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
+	var project: RefCounted = session.get("project") as RefCounted
+	var profile_id: String = str(session.get("active_profile_id"))
+	var slots: Array = asset.get("placed_slots")
+	var signature_parts: Array[String] = []
+	for raw_slot in slots:
+		if typeof(raw_slot) != TYPE_DICTIONARY:
+			continue
+		var slot: Dictionary = raw_slot
+		var instance_id: String = str(slot.get("id", ""))
+		var slot_type: String = str(slot.get("slot_type", ""))
+		var item_id: String = str(slot.get("item_id", ""))
+		var resolved_asset: RefCounted = null
+		var has_override: bool = false
+		if project != null and not instance_id.is_empty():
+			resolved_asset = project.call("resolve_mounted_asset", profile_id, instance_id) as RefCounted
+			has_override = bool(project.call("has_mounted_override", profile_id, instance_id))
+		var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else item_id
+		signature_parts.append("%s:%s:%s:%s:%s" % [instance_id, slot_type, item_id, source_name, has_override])
+	var signature: String = ";".join(signature_parts)
+	if signature != _mounted_component_signature:
+		_mounted_component_signature = signature
+		for child in _mounted_component_list.get_children():
+			if child != _mounted_component_empty_label:
+				child.queue_free()
+		_mounted_component_buttons.clear()
+		_mounted_component_empty_label.visible = slots.is_empty()
+		for raw_slot in slots:
+			if typeof(raw_slot) != TYPE_DICTIONARY:
+				continue
+			var slot: Dictionary = raw_slot
+			var instance_id: String = str(slot.get("id", ""))
+			if instance_id.is_empty():
+				continue
+			var slot_type: String = str(slot.get("slot_type", "component"))
+			var resolved_asset: RefCounted = project.call("resolve_mounted_asset", profile_id, instance_id) as RefCounted if project != null else null
+			var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else str(slot.get("item_id", "Missing Component"))
+			var button: Button = _make_button("%s · %s" % [source_name, slot_type.capitalize()], Vector2(0, 44))
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.toggle_mode = true
+			button.pressed.connect(_on_mounted_component_selected.bind(instance_id))
+			_mounted_component_list.add_child(button)
+			_mounted_component_buttons[instance_id] = button
+
+	var selected_instance_id: String = str(session.get("selected_instance_id"))
+	for instance_id_variant in _mounted_component_buttons.keys():
+		var instance_id: String = str(instance_id_variant)
+		var button: Button = _mounted_component_buttons[instance_id] as Button
+		var selected: bool = instance_id == selected_instance_id
+		if button.button_pressed != selected:
+			button.button_pressed = selected
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
+
+	var selected_slot: Dictionary = {}
+	if project != null and not selected_instance_id.is_empty():
+		selected_slot = project.call("get_mounted_slot", profile_id, selected_instance_id) as Dictionary
+	var has_selected_component: bool = not selected_slot.is_empty() and asset.call("has_placed_slot", selected_instance_id)
+	_mounted_component_inspector.visible = has_selected_component
+	_updating_mounted_component_inspector = true
+	if has_selected_component:
+		var position: Vector2i = asset.call("get_placed_slot_position", selected_instance_id)
+		_mounted_component_x_spinbox.set_value_no_signal(float(position.x))
+		_mounted_component_y_spinbox.set_value_no_signal(float(position.y))
+		var has_override: bool = bool(project.call("has_mounted_override", profile_id, selected_instance_id))
+		var resolved_asset: RefCounted = project.call("resolve_mounted_asset", profile_id, selected_instance_id) as RefCounted
+		var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else str(selected_slot.get("item_id", "Component"))
+		_mounted_component_context_label.text = "%s · %s" % [
+			"INSTANCE OVERRIDE" if has_override else "SHARED LIBRARY",
+			source_name
+		]
+		_mounted_component_override_button.text = "Use Shared" if has_override else "Make Unique"
+	else:
+		_mounted_component_x_spinbox.set_value_no_signal(0.0)
+		_mounted_component_y_spinbox.set_value_no_signal(0.0)
+		_mounted_component_context_label.text = "Select a mounted component"
+		_mounted_component_override_button.text = "Make Unique"
+		_mounted_component_override_button.disabled = true
+	_updating_mounted_component_inspector = false
+	_mounted_component_override_button.disabled = not has_selected_component
+
+
+func _on_mounted_component_selected(instance_id: String) -> void:
+	if session != null:
+		session.call("select_instance", instance_id)
+
+
+func _on_mounted_component_x_changed(_value: float) -> void:
+	_commit_mounted_component_position()
+
+
+func _on_mounted_component_y_changed(_value: float) -> void:
+	_commit_mounted_component_position()
+
+
+func _commit_mounted_component_position() -> void:
+	if _updating_mounted_component_inspector or session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var instance_id: String = str(session.get("selected_instance_id"))
+	if asset == null or instance_id.is_empty() or not bool(asset.call("has_placed_slot", instance_id)):
+		return
+	var next_position: Vector2i = Vector2i(
+		roundi(_mounted_component_x_spinbox.value),
+		roundi(_mounted_component_y_spinbox.value)
+	)
+	var command: RefCounted = SetMountedComponentPositionCommandScript.new()
+	if not bool(command.call("configure", instance_id, next_position)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+	else:
+		_refresh_mounted_component_inspector(asset)
+
+
+func _on_mounted_component_override_pressed() -> void:
+	if session == null or history == null:
+		return
+	var project: RefCounted = session.get("project") as RefCounted
+	var profile_id: String = str(session.get("active_profile_id"))
+	var instance_id: String = str(session.get("selected_instance_id"))
+	if project == null or instance_id.is_empty():
+		return
+	var use_override: bool = not bool(project.call("has_mounted_override", profile_id, instance_id))
+	var command: RefCounted = SetMountedComponentOverrideCommandScript.new()
+	if not bool(command.call("configure", profile_id, instance_id, use_override)):
+		return
+	if bool(history.call("execute", command, project)):
+		_refresh_ui(true)
+		document_changed.emit()
 
 
 func _on_layer_pressed(layer_id: String) -> void:

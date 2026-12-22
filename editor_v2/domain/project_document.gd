@@ -18,6 +18,64 @@ func get_library_asset(slot_type: String, item_id: String) -> RefCounted:
 	var category: Dictionary = libraries.get(slot_type, {})
 	return category.get(item_id) as RefCounted
 
+## Finds a mounted slot in a profile by its stable instance ID.
+func get_mounted_slot(profile_id: String, instance_id: String) -> Dictionary:
+	var profile: RefCounted = get_profile(profile_id)
+	if profile == null or instance_id.is_empty():
+		return {}
+	return profile.call("get_placed_slot", instance_id) as Dictionary
+
+
+func has_mounted_override(profile_id: String, instance_id: String) -> bool:
+	var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+	return overrides.has(instance_id)
+
+
+func get_mounted_override(profile_id: String, instance_id: String) -> RefCounted:
+	var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+	return overrides.get(instance_id) as RefCounted
+
+
+## Attaches an instance-local document and marks the slot as overridden.
+## The DTO adapter replaces this small marker with the complete asset DTO at save time.
+func set_mounted_override(profile_id: String, instance_id: String, override_document: RefCounted) -> bool:
+	if override_document == null or has_mounted_override(profile_id, instance_id):
+		return false
+	var slot: Dictionary = get_mounted_slot(profile_id, instance_id)
+	var override_id: String = str(override_document.get("id"))
+	if slot.is_empty() or override_id.is_empty():
+		return false
+	var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+	overrides[instance_id] = override_document
+	mounted_overrides[profile_id] = overrides
+	slot["asset_override"] = {"id": override_id}
+	return true
+
+
+## Removes and returns an instance override, restoring the shared-library reference.
+func clear_mounted_override(profile_id: String, instance_id: String) -> RefCounted:
+	if not has_mounted_override(profile_id, instance_id):
+		return null
+	var slot: Dictionary = get_mounted_slot(profile_id, instance_id)
+	if slot.is_empty():
+		return null
+	var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+	var removed: RefCounted = overrides.get(instance_id) as RefCounted
+	overrides.erase(instance_id)
+	if overrides.is_empty():
+		mounted_overrides.erase(profile_id)
+	else:
+		mounted_overrides[profile_id] = overrides
+	slot.erase("asset_override")
+	return removed
+
+
+## Deterministic per-profile/per-instance identity for a detached component document.
+func make_mounted_override_id(profile_id: String, instance_id: String, source_id: String) -> String:
+	if profile_id.is_empty() or instance_id.is_empty() or source_id.is_empty():
+		return ""
+	return "%s__override__%s__%s" % [source_id, profile_id, instance_id]
+
 ## Resolves an instance override first, otherwise the shared library source.
 func resolve_mounted_asset(profile_id: String, instance_id: String) -> RefCounted:
 	var profile: RefCounted = get_profile(profile_id)
@@ -60,6 +118,7 @@ func validate() -> Array[String]:
 		errors.append_array(profile.call("validate"))
 		var overrides: Dictionary = mounted_overrides.get(profile_id, {})
 		var used_override_ids: Dictionary = {}
+		var seen_instance_ids: Dictionary = {}
 		for raw_slot in (profile.get("placed_slots") as Array):
 			if typeof(raw_slot) != TYPE_DICTIONARY:
 				errors.append("Placed instances must be dictionaries.")
@@ -69,6 +128,10 @@ func validate() -> Array[String]:
 			if instance_id.is_empty():
 				errors.append("Mounted instance IDs must be non-empty.")
 				continue
+			if seen_instance_ids.has(instance_id):
+				errors.append("Mounted instance IDs must be unique within a profile.")
+				continue
+			seen_instance_ids[instance_id] = true
 			var raw_override: Variant = slot.get("asset_override", {})
 			if typeof(raw_override) == TYPE_DICTIONARY and not (raw_override as Dictionary).is_empty():
 				if not overrides.has(instance_id):

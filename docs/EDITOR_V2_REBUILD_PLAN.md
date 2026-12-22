@@ -285,6 +285,16 @@ Every batch must:
 - Added a headless smoke test that emits through the real canvas gui_input signal at portrait and landscape sizes, verifies mouse interpolation, touch erase, undo/redo, and timing fields.
 - CI now runs the canvas input smoke test after workspace validation.
 
+## Progress update — mounted-component inspector
+
+- Added a stable-ID mounted-instance list and inspector for ship-local X/Y placement.
+- The inspector distinguishes shared-library assets from per-instance overrides and exposes Make Unique / Use Shared.
+- Placement and override changes are reversible commands. Command history now retains each command's exact AssetDocument or ProjectDocument target; redo truncation and history trimming keep the command/target arrays synchronized.
+- The mounted-instance workspace renders through the project compositor, so per-instance artwork overrides appear in the ship preview.
+- Added a dedicated headless acceptance test for selection, coordinates, mixed-target undo/redo, history trimming, redo-branch truncation, source isolation, and project save/reload.
+- Godot 4.8 workflow run #1410 passed, including the new mounted-component inspector test and the full existing regression/smoke suite.
+- Physical Android interaction and visual acceptance remain outstanding.
+
 ## Immediate next task
 
 The canvas input batch passed the full Godot 4.8 workflow (run #815): import, all-script compilation, workspace and canvas-input smoke tests, persistence/compositor/command tests, legacy fixtures, regression tests, touch tests, responsive layout, and main-scene smoke all succeeded.
@@ -454,5 +464,5 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-Build a mounted-component inspector for the ship editor. It should expose stable-ID component selection, placement coordinates, and the shared-library versus per-instance override context, with reversible commands and project save/reload coverage. Keep component editing separate from gameplay balance/cost rules.
+Extend the mounted-component inspector with reversible rotation, mirror, z-order, and component animation-mapping controls. Preserve the project compositor's existing behavior and add rendering, undo/redo, and save/reload assertions before moving on to the full reference-ship fixture.
 
