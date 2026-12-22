@@ -1296,6 +1296,18 @@ func _open_frame_menu() -> void:
 		state.onion_skin = not state.onion_skin
 		state.save_to_disk()
 		_sync_all()
+	var cb_onion_prev: Callable = func(d: int) -> void:
+		state.onion_skin_prev_frames = clampi(state.onion_skin_prev_frames + d, 0, 4)
+		state.save_to_disk()
+		_sync_all()
+	var cb_onion_next: Callable = func(d: int) -> void:
+		state.onion_skin_next_frames = clampi(state.onion_skin_next_frames + d, 0, 4)
+		state.save_to_disk()
+		_sync_all()
+	var cb_onion_opacity: Callable = func(d: int) -> void:
+		state.onion_skin_opacity = clampf(state.onion_skin_opacity + float(d) * 0.05, 0.05, 0.8)
+		state.save_to_disk()
+		_sync_all()
 	var cb_exposure: Callable = func(d: int) -> void:
 		var current_ticks: int = state.get_frame_exposure_ticks(frames[fi])
 		if state.set_active_frame_exposure_ticks(current_ticks + d):
@@ -1350,6 +1362,9 @@ func _open_frame_menu() -> void:
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
 		{"type": "stepper", "label": "Exposure (ticks)", "display": str(state.get_frame_exposure_ticks(frames[fi])), "callback": cb_exposure},
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
+		{"type": "stepper", "label": "Previous Ghosts", "display": str(state.onion_skin_prev_frames), "disabled": not state.onion_skin, "callback": cb_onion_prev},
+		{"type": "stepper", "label": "Next Ghosts", "display": str(state.onion_skin_next_frames), "disabled": not state.onion_skin, "callback": cb_onion_next},
+		{"type": "stepper", "label": "Ghost Opacity", "display": "%d%%" % roundi(state.onion_skin_opacity * 100.0), "disabled": not state.onion_skin, "callback": cb_onion_opacity},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
 		{"label": "Duplicate Entire Sequence", "callback": func() -> void: state.duplicate_frame_sequence()},
