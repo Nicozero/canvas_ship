@@ -58,6 +58,17 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	await process_frame
 
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
+	if viewport_size == Vector2i(320, 568):
+		print("EDITOR_V2_MIN root=%s header=%s toolbar=%s workspace=%s timeline=%s profile_visible=%s timeline_heading=%s toolbar_row=%s" % [
+			(workspace.get("_root_vbox") as Control).get_combined_minimum_size(),
+			(workspace.call("get_header_panel") as Control).get_combined_minimum_size(),
+			(workspace.call("get_toolbar_panel") as Control).get_combined_minimum_size(),
+			(workspace.call("get_workspace") as Control).get_combined_minimum_size(),
+			(workspace.call("get_timeline_panel") as Control).get_combined_minimum_size(),
+			(workspace.get("_profile_label") as Control).visible,
+			(workspace.call("get_timeline_heading") as Control).get_combined_minimum_size(),
+			(workspace.call("get_toolbar_row") as Control).get_combined_minimum_size()
+		])
 	for control in [
 		workspace.call("get_header_panel"),
 		workspace.call("get_toolbar_panel"),
