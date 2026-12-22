@@ -514,6 +514,7 @@ func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 			"node_count": int(_nodes),
 			"node_delta": int(_nodes - _base_nodes),
 			"orphan_node_count": int(_orphans),
+			"orphan_monitor_available": OS.is_debug_build(),
 			"orphan_peak_count": int(_orphan_peak),
 			"orphan_delta": int(_orphans - _base_orphans)
 		},
@@ -595,8 +596,8 @@ func _build_markdown(payload: Dictionary, steady: Dictionary, logs: Dictionary) 
 		int(perf.get("orphan_node_count", 0)), int(perf.get("orphan_delta", 0)),
 		int(perf.get("orphan_peak_count", 0))
 	]
-	if not bool(perf.get("static_memory_available", false)):
-		report += "> Static memory is unavailable in this build (expected in release exports).\n\n"
+	if not bool(perf.get("static_memory_available", false)) or not bool(perf.get("orphan_monitor_available", false)):
+		report += "> Static memory and/or orphan-node monitoring is unavailable in this build (expected in release exports).\n\n"
 	if not _editor_snapshot.is_empty():
 		report += "## Editor performance snapshot\n\n"
 		report += "- **Syncs:** %s full, %s scoped; last %.2f ms, max %.2f ms\n" % [
