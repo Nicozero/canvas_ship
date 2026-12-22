@@ -32,6 +32,7 @@ func flush_save_to_disk() -> void:
 		return
 	var payload: Dictionary = {
 		"version": schema_version,
+		"id_counter": state._id_counter,
 		"profiles": state.profiles,
 		"profile_order": state.profile_order,
 		"active_profile_id": state.active_profile_id,
