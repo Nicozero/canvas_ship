@@ -58,6 +58,24 @@ The prototype DTO is `dankyanz.editor_v2.asset.v1`. It is deliberately separate 
 
 The CI test is headless Godot 4.8 evidence. It does not prove production UI behavior, Android input, or target-device performance.
 
+## Production DTO adapter
+
+`editor_v2/services/asset_dto_adapter.gd` translates the production `dankyanz.asset.v2` asset DTO into the typed graph and back. The owning profile/library supplies the asset ID because the production asset interchange DTO does not contain it.
+
+The adapter deliberately does not own legacy migrations. Legacy `starforge.asset.v3` and `starforge.bundle.v3` input first passes through the existing production migration path; the adapter then receives the normalized current asset DTO.
+
+The Editor v2 DTO stores frame-to-cel IDs and one cel payload dictionary. It omits the production runtime compatibility `frames[].layers` aliases. The production loader rebuilds those aliases from `cel_contents` when the asset is imported, so conversion does not duplicate pixel maps per exposure.
+
+`tests/editor_v2_dto_adapter_smoke.gd` runs all six reference fixtures through:
+1. current import or legacy migration;
+2. production asset export;
+3. conversion into the typed domain graph;
+4. graph invariant validation;
+5. conversion back to the current asset DTO;
+6. production import and rendered-image comparison.
+
+The component fixture carries its migrated custom library into the restored state so mounted-instance rendering is compared with the same source asset.
+
 ## Next architecture gate
 
-Before implementing the UI, add a repository adapter that converts the existing asset DTO into the typed domain graph and back, then compare stable IDs, reference relationships, and rendered pixels against all six committed reference fixtures. Only after that adapter passes should the first create/draw/undo/save/reload vertical slice begin.
+The DTO adapter must pass all six fixtures with exact document-field/reference parity and identical rendered frame bytes. After that, implement a command/history layer and a repository service around the typed graph. Only then begin the create/draw/undo/save/reload vertical slice; no production UI cutover yet.

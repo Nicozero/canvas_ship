@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 is underway. Build and validate the UI-independent RefCounted domain graph. Then implement a repository adapter that translates the existing production asset DTO into that graph and back, proving ID/reference/render parity against all six fixtures. Only then start the create/draw/undo/save/reload vertical slice. Do not modify the production editor UI or cut over the current state model yet.
+Phase 1 is underway. The UI-independent RefCounted domain graph and its invariant tests are in place. The next batch adds the production asset DTO adapter and verifies field/reference/render parity against all six fixtures. After that, implement command history and a repository service for the first create/draw/undo/save/reload vertical slice. Do not modify the production editor UI or cut over the current state model yet.
