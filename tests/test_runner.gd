@@ -1148,6 +1148,7 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 func test_premade_template_clone_is_independent_and_custom() -> bool:
 	state.init_defaults()
 	var premade: Dictionary = state.libraries["gun"][0]
+	state.ensure_frame_layers(premade)
 	var source_layer_id: String = str((premade["layers"][0] as Dictionary).get("id", ""))
 	state._resolve_cel_map(premade, 0, source_layer_id)["2,2"] = "#abcdef"
 	var clone: Dictionary = state.clone_item_to_custom("gun", str(premade.get("id", "")))
