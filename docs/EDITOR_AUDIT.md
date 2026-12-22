@@ -111,5 +111,6 @@ Continue targeted editor rework. Preserve the data model, finish the inspector b
 - Landscape inspector width scales with viewport width while retaining canvas room.
 - Compact portrait toolbars reduce fixed button widths to avoid crowding profile/menu controls.
 - Canvas minimum dimensions adapt to compact screens so canvas and inspector can both remain visible.
+- Frame-strip and timeline content scroll horizontally without forcing a wide minimum inspector width.
 - Floating context menus fit the visible viewport width and remain within its edges.
 - Headless layout smoke covers standard and compact portrait/landscape sizes, toolbar bounds, and context-menu edge placement. Real-device touch-safe areas and system-bar insets still require device validation.
