@@ -1,6 +1,6 @@
 extends RefCounted
 ## Converts canvas pointer/touch input into atomic, undoable pixel-stroke commands.
-## Input coordinates are local to the canvas Control; rendering aspect-fit is accounted for
+## Input coordinates are local to the viewport Control; aspect-fit, zoom, and pan are accounted for
 ## before converting positions to document pixels. A gesture snapshots its target frame/layer.
 
 signal stroke_committed(pixel_count: int, input_callback_usec: int, command_usec: int)
