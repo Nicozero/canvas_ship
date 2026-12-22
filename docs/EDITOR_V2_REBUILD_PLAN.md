@@ -300,4 +300,16 @@ The gesture-safety and render-timing batch passed the full Godot 4.8 workflow (r
 
 ## Immediate next task
 
-Integrate the existing AddFrameCommand and AddLayerCommand into the Editor v2 workspace controls. Verify the actions through real button signals, preserve shared-cel IDs, and round-trip the updated project through ProjectRepository. The production editor remains untouched; Android touch and physical display-presentation latency remain separate manual gates.
+The workspace timeline batch passed the complete Godot 4.8 workflow (run #857). The new Add Frame and Add Layer controls execute the existing reversible commands; undo/redo restore valid frame/layer selection; save/reload through ProjectRepository preserves original shared-cel references and newly created cel IDs.
+
+## Progress update — Workspace timeline actions
+
+- Added touch-sized Add Frame and Add Layer controls to the isolated workspace.
+- New frames receive unique empty cel IDs per layer; new layers receive unique empty cels per frame.
+- The workspace selects newly created IDs and refreshes only through the session change path, avoiding duplicate canvas recomposition.
+- Undo/redo now reconcile selection when a timeline command removes the currently selected frame or layer.
+- Added portrait workspace smoke coverage for button signal routing, add/select, undo/redo, project validation, and ProjectRepository save/reload parity for shared and independent cel identities.
+
+## Immediate next task
+
+Add a workspace export action for the selected frame and verify the resulting PNG matches AssetCompositor output byte-for-byte at the pixel-data level. The production editor remains untouched; Android touch and physical display-presentation latency remain separate manual gates.
