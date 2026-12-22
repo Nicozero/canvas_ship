@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . --script res://tests/editor_v1_fixture_smoke.gd
 
 const StateScript = preload("res://scripts/core/state.gd")
+const ProjectPersistenceScript = preload("res://scripts/core/project_persistence.gd")
 
 var failed: int = 0
 var fixture_count: int = 0
@@ -101,8 +102,45 @@ func _build_fixture(fixture_name: String, layers: Array, frames: Array, cel_cont
 		var restored_image: Image = restored_state.render_asset_frame_image(restored_asset, frame_index, false)
 		_expect(restored_image.get_data() == expected_images[frame_index], "%s frame %d render survives JSON round-trip" % [fixture_name, frame_index + 1])
 
+	_verify_disk_roundtrip(state, asset, expected_images, fixture_name)
 	fixture_count += 1
 	return
+
+
+func _verify_disk_roundtrip(source_state: RefCounted, source_asset: Dictionary, expected_images: Array[PackedByteArray], fixture_name: String) -> void:
+	# Persist only the generic document fixture, not the default application libraries.
+	source_state.set("profiles", {"ship": source_asset})
+	source_state.set("profile_order", ["ship"])
+	source_state.set("active_profile_id", "ship")
+	source_state.set("libraries", {})
+	source_state.set("custom_templates", [])
+	source_state.set("_save_pending", true)
+
+	var save_path: String = "user://editor_v2_fixture_roundtrip_%s.json" % fixture_name
+	var writer: RefCounted = ProjectPersistenceScript.new()
+	writer.call("setup", source_state, save_path, [], 3)
+	writer.call("flush_save_to_disk")
+	_expect(FileAccess.file_exists(save_path), "%s full document save creates a file" % fixture_name)
+
+	var loaded_state: RefCounted = StateScript.new()
+	loaded_state.call("set_save_scheduler", Callable(self, "_noop"))
+	loaded_state.call("init_defaults")
+	var reader: RefCounted = ProjectPersistenceScript.new()
+	reader.call("setup", loaded_state, save_path, [], 3)
+	reader.call("load_from_disk")
+	var loaded_asset: Dictionary = loaded_state.call("get_active_asset")
+	_expect(str(loaded_state.get("active_profile_id")) == "ship", "%s full document load restores active profile" % fixture_name)
+	_expect(loaded_asset.size() > 0, "%s full document load restores the asset" % fixture_name)
+	if loaded_asset.is_empty():
+		return
+	_expect(
+		str(loaded_state.call("export_asset_json", loaded_asset)) == str(source_state.call("export_asset_json", source_asset)),
+		"%s full document save/load preserves exported asset data" % fixture_name
+	)
+	for frame_index in range(expected_images.size()):
+		var loaded_image: Image = loaded_state.call("render_asset_frame_image", loaded_asset, frame_index, false)
+		_expect(loaded_image.get_data() == expected_images[frame_index], "%s frame %d render survives disk round-trip" % [fixture_name, frame_index + 1])
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 
 func _noop() -> void:
 	pass
