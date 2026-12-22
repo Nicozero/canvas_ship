@@ -738,7 +738,6 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		if str(slot_data.get("animation_mode", "sync")) not in ["sync", "hold", "reverse"]:
 			slot_data["animation_mode"] = "sync"
 		slot_data["frame_offset"] = int(slot_data.get("frame_offset", 0))
-		var override_variant: Variant = slot_data.get("asset_override", {})
 	layers = asset["layers"]
 	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
@@ -1424,7 +1423,7 @@ func get_placed_slot(asset: Dictionary, pid: String) -> Dictionary:
 			return s
 	return {}
 
-func get_placed_slot_asset(asset: Dictionary, placed_slot: Dictionary) -> Dictionary:
+func get_placed_slot_asset(_asset: Dictionary, placed_slot: Dictionary) -> Dictionary:
 	var override_asset: Variant = placed_slot.get("asset_override", {})
 	if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
 		return override_asset
