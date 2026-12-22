@@ -61,6 +61,18 @@ godot --headless --path . --export-debug "Android Debug" build/android/dankyanz-
 
 See [the device acceptance matrix](docs/development/ANDROID_DEVICE_QA.md) before treating an APK as release-ready. Headless export does not validate physical touch, sensors, safe areas, or frame pacing.
 
+## Linux Desktop Build
+
+The **Linux/X11** preset exports an x86_64 release executable with the project resources embedded. CI smoke-tests the exported executable headlessly, packages it as a ZIP, and uploads the **dankyanz-linux-x86_64** artifact.
+
+~~~sh
+mkdir -p build/desktop
+godot --headless --editor --path . --quit
+godot --headless --path . --export-release "Linux/X11" build/desktop/dankyanz-linux-x86_64
+chmod +x build/desktop/dankyanz-linux-x86_64
+(cd build/desktop && zip -j dankyanz-linux-x86_64.zip dankyanz-linux-x86_64)
+~~~
+
 ## Project Structure
 
 ```text
