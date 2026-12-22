@@ -10,6 +10,7 @@ func _initialize() -> void:
 
 	var asset: Dictionary = state.get_active_asset()
 	state.get_active_pixel_map(asset).clear()
+	asset["sym_x"] = true
 
 	var canvas: Control = PixelCanvas.new()
 	root.add_child(canvas)
@@ -23,8 +24,14 @@ func _initialize() -> void:
 	canvas.call("_pointer_down", touch_pos)
 
 	var pixels_after_touch: Dictionary = state.get_active_pixel_map(state.get_active_asset()).duplicate(true)
+	var stroke_context: Dictionary = canvas.get("_stroke_pixel_map")
+	var expected_mirror_key: String = "%d,%d" % [int(asset.get("width", 32)) - 5, 4]
 	if pixels_after_touch.is_empty():
 		push_error("Touch smoke: first finger did not begin a brush stroke.")
+	elif not pixels_after_touch.has(expected_mirror_key):
+		push_error("Touch smoke: cached stroke context did not apply horizontal symmetry.")
+	if stroke_context != state.get_active_pixel_map(state.get_active_asset()):
+		push_error("Touch smoke: stroke context does not reference the active cel.")
 		canvas.queue_free()
 		quit(1)
 		return
@@ -42,6 +49,9 @@ func _initialize() -> void:
 		failed = true
 	if not undo_stack.is_empty():
 		push_error("Touch smoke: cancelled partial stroke remained in undo history.")
+		failed = true
+	if bool(canvas.get("_stroke_context_active")):
+		push_error("Touch smoke: cancelled pinch retained the cached stroke context.")
 		failed = true
 
 	canvas.queue_free()
