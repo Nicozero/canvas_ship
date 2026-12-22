@@ -71,7 +71,7 @@ project.godot
 
 ### Main menu
 
-scripts/main_menu.gd builds its UI using ThemeFactory. Play opens `scenes/play_mode.tscn`, which runs the existing playtest sandbox without constructing the editor. R&D Editor opens `scenes/main.tscn`; its PackedScene is requested through ResourceLoader's threaded loading API while the menu remains responsive. Settings currently persists fullscreen and master-volume preferences in `user://dankyanz_settings.cfg`. Quit exits the application.
+scripts/main_menu.gd builds its UI using ThemeFactory. Play opens `scenes/play_mode.tscn`, which runs the existing playtest sandbox without constructing the editor and returns to the menu on exit. R&D Editor opens `scenes/main.tscn`; the Studio menu provides a save-and-return action; its PackedScene is requested through ResourceLoader's threaded loading API while the menu remains responsive. Settings currently persists fullscreen and master-volume preferences in `user://dankyanz_settings.cfg`. Quit exits the application.
 
 ### Editor orchestrator
 
