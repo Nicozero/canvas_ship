@@ -132,6 +132,7 @@ func test_pixel_selection_combine_modes_and_invert() -> bool:
 	_expect(selection.is_empty() and selection.get_bounds().size == Vector2i.ZERO, "cleared selection has empty bounds")
 	return true
 
+
 func test_android_buttons_activate_on_press() -> bool:
 	var regular_button: Button = Button.new()
 	ThemeFactory.style_button(regular_button)
