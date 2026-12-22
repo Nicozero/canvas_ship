@@ -194,35 +194,35 @@ func _ready() -> void:
 	_sync_obj_bar()
 	var canvas_started_usec: int = Time.get_ticks_usec()
 	_pixel_canvas.refresh_textures()
-	_record_perf_domain("startup_canvas", canvas_started_usec)
+	_record_perf_domain("canvas", canvas_started_usec)
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 
 	var frame_strip_started_usec: int = Time.get_ticks_usec()
 	_rebuild_frame_strip()
-	_record_perf_domain("startup_frame_strip", frame_strip_started_usec)
+	_record_perf_domain("frame_strip", frame_strip_started_usec)
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 
 	var timeline_started_usec: int = Time.get_ticks_usec()
 	_rebuild_timeline()
-	_record_perf_domain("startup_timeline", timeline_started_usec)
+	_record_perf_domain("timeline", timeline_started_usec)
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 
 	var inspector_started_usec: int = Time.get_ticks_usec()
 	_rebuild_inspector()
-	_record_perf_domain("startup_inspector", inspector_started_usec)
+	_record_perf_domain("inspector", inspector_started_usec)
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
 
 	var preview_started_usec: int = Time.get_ticks_usec()
 	_refresh_preview_texture()
-	_record_perf_domain("startup_preview", preview_started_usec)
+	_record_perf_domain("preview", preview_started_usec)
 	_apply_layout_orientation()
 
 	var startup_duration_ms: float = float(Time.get_ticks_usec() - transition_started_usec) / 1000.0
