@@ -254,6 +254,16 @@ func _verify_mounted_component_inspector() -> bool:
 		_expect(loaded_ship.call("get_placed_slot_position", "mount_gun") == Vector2i(9, 6), "project round-trip preserves mounted coordinates")
 		_expect(bool(loaded_project.call("has_mounted_override", "ship", "mount_gun")), "project round-trip preserves override scope")
 		_expect(loaded_override.call("get_pixel", 0, "component_layer", 2, 2) == "#00ff00", "project round-trip preserves instance-specific pixels")
+		var loaded_transform: Dictionary = loaded_ship.call("get_placed_slot_transform", "mount_gun")
+		_expect(int(loaded_transform.get("rotation", -1)) == 1, "project round-trip preserves component rotation")
+		_expect(bool(loaded_transform.get("mirror_x", false)), "project round-trip preserves component mirroring")
+		_expect(str(loaded_transform.get("z_order", "")) == "front", "project round-trip preserves component draw order")
+		var loaded_playback: Dictionary = loaded_ship.call("get_placed_slot_playback", "mount_gun")
+		_expect(str(loaded_playback.get("animation_mode", "")) == "reverse", "project round-trip preserves component animation mode")
+		_expect(int(loaded_playback.get("frame_offset", -1)) == 1, "project round-trip preserves component frame offset")
+		var loaded_compositor: RefCounted = ProjectCompositorScript.new()
+		var loaded_render: Image = loaded_compositor.call("render_project_frame", loaded_project, "ship", 1) as Image
+		_expect(loaded_render != null and loaded_render.get_pixel(6, 3) == Color("#0000ff"), "reloaded transform and playback settings reproduce the same composite")
 		_expect(loaded_project.call("validate").is_empty(), "reloaded mounted component project validates")
 
 	workspace.queue_free()
