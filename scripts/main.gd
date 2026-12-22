@@ -809,7 +809,7 @@ func _update_timeline_selection() -> void:
 		var selected: bool = int(cell_data["frame"]) == state.active_frame_idx and int(cell_data["layer"]) == state.active_layer_idx
 		ThemeFactory.style_button(cell, selected, ThemeFactory.ACCENT, 12, 1, 1)
 
-func _open_cel_share_menu(anchor: Control, layer_id: String) -> void:
+func _open_cel_share_menu(anchor: Control) -> void:
 	var frames: Array = state.get_active_asset().get("frames", [])
 	if frames.size() <= 1:
 		_show_toast("Add another frame before sharing a cel.")
@@ -906,7 +906,7 @@ func _build_layers_list() -> void:
 				else:
 					_show_toast("Could not make this cel unique.")
 			else:
-				_open_cel_share_menu(link_b, layer_id)
+				_open_cel_share_menu(link_b)
 			_rebuild_frame_strip()
 			_rebuild_timeline()
 			_rebuild_inspector()
