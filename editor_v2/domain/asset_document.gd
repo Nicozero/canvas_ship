@@ -357,6 +357,43 @@ func duplicate_frame(source_frame_id: String, duplicate_frame_id: String, insert
 	return true
 
 
+## Returns the placed-slot dictionary for a stable mounted-instance ID.
+## The returned dictionary is the document-owned record; callers should mutate it only
+## through explicit commands such as set_placed_slot_position().
+func get_placed_slot(instance_id: String) -> Dictionary:
+	if instance_id.is_empty():
+		return {}
+	for slot in placed_slots:
+		if str(slot.get("id", "")) == instance_id:
+			return slot
+	return {}
+
+
+## Reads the ship-local pixel position of a mounted instance by stable ID.
+func get_placed_slot_position(instance_id: String) -> Vector2i:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty():
+		return Vector2i(-1, -1)
+	return Vector2i(int(slot.get("x", 0)), int(slot.get("y", 0)))
+
+
+## Updates only the placement origin; the referenced component asset and override remain untouched.
+func set_placed_slot_position(instance_id: String, position: Vector2i) -> bool:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty():
+		return false
+	var next_position: Vector2i = Vector2i(
+		clampi(position.x, 0, width - 1),
+		clampi(position.y, 0, height - 1)
+	)
+	var current_position: Vector2i = Vector2i(int(slot.get("x", 0)), int(slot.get("y", 0)))
+	if current_position == next_position:
+		return false
+	slot["x"] = next_position.x
+	slot["y"] = next_position.y
+	return true
+
+
 func get_frame_duration(frame_id: String) -> int:
 	var frame_index: int = get_frame_index(frame_id)
 	if frame_index < 0:
