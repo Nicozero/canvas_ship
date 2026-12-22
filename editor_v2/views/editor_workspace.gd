@@ -589,7 +589,7 @@ func _build_workspace() -> void:
 	_mounted_component_inspector.add_theme_constant_override("separation", 4)
 	_mounted_component_inspector.visible = false
 	side_column.add_child(_mounted_component_inspector)
-	var component_inspector_title: Label = ThemeFactory.make_label("COMPONENT PROPERTIES", 11, ThemeFactory.TEXT_DIM)
+	var component_inspector_title: Label = ThemeFactory.make_label("COMPONENT ANCHOR", 11, ThemeFactory.TEXT_DIM)
 	_mounted_component_inspector.add_child(component_inspector_title)
 	_mounted_component_context_label = ThemeFactory.make_label("SHARED LIBRARY", 10, ThemeFactory.TEXT_MUTED)
 	_mounted_component_inspector.add_child(_mounted_component_context_label)
