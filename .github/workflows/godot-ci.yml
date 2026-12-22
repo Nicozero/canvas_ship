@@ -127,6 +127,16 @@ jobs:
           grep -Fq 'Editor v2 timeline structure smoke: ' editor-v2-timeline-structure.log
           grep -Fq ', 0 failed' editor-v2-timeline-structure.log
 
+      - name: Verify Editor v2 frame duplication and duration
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_frame_timing_smoke.gd 2>&1 | tee editor-v2-frame-timing.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-frame-timing.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 frame timing smoke: ' editor-v2-frame-timing.log
+          grep -Fq ', 0 failed' editor-v2-frame-timing.log
+
       - name: Verify Editor v2 layer visibility and lock controls
         run: |
           set -euo pipefail
