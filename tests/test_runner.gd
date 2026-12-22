@@ -1507,7 +1507,11 @@ func test_state_snapshot_rejects_malformed_payloads() -> bool:
 func test_id_counter_restores_from_project_data() -> bool:
 	state.init_defaults()
 	state._id_counter = 100
-	state._apply_bundle({"id_counter": 900})
+	state._apply_bundle({
+		"id_counter": 900,
+		"profile_order": state.profile_order.duplicate(),
+		"active_profile_id": state.active_profile_id,
+	})
 	_expect(state._id_counter >= 900, "persisted ID counter is restored from project data")
 	var generated_id: String = state.next_id("test")
 	_expect(generated_id.ends_with("_901"), "next ID advances beyond the restored counter")
