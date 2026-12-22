@@ -106,7 +106,11 @@ func _run() -> void:
 
 	var edited_pixels: Dictionary = studio_state.get_active_pixel_map(asset)
 	edited_pixels["3,4"] = "#12ab34"
+	var inspector_before_pixels: int = inspector_list.get_child(0).get_instance_id()
 	main.call("_on_pixels_modified")
+	_expect(inspector_list.get_child(0).get_instance_id() == inspector_before_pixels, "pixel edits do not rebuild the Slots inspector")
+	# Pixel artwork thumbnails are intentionally debounced after rapid taps.
+	await create_timer(0.16).timeout
 	if thumbnails.size() > shared_frame_index:
 		var source_texture: Texture2D = (thumbnails[0] as TextureRect).texture
 		var shared_texture: Texture2D = (thumbnails[shared_frame_index] as TextureRect).texture
