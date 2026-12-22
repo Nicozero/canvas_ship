@@ -605,7 +605,7 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 	var item: Dictionary = find_library_item(slot_type, item_id)
 	if item.is_empty():
 		return {}
-	# Editing a premade automatically duplicates it into Custom
+	# Editing a premade from the library creates a reusable custom copy.
 	if bool(item.get("premade", false)):
 		item = clone_item_to_custom(slot_type, item_id)
 		status_message.emit("Duplicated premade → %s" % str(item.get("name", "")))
@@ -619,6 +619,7 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 		"slot_type": slot_type,
 		"item_id": str(item.get("id", "")),
 		"return_profile": ret_prof,
+		"edit_mode": "library",
 	}
 	ensure_frame_layers(item)
 	active_layer_idx = 0
@@ -626,9 +627,60 @@ func begin_edit_library_item(slot_type: String, item_id: String) -> Dictionary:
 	state_changed.emit()
 	return item
 
+func begin_edit_placed_slot(placed_id: String, make_unique: bool = false) -> Dictionary:
+	if is_editing_slot():
+		finish_edit_slot()
+	var ship: Dictionary = get_active_asset()
+	var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
+	if placed_slot.is_empty():
+		return {}
+	var slot_type: String = str(placed_slot.get("slot_type", ""))
+	var item_id: String = str(placed_slot.get("item_id", ""))
+	var source_item: Dictionary = find_library_item(slot_type, item_id)
+	if source_item.is_empty():
+		return {}
+	var return_profile: String = active_profile_id
+	ship["frame_idx"] = active_frame_idx
+	var edit_mode: String = "library"
+	var edit_item: Dictionary = source_item
+	if make_unique:
+		if not placed_slot.has("asset_override") or typeof(placed_slot.get("asset_override")) != TYPE_DICTIONARY:
+			push_undo()
+			var instance_copy: Dictionary = source_item.duplicate(true)
+			instance_copy["id"] = next_id("instance")
+			instance_copy["name"] = "%s Variant" % str(source_item.get("name", "Component"))
+			instance_copy["premade"] = false
+			placed_slot["asset_override"] = instance_copy
+		edit_item = placed_slot["asset_override"]
+		edit_mode = "instance"
+	elif bool(source_item.get("premade", false)):
+		push_undo()
+		edit_item = clone_item_to_custom(slot_type, item_id)
+		if edit_item.is_empty():
+			return {}
+		placed_slot["item_id"] = str(edit_item.get("id", ""))
+		placed_slot["name"] = str(edit_item.get("name", "Component"))
+		item_id = str(edit_item.get("id", ""))
+		status_message.emit("Created editable component copy.")
+	editing_slot = {
+		"slot_type": slot_type,
+		"item_id": item_id,
+		"return_profile": return_profile,
+		"edit_mode": edit_mode,
+		"placed_id": placed_id,
+	}
+	ensure_frame_layers(edit_item)
+	active_layer_idx = 0
+	active_frame_idx = int(edit_item.get("frame_idx", 0))
+	selected_placed_id = placed_id
+	save_to_disk()
+	state_changed.emit()
+	return edit_item
+
 func finish_edit_slot() -> void:
 	if not is_editing_slot():
 		return
+	var placed_id: String = str(editing_slot.get("placed_id", ""))
 	var edited_asset: Dictionary = get_active_asset()
 	ensure_frame_layers(edited_asset)
 	edited_asset["frame_idx"] = active_frame_idx
@@ -636,6 +688,8 @@ func finish_edit_slot() -> void:
 	editing_slot = {}
 	active_layer_idx = 0
 	_restore_active_frame_index()
+	if not placed_id.is_empty():
+		selected_placed_id = placed_id
 	save_to_disk()
 	state_changed.emit()
 
