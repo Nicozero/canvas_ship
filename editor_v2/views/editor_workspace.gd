@@ -112,6 +112,7 @@ func get_canvas_control() -> TextureRect:
 func get_canvas_input_metrics() -> Dictionary:
 	var metrics: Dictionary = _canvas_input.get_metrics()
 	metrics["input_to_frame_post_draw_usec"] = _last_input_to_frame_post_draw_usec
+	metrics["frame_measurement_pending"] = _pending_frame_start_usec > 0
 	return metrics
 
 
