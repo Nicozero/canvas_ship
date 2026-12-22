@@ -263,69 +263,41 @@ func test_malformed_animation_collections_are_normalized() -> bool:
 func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
-	state.ensure_frame_layers(asset)
 	var layers: Array = asset["layers"]
-	var frames: Array = asset["frames"]
-	var original_layer: Dictionary = layers[0]
-	var original_id: String = str(original_layer.get("id", ""))
-	var source_frame: Dictionary = frames[0]
-	var target_frame: Dictionary = frames[1]
-	var target_id: String = str(target_frame.get("id", ""))
-	var target_layers: Dictionary = target_frame.get("layers", {})
-	target_layers[original_id] = {"2,3": "#abcdef"}
-	target_frame["layers"] = target_layers
-	var source_links: Dictionary = source_frame.get("links", {})
-	source_links[original_id] = target_id
-	source_frame["links"] = source_links
+	var original_id: String = str((layers[0] as Dictionary).get("id", ""))
+	state.get_active_pixel_map(asset)["2,3"] = "#abcdef"
 	var duplicate_index: int = layers.size()
-	var missing_index: int = duplicate_index + 1
 	layers.append({"id": original_id, "name": "Duplicate"})
 	layers.append({"name": "Missing ID"})
 	state.ensure_frame_layers(asset)
-	var duplicate_layer: Dictionary = layers[duplicate_index]
-	var missing_layer: Dictionary = layers[missing_index]
-	var duplicate_id: String = str(duplicate_layer.get("id", ""))
-	var missing_id: String = str(missing_layer.get("id", ""))
+	var duplicate_id: String = str((layers[duplicate_index] as Dictionary).get("id", ""))
+	var missing_id: String = str((layers[duplicate_index + 1] as Dictionary).get("id", ""))
 	_expect(not duplicate_id.is_empty() and duplicate_id != original_id, "duplicate layer ID receives a fresh ID")
 	_expect(not missing_id.is_empty() and missing_id != original_id and missing_id != duplicate_id, "missing layer ID receives a fresh ID")
-	var repaired_source: Dictionary = (asset["frames"] as Array)[0]
-	var repaired_target: Dictionary = (asset["frames"] as Array)[1]
-	var repaired_source_links: Dictionary = repaired_source.get("links", {})
-	var repaired_target_layers: Dictionary = repaired_target.get("layers", {})
-	_expect(str(repaired_source_links.get(duplicate_id, "")) == target_id, "duplicate layer retains its original cel link")
-	_expect(str((repaired_target_layers.get(duplicate_id, {}) as Dictionary).get("2,3", "")) == "#abcdef", "duplicate layer keeps a copy of its original cel pixels")
-	_expect(str(state._resolve_cel_map(asset, 0, duplicate_id).get("2,3", "")) == "#abcdef", "repaired duplicate layer resolves copied linked pixels")
+	_expect(str(state._resolve_cel_map(asset, 0, original_id).get("2,3", "")) == "#abcdef", "original layer artwork remains intact")
+	_expect(str(state._resolve_cel_map(asset, 0, duplicate_id).get("2,3", "")) == "#abcdef", "duplicate layer migration preserves a copy of the source cel")
+	_expect(state._get_cel_content_id(asset, 0, original_id) != state._get_cel_content_id(asset, 0, duplicate_id), "repaired duplicate layer receives independent content identity")
 	state.init_defaults()
-	return true
-
-func test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
+	return truefunc test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
-	state.ensure_frame_layers(asset)
-	var layer: Dictionary = state.get_active_layer_dict(asset)
-	var layer_id: String = str(layer.get("id", ""))
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
 	var frames: Array = asset.get("frames", [])
 	var first: Dictionary = frames[0]
 	var first_id: String = str(first.get("id", ""))
+	state.get_active_pixel_map(asset)["1,2"] = "#123456"
 	var duplicate_index: int = frames.size()
-	frames.append({"id": first_id, "links": {layer_id: first_id}, "layers": {layer_id: {}}})
+	frames.append({"id": first_id, "layers": {layer_id: {}}, "links": {layer_id: first_id}})
 	state.ensure_frame_layers(asset)
 	var second: Dictionary = frames[duplicate_index]
 	var second_id: String = str(second.get("id", ""))
 	_expect(not second_id.is_empty() and second_id != first_id, "duplicate frame ID receives a fresh stable ID")
-	_expect(state._find_frame_index(asset, first_id) == 0, "existing links keep targeting the first frame with the original ID")
-	var normalized_first: Dictionary = (asset["frames"] as Array)[0]
-	var normalized_first_layers: Dictionary = normalized_first.get("layers", {})
-	var source_pixels: Dictionary = normalized_first_layers.get(layer_id, {})
-	source_pixels["1,2"] = "#123456"
-	normalized_first_layers[layer_id] = source_pixels
-	normalized_first["layers"] = normalized_first_layers
-	_expect(str(state._resolve_cel_map(asset, duplicate_index, layer_id).get("1,2", "")) == "#123456", "repaired duplicate frame link resolves the original cel")
-	_expect(str(second.get("id", "")) == second_id, "repeated normalization keeps the repaired frame ID stable")
+	_expect(state._find_frame_index(asset, first_id) == 0, "first frame keeps its original ID")
+	_expect(state._get_cel_content_id(asset, duplicate_index, layer_id) == state._get_cel_content_id(asset, 0, layer_id), "legacy link continues to reference the intended frame's shared content")
+	_expect(str(state._resolve_cel_map(asset, duplicate_index, layer_id).get("1,2", "")) == "#123456", "repaired duplicate frame resolves the intended shared pixels")
+	_expect(str(second.get("id", "")) == second_id, "repeated normalization keeps repaired frame ID stable")
 	state.init_defaults()
-	return true
-
-func test_malformed_link_cycles_recover_local_pixels() -> bool:
+	return truefunc test_malformed_link_cycles_recover_local_pixels() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
