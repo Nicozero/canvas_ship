@@ -181,7 +181,7 @@ func _rebuild() -> void:
 	elif _tab == "import":
 		var te_in: TextEdit = TextEdit.new()
 		te_in.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		te_in.placeholder_text = "Paste starforge.asset.v2, bundle.v2, or legacy v1 JSON here..."
+		te_in.placeholder_text = "Paste dankyanz.asset.v2, bundle.v2, or legacy v1 JSON here..."
 		te_in.add_theme_font_size_override("font_size", 12)
 		_body.add_child(te_in)
 
@@ -328,7 +328,7 @@ func _rebuild() -> void:
 						"linked_cels": linked_cels
 					})
 			var metadata: Dictionary = {
-				"format": "starforge.animation.v1",
+				"format": "dankyanz.animation.v1",
 				"name": str(asset.get("name", "asset")),
 				"width": int(asset.get("width", 32)),
 				"height": int(asset.get("height", 32)),
