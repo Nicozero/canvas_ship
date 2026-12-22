@@ -13,6 +13,7 @@ const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_comman
 const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
 const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_flag_command.gd")
+const SetLayerPropertyCommandScript = preload("res://editor_v2/commands/set_layer_property_command.gd")
 const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_command.gd")
 const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
 const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
@@ -62,6 +63,11 @@ var _playback_elapsed_seconds: float = 0.0
 var _playback_cycle_duration: float = 0.0
 var _frame_texture_cache: Dictionary = {}
 var _layer_list: VBoxContainer
+var _layer_name_edit: LineEdit
+var _layer_opacity_spinbox: SpinBox
+var _layer_blend_option: OptionButton
+var _updating_layer_properties: bool = false
+var _layer_name_edit_target_id: String = ""
 var _undo_button: Button
 var _redo_button: Button
 var _add_frame_button: Button
@@ -247,6 +253,18 @@ func get_layer_visibility_button(layer_id: String) -> Button:
 
 func get_layer_lock_button(layer_id: String) -> Button:
 	return _layer_lock_buttons.get(layer_id) as Button
+
+
+func get_layer_name_edit() -> LineEdit:
+	return _layer_name_edit
+
+
+func get_layer_opacity_spinbox() -> SpinBox:
+	return _layer_opacity_spinbox
+
+
+func get_layer_blend_option() -> OptionButton:
+	return _layer_blend_option
 
 
 func get_workspace() -> BoxContainer:
@@ -503,6 +521,7 @@ func _build_workspace() -> void:
 	var layer_scroll: ScrollContainer = ScrollContainer.new()
 	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_scroll.custom_minimum_size = Vector2(0, 84)
 	layer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	layer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	side_column.add_child(layer_scroll)
@@ -510,6 +529,60 @@ func _build_workspace() -> void:
 	_layer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_layer_list.add_theme_constant_override("separation", 4)
 	layer_scroll.add_child(_layer_list)
+
+	var inspector_separator: HSeparator = HSeparator.new()
+	side_column.add_child(inspector_separator)
+	var inspector_column: VBoxContainer = VBoxContainer.new()
+	inspector_column.add_theme_constant_override("separation", 4)
+	side_column.add_child(inspector_column)
+	var inspector_title: Label = ThemeFactory.make_label("LAYER PROPERTIES", 11, ThemeFactory.TEXT_DIM)
+	inspector_column.add_child(inspector_title)
+	var name_label: Label = ThemeFactory.make_label("NAME", 10, ThemeFactory.TEXT_MUTED)
+	inspector_column.add_child(name_label)
+	_layer_name_edit = LineEdit.new()
+	_layer_name_edit.placeholder_text = "Layer name"
+	_layer_name_edit.max_length = 48
+	_layer_name_edit.focus_mode = Control.FOCUS_ALL
+	_layer_name_edit.custom_minimum_size = Vector2(0, 40)
+	_layer_name_edit.text_submitted.connect(_on_layer_name_submitted)
+	_layer_name_edit.focus_entered.connect(_on_layer_name_focus_entered)
+	_layer_name_edit.focus_exited.connect(_on_layer_name_focus_exited)
+	inspector_column.add_child(_layer_name_edit)
+	var opacity_row: HBoxContainer = HBoxContainer.new()
+	opacity_row.add_theme_constant_override("separation", 6)
+	inspector_column.add_child(opacity_row)
+	var opacity_label: Label = ThemeFactory.make_label("OPACITY", 10, ThemeFactory.TEXT_MUTED)
+	opacity_label.custom_minimum_size = Vector2(54, 40)
+	opacity_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	opacity_row.add_child(opacity_label)
+	_layer_opacity_spinbox = SpinBox.new()
+	_layer_opacity_spinbox.min_value = 0.0
+	_layer_opacity_spinbox.max_value = 100.0
+	_layer_opacity_spinbox.step = 5.0
+	_layer_opacity_spinbox.value = 100.0
+	_layer_opacity_spinbox.format = "%d%%"
+	_layer_opacity_spinbox.select_all_on_focus = true
+	_layer_opacity_spinbox.focus_mode = Control.FOCUS_ALL
+	_layer_opacity_spinbox.custom_minimum_size = Vector2(0, 40)
+	_layer_opacity_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_opacity_spinbox.value_changed.connect(_on_layer_opacity_changed)
+	opacity_row.add_child(_layer_opacity_spinbox)
+	var blend_row: HBoxContainer = HBoxContainer.new()
+	blend_row.add_theme_constant_override("separation", 6)
+	inspector_column.add_child(blend_row)
+	var blend_label: Label = ThemeFactory.make_label("BLEND", 10, ThemeFactory.TEXT_MUTED)
+	blend_label.custom_minimum_size = Vector2(54, 40)
+	blend_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	blend_row.add_child(blend_label)
+	_layer_blend_option = OptionButton.new()
+	_layer_blend_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_blend_option.custom_minimum_size = Vector2(0, 40)
+	for blend_mode in ["normal", "multiply", "screen", "add"]:
+		var option_index: int = _layer_blend_option.item_count
+		_layer_blend_option.add_item(blend_mode.capitalize())
+		_layer_blend_option.set_item_metadata(option_index, blend_mode)
+	_layer_blend_option.item_selected.connect(_on_layer_blend_mode_selected)
+	blend_row.add_child(_layer_blend_option)
 
 
 func _build_timeline() -> void:
