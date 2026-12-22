@@ -11,6 +11,20 @@ var _list: VBoxContainer
 var _confirm_key: String = ""
 ## Optional callback used by the main editor to measure synchronous menu action cost.
 var action_timing_callback: Callable
+## Optional callback for pointer-input-to-action latency.
+var action_input_latency_callback: Callable
+var _pointer_down_usec: int = 0
+
+## Records pointer input before the menu button's GUI callback runs.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch: InputEventScreenTouch = event
+		_pointer_down_usec = Time.get_ticks_usec() if touch.pressed else 0
+	elif event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event
+		if mouse_button.device == -1 or mouse_button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		_pointer_down_usec = Time.get_ticks_usec() if mouse_button.pressed else 0
 
 func _ready() -> void:
 	layer = 95
@@ -182,6 +196,9 @@ func _run_and_close(cb: Callable, keep_open: bool) -> void:
 	_invoke_callback(cb, [])
 
 func _invoke_callback(callback: Callable, arguments: Array) -> void:
+	if _pointer_down_usec > 0 and action_input_latency_callback.is_valid():
+		action_input_latency_callback.call(float(Time.get_ticks_usec() - _pointer_down_usec) / 1000.0)
+		_pointer_down_usec = 0
 	var started_usec: int = Time.get_ticks_usec() if action_timing_callback.is_valid() else 0
 	callback.callv(arguments)
 	if action_timing_callback.is_valid():

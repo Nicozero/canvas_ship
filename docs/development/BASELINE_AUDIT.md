@@ -51,9 +51,9 @@ The first issue has a confirmed source-level cause. In `scripts/main.gd::_apply_
 - `tests/touch_smoke.gd` calls the canvas's private `_pointer_down()` method directly. `tests/radial_touch_smoke.gd` calls the radial control's `_gui_input()` directly. These are useful component tests, but not full Android input-pipeline tests.
 - `TooltipManager` has a 450 ms hold-to-show threshold. A normal short tap should not wait for that threshold; if the tooltip is actually shown, the release click is intentionally suppressed to avoid accidental activation.
 - The 450 ms save timer delays disk serialization after edits settle; it does not intentionally delay button callbacks or immediate view updates.
-- Current callback diagnostics measure synchronous work after the callback begins. They do not measure touch-down-to-handler latency, OS input delivery, or first visible feedback.
+- Current callback diagnostics measure synchronous work after the callback begins. The input diagnostics now timestamp the app-level pointer event in `_input` and record elapsed time to editor button/context-menu callback start. This isolates event-routing delay from callback execution cost, but does not include time before Godot receives the OS event or time until the next rendered frame.
 
-**Conclusion:** the press-on-down setting is present, but the reported device delay is not yet explained or disproven. The next input task must measure event arrival, callback start, callback completion, and visible feedback separately on a real Android device.
+**Conclusion:** the press-on-down setting is present, and the editor now reports app-input-to-callback latency separately from callback execution time. The new smoke test validates metric plumbing with synthetic input; the reported device delay still requires real Android measurements, including OS delivery and first visible feedback.
 
 ## Performance baseline
 

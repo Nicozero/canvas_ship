@@ -63,6 +63,10 @@ var _perf_scoped_sync_count: int = 0
 var _perf_last_sync_ms: float = 0.0
 var _perf_max_sync_ms: float = 0.0
 var _perf_button_action_count: int = 0
+var _perf_input_to_callback_count: int = 0
+var _perf_last_input_to_callback_ms: float = 0.0
+var _perf_max_input_to_callback_ms: float = 0.0
+var _last_pointer_down_usec: int = 0
 var _perf_last_button_action_ms: float = 0.0
 var _perf_max_button_action_ms: float = 0.0
 var _perf_domain_counts: Dictionary = {}
@@ -164,6 +168,23 @@ func _ready() -> void:
 	_apply_layout_orientation()
 	_sync_all()
 
+## Captures pointer input before Control GUI routing.
+## The corresponding button callback records input-to-handler latency.
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch: InputEventScreenTouch = event
+		_last_pointer_down_usec = Time.get_ticks_usec() if touch.pressed else 0
+	elif event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event
+		if mouse_button.device == -1 or mouse_button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		_last_pointer_down_usec = Time.get_ticks_usec() if mouse_button.pressed else 0
+
+func _record_input_to_callback_latency(elapsed_ms: float) -> void:
+	_perf_input_to_callback_count += 1
+	_perf_last_input_to_callback_ms = elapsed_ms
+	_perf_max_input_to_callback_ms = maxf(_perf_max_input_to_callback_ms, elapsed_ms)
+
 func _setup_performance_overlay() -> void:
 	if not OS.is_debug_build():
 		return
@@ -178,6 +199,9 @@ func _get_performance_snapshot() -> Dictionary:
 		"last_sync_ms": _perf_last_sync_ms,
 		"max_sync_ms": _perf_max_sync_ms,
 		"button_action_count": _perf_button_action_count,
+		"input_to_callback_count": _perf_input_to_callback_count,
+		"last_input_to_callback_ms": _perf_last_input_to_callback_ms,
+		"max_input_to_callback_ms": _perf_max_input_to_callback_ms,
 		"last_button_action_ms": _perf_last_button_action_ms,
 		"max_button_action_ms": _perf_max_button_action_ms,
 		"domain_counts": _perf_domain_counts.duplicate(),
@@ -222,6 +246,7 @@ func _init_overlays() -> void:
 
 	ctx_menu = ContextMenu.new()
 	ctx_menu.action_timing_callback = Callable(self, "_record_button_action_duration")
+	ctx_menu.action_input_latency_callback = Callable(self, "_record_input_to_callback_latency")
 	add_child(ctx_menu)
 
 	slot_picker = SlotPickerModal.new()
@@ -289,6 +314,9 @@ func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -
 	btn.pressed.connect(func() -> void:
 		if tooltips.was_suppressed(btn):
 			return
+		if _last_pointer_down_usec > 0:
+			_record_input_to_callback_latency(float(Time.get_ticks_usec() - _last_pointer_down_usec) / 1000.0)
+			_last_pointer_down_usec = 0
 		var action_started_usec: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		cb.call()
 		if _performance_overlay != null:

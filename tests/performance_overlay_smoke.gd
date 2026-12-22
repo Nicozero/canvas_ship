@@ -22,6 +22,9 @@ func _run() -> void:
 			"scoped_sync_count": 12,
 			"last_sync_ms": 1.25,
 			"max_sync_ms": 4.5,
+			"input_to_callback_count": 4,
+			"last_input_to_callback_ms": 0.35,
+			"max_input_to_callback_ms": 1.2,
 			"button_action_count": 5,
 			"last_button_action_ms": 2.3,
 			"max_button_action_ms": 8.1,
@@ -40,6 +43,8 @@ func _run() -> void:
 	_expect(label.text.contains("Full sync 3"), "performance overlay displays editor sync counters")
 	_expect(label.text.contains("scoped sync 12"), "performance overlay displays scoped sync counters")
 	_expect(label.text.contains("View ms: strip 0.30"), "performance overlay displays per-view refresh timings")
+	_expect(label.text.contains("Input→callback 4"), "performance overlay displays input-to-callback count")
+	_expect(label.text.contains("last 0.35 ms"), "performance overlay displays input-to-callback latency")
 	_expect(label.text.contains("Button callbacks 5"), "performance overlay displays button callback count")
 	_expect(label.text.contains("last 2.30 ms"), "performance overlay displays last button callback duration")
 	var menu: Node = ContextMenu.new()

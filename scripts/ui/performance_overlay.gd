@@ -61,7 +61,7 @@ func _refresh_text() -> void:
 	var metrics: Dictionary = metrics_provider.call() if metrics_provider.is_valid() else {}
 	var domain_last: Dictionary = metrics.get("domain_last_ms", {})
 	var domain_counts: Dictionary = metrics.get("domain_counts", {})
-	_label.text = "FPS %d  |  frame %.1f ms\nCPU %.2f ms  |  physics %.2f ms\nMemory %.1f MiB  |  objects %d  |  nodes %d\nDraw calls %d  |  primitives %d\nFull sync %d  |  scoped sync %d  |  last %.2f ms  |  max %.2f ms\nView ms: strip %.2f  timeline %.2f  inspector %.2f\nCanvas %.2f ms  |  preview %.2f ms  |  updates F%d T%d I%d\nButton callbacks %d  |  last %.2f ms  |  max %.2f ms" % [
+	_label.text = "FPS %d  |  frame %.1f ms\nCPU %.2f ms  |  physics %.2f ms\nMemory %.1f MiB  |  objects %d  |  nodes %d\nDraw calls %d  |  primitives %d\nFull sync %d  |  scoped sync %d  |  last %.2f ms  |  max %.2f ms\nView ms: strip %.2f  timeline %.2f  inspector %.2f\nCanvas %.2f ms  |  preview %.2f ms  |  updates F%d T%d I%d\nInput→callback %d  |  last %.2f ms  |  max %.2f ms\nButton callbacks %d  |  last %.2f ms  |  max %.2f ms" % [
 		fps,
 		1000.0 / maxf(1.0, float(fps)),
 		process_ms,
@@ -83,6 +83,9 @@ func _refresh_text() -> void:
 		int(domain_counts.get("frame_strip", 0)),
 		int(domain_counts.get("timeline", 0)),
 		int(domain_counts.get("inspector", 0)),
+		int(metrics.get("input_to_callback_count", 0)),
+		float(metrics.get("last_input_to_callback_ms", 0.0)),
+		float(metrics.get("max_input_to_callback_ms", 0.0)),
 		int(metrics.get("button_action_count", 0)),
 		float(metrics.get("last_button_action_ms", 0.0)),
 		float(metrics.get("max_button_action_ms", 0.0))
