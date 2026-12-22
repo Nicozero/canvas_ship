@@ -26,6 +26,7 @@ func _initialize() -> void:
 		"test_frame_clipboard_state_api",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
+		"test_profile_switch_is_undoable",
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
@@ -1509,6 +1510,24 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 	_expect(state.redo(), "redo succeeds for editor selection snapshot")
 	_expect(str(state.selected_placed_id) == "", "redo restores cleared slot selection")
 	_expect(str(state.active_tool) == "erase", "redo restores changed active tool")
+	state.init_defaults()
+	return true
+
+
+
+func test_profile_switch_is_undoable() -> bool:
+	state.init_defaults()
+	state.active_tool = "rect"
+	state.selected_placed_id = "selection_before_switch"
+	var original_profile_id: String = state.active_profile_id
+	_expect(state.activate_profile("bullet"), "switching to another profile succeeds")
+	_expect(state.active_profile_id == "bullet", "profile switch activates the requested profile")
+	_expect(state.undo(), "profile switch can be undone")
+	_expect(state.active_profile_id == original_profile_id, "undo restores the previous profile")
+	_expect(state.active_tool == "rect", "undo restores the previous tool")
+	_expect(state.selected_placed_id == "selection_before_switch", "undo restores the previous selection")
+	_expect(state.redo(), "profile switch can be redone")
+	_expect(state.active_profile_id == "bullet", "redo restores the destination profile")
 	state.init_defaults()
 	return true
 
