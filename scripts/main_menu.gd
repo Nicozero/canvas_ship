@@ -262,7 +262,10 @@ func _open_editor() -> void:
 			_loading_label.text = "PREPARING ASSET STUDIO  %d%%" % int(_loading_progress.value)
 		if load_status == ResourceLoader.THREAD_LOAD_LOADED:
 			break
-		if load_status in [ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
+		if load_status in [
+			ResourceLoader.THREAD_LOAD_FAILED,
+			ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		]:
 			_fail_editor_transition("Editor scene could not be loaded.")
 			return
 		await get_tree().process_frame
