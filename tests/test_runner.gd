@@ -1281,6 +1281,19 @@ func test_pixel_canvas_texture_refresh_signature() -> bool:
 	_expect(opacity_signature != initial_signature, "layer opacity invalidates the composite texture signature")
 	state.onion_skin = true
 	_expect(canvas._get_texture_refresh_signature() != opacity_signature, "onion-skin settings invalidate overlay texture signatures")
+	var frames: Array = asset.get("frames", [])
+	if frames.size() < 2:
+		state.add_frame(false)
+		asset = state.get_active_asset()
+		frames = asset.get("frames", [])
+	state.set_active_frame(0, false)
+	state.share_active_cel_with_frames([1])
+	state.set_active_frame(1, false)
+	var shared_onion_signature: String = canvas._get_texture_refresh_signature()
+	state.set_active_frame(0, false)
+	state.make_active_cel_unique()
+	state.set_active_frame(1, false)
+	_expect(canvas._get_texture_refresh_signature() != shared_onion_signature, "shared neighbor cel changes invalidate onion-skin textures")
 	canvas.invalidate_texture_signature()
 	_expect(str(canvas.get("_texture_refresh_signature")) == "", "explicit in-place pixel invalidation clears the render signature")
 	return true
