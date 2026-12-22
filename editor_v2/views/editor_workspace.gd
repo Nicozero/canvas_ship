@@ -812,6 +812,9 @@ func _stop_playback() -> void:
 	_playback_elapsed_seconds = 0.0
 	if session != null and bool(session.get("is_playing")):
 		session.call("set_playing", false)
+	elif _play_button != null:
+		_play_button.button_pressed = false
+		_play_button.text = "Play"
 
 
 func _on_play_pressed() -> void:
