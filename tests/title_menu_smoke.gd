@@ -103,6 +103,25 @@ func _initialize() -> void:
 			):
 				failed += 1
 				push_error("Title menu smoke: an editor view was not initialized.")
+			else:
+				var pixel_canvas: Control = editor.get("_pixel_canvas") as Control
+				var render_diagnostics: Dictionary = pixel_canvas.call(
+					"get_render_diagnostics"
+				)
+				if int(render_diagnostics.get("full_refresh_count", 0)) != 1:
+					failed += 1
+					push_error(
+						"Title menu smoke: startup should composite the initial canvas only once."
+					)
+			var startup_phases: Dictionary = editor.get("_startup_phase_timings")
+			if (
+				not startup_phases.has("state_load_and_normalize")
+				or not startup_phases.has("workspace_construction")
+				or not startup_phases.has("canvas")
+				or not startup_phases.has("timeline")
+			):
+				failed += 1
+				push_error("Title menu smoke: startup phase diagnostics are incomplete.")
 			editor.queue_free()
 			await process_frame
 
