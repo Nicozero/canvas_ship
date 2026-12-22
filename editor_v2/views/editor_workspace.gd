@@ -429,7 +429,7 @@ func _build_workspace() -> void:
 	_zoom_out_button.tooltip_text = "Zoom out"
 	_zoom_out_button.pressed.connect(_on_zoom_out_pressed)
 	canvas_heading.add_child(_zoom_out_button)
-	_zoom_label = ThemeFactory.make_label("100%", 11, ThemeFactory.TEXT_PRIMARY)
+	_zoom_label = ThemeFactory.make_label("100%", 11, ThemeFactory.TEXT_DIM)
 	_zoom_label.custom_minimum_size = Vector2(44, 40)
 	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
