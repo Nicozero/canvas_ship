@@ -936,10 +936,11 @@ func bake_placed_slot(placed_id: String) -> bool:
 
 	for frame_idx in range((asset.get("frames", []) as Array).size()):
 		var target_frame: Dictionary = asset["frames"][frame_idx]
+		# Baking is a frame-specific destructive operation. Detach the target
+		# cel first so a shared layer is not cumulatively flattened across frames.
+		var target_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, target_id).duplicate(true)
+		_set_cel_pixels(asset, frame_idx, target_id, target_pixels)
 		var target_layers: Dictionary = target_frame.get("layers", {})
-		if not target_layers.has(target_id) or typeof(target_layers[target_id]) != TYPE_DICTIONARY:
-			target_layers[target_id] = {}
-		var target_pixels: Dictionary = target_layers[target_id]
 		var source_frame: Dictionary = source_frames[posmod(frame_idx, source_frames.size())]
 		var source_frame_layers: Dictionary = source_frame.get("layers", {})
 		for source_layer_variant in slot_asset.get("layers", []):
