@@ -830,8 +830,6 @@ func _apply_snapshot(snap: Dictionary) -> void:
 	var data: Dictionary = (data_variant as Dictionary).duplicate(true)
 	if data.is_empty() or typeof(data.get("layers", null)) != TYPE_ARRAY or typeof(data.get("frames", null)) != TYPE_ARRAY:
 		return
-	# Normalize the detached copy before changing any live profile/component reference.
-	ensure_frame_layers(data)
 	if bool(snap.get("is_slot", false)):
 		var ref_variant: Variant = snap.get("slot_ref", null)
 		if typeof(ref_variant) != TYPE_DICTIONARY:
@@ -846,18 +844,22 @@ func _apply_snapshot(snap: Dictionary) -> void:
 			var placed_slot: Dictionary = get_placed_slot(ship, str(ref.get("placed_id", "")))
 			if placed_slot.is_empty():
 				return
+			# Normalize the detached copy only after its target has been validated.
+			ensure_frame_layers(data)
 			placed_slot["asset_override"] = data
 		else:
 			var slot_type: String = str(ref.get("slot_type", ""))
 			var item_id: String = str(ref.get("item_id", ""))
 			if find_library_item(slot_type, item_id).is_empty():
 				return
+			ensure_frame_layers(data)
 			_replace_library_item(slot_type, item_id, data)
 		editing_slot = ref.duplicate(true)
 	else:
 		var profile_id: String = str(snap.get("profile_id", ""))
 		if profile_id.is_empty() or not profiles.has(profile_id) or typeof(profiles[profile_id]) != TYPE_DICTIONARY:
 			return
+		ensure_frame_layers(data)
 		profiles[profile_id] = data
 		active_profile_id = profile_id
 		editing_slot = {}
