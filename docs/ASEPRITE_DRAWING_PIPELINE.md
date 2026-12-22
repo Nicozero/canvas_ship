@@ -11,6 +11,17 @@
 - [`ink_processing.h`](https://github.com/aseprite/aseprite/blob/d961cbb156bd711f9ee186e574fd347755157572/src/app/tools/ink_processing.h) processes image scanlines through cached source/destination pixel iterators, applying masks without repeatedly resolving each pixel through a high-level container.
 - [`inks.h`](https://github.com/aseprite/aseprite/blob/d961cbb156bd711f9ee186e574fd347755157572/src/app/tools/inks.h) selects specialized paint, eraser, fill and effect processors before the stroke is applied.
 
+## Animation playback reference
+
+Aseprite exposes two separate UI commands: `PlayAnimation` advances the sprite in the main editor, while `PlayPreviewAnimation` starts playback in the Preview Window. The Preview Window is a separate realtime animation view, not a mirror of the main editor's Play/Pause state. See the [Aseprite animation workflow](https://aseprite.org/docs/animation), [Preview Window guide](https://aseprite.org/docs/preview-window/), and [API command reference](https://github.com/aseprite/api/blob/main/api/app_command.md).
+
+Dankyanz adapts that distinction as follows:
+
+- Main Play/Pause advances `StudioState.active_frame_idx` and refreshes the editable PixelCanvas.
+- The floating preview owns a separate `_preview_frame` and `_preview_accum`; selecting or playing canvas frames does not rewind or stop it.
+- Preview timing is derived from the asset actually rendered in the preview. While editing a mounted component, that is the assembled ship, so ship FPS and exposures are used.
+- The preview loops continuously while visible. The playtest sandbox remains a separate action.
+
 ## Behaviors to reproduce in Godot
 
 1. **One session per gesture.** Capture the active cel, tool settings, symmetry and source context once at pointer-down. Reuse them through movement; commit one undo action on release.
