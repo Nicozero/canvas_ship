@@ -15,6 +15,7 @@ func _initialize() -> void:
 		"test_default_editor_palette_and_radial",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
+		"test_component_rotation_transform_and_bake",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
@@ -724,14 +725,16 @@ func test_mounted_component_canvas_hit_testing() -> bool:
 	var component: Dictionary = state.get_placed_slot_asset(ship, placed)
 	var component_w: int = int(component.get("width", 16))
 	var component_h: int = int(component.get("height", 16))
+	placed["rotation"] = 1
+	var output_size: Vector2i = state.get_rotated_component_size(component_w, component_h, 1)
 	var anchor_x: int = int(placed.get("x", 0))
 	var anchor_y: int = int(placed.get("y", 0))
-	var test_pixel: Vector2i = Vector2i(anchor_x - int(component_w / 2.0) + 1, anchor_y - int(component_h / 2.0) + 1)
+	var test_pixel: Vector2i = Vector2i(anchor_x - int(output_size.x / 2.0) + 1, anchor_y - int(output_size.y / 2.0) + 1)
 	var canvas = PixelCanvasScript.new()
 	canvas.setup(state)
 	_expect(canvas._find_placed_slot_at_pixel(ship, test_pixel) == placed_id, "canvas hit testing finds a mounted component body")
 	if bool(placed.get("mirror_x", false)):
-		var mirrored_pixel: Vector2i = Vector2i(int(ship.get("width", 32)) - 1 - anchor_x - int(component_w / 2.0) + 1, anchor_y - int(component_h / 2.0) + 1)
+		var mirrored_pixel: Vector2i = Vector2i(int(ship.get("width", 32)) - 1 - anchor_x - int(output_size.x / 2.0) + 1, anchor_y - int(output_size.y / 2.0) + 1)
 		_expect(canvas._find_placed_slot_at_pixel(ship, mirrored_pixel) == placed_id, "canvas hit testing finds the mirrored component copy")
 	canvas.free()
 	return true
@@ -744,6 +747,7 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(source_gun.get("id", "")))
 	var placed_id: String = str(placed.get("id", ""))
 	placed["mirror_x"] = true
+	placed["rotation"] = 1
 	var component: Dictionary = state.begin_edit_placed_slot(placed_id, true)
 	_expect(not component.is_empty(), "mounted component enters instance edit context")
 	var context: Dictionary = state.get_editing_slot_context()
@@ -756,13 +760,13 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	var component_h: int = int(component.get("height", 16))
 	var local_pixel: Vector2i = Vector2i(2, 3)
 	var normal_bounds: Rect2i = canvas._component_bounds(context, false)
-	var normal_display_pixel: Vector2i = normal_bounds.position + local_pixel
+	var normal_display_pixel: Vector2i = normal_bounds.position + state.transform_component_pixel(local_pixel, component_w, component_h, 1)
 	var normal_mapping: Dictionary = canvas._map_display_pixel_to_component(normal_display_pixel)
 	_expect(normal_mapping.get("pixel", Vector2i(-1, -1)) == local_pixel and not bool(normal_mapping.get("mirrored", true)), "normal mounted copy maps ship pixels into component-local coordinates")
 	canvas._stamp_pixel(normal_mapping["pixel"], "#12AB34")
 	if bool(placed.get("mirror_x", false)):
 		var mirror_bounds: Rect2i = canvas._component_bounds(context, true)
-		var mirror_display_pixel: Vector2i = mirror_bounds.position + Vector2i(component_w - 1 - local_pixel.x, local_pixel.y)
+		var mirror_display_pixel: Vector2i = mirror_bounds.position + state.transform_component_pixel(local_pixel, component_w, component_h, 1, true)
 		var mirror_mapping: Dictionary = canvas._map_display_pixel_to_component(mirror_display_pixel)
 		_expect(mirror_mapping.get("pixel", Vector2i(-1, -1)) == local_pixel and bool(mirror_mapping.get("mirrored", false)), "mirrored mounted copy maps back to the same component pixel")
 		_expect(canvas._component_local_to_display(local_pixel, true) == mirror_display_pixel, "component-local pixels map back to mirrored ship coordinates")
@@ -851,6 +855,37 @@ func test_batch_share_and_clear_cel_are_frame_local() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("5,5", "")) == "#123456" and str(state._resolve_cel_map(asset, 2, layer_id).get("5,5", "")) == "#123456", "other shared frames keep their artwork")
 	_expect(state.undo(), "clear cel can be undone")
 	_expect(state._get_cel_content_id(state.get_active_asset(), 1, layer_id) == shared_id, "undo restores the shared content reference")
+	state.init_defaults()
+	return true
+
+
+func test_component_rotation_transform_and_bake() -> bool:
+	state.init_defaults()
+	var ship: Dictionary = state.get_active_asset()
+	var source_gun: Dictionary = state.libraries["gun"][0]
+	state.ensure_frame_layers(source_gun)
+	source_gun["width"] = 3
+	source_gun["height"] = 2
+	for frame_idx in range((source_gun["frames"] as Array).size()):
+		for layer_variant in source_gun["layers"]:
+			var source_layer_id: String = str((layer_variant as Dictionary).get("id", ""))
+			state._resolve_cel_map(source_gun, frame_idx, source_layer_id).clear()
+	var source_layer_id: String = str((source_gun["layers"][0] as Dictionary).get("id", ""))
+	state._resolve_cel_map(source_gun, 0, source_layer_id)["0,0"] = "#ff0000"
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(source_gun.get("id", "")))
+	placed["x"] = 16
+	placed["y"] = 16
+	placed["rotation"] = 1
+	placed["mirror_x"] = true
+	var rotated: Image = state.render_asset_frame_image(ship, 0, true)
+	_expect(rotated.get_width() == 32 and rotated.get_height() == 32, "rotated attachment remains clipped to ship canvas")
+	_expect(rotated.get_pixel(16, 15).is_equal_approx(Color("#ff0000")), "90-degree rotation transforms the source pixel clockwise")
+	_expect(rotated.get_pixel(14, 15).is_equal_approx(Color("#ff0000")), "mirrored attachment copy uses the rotated footprint")
+	var placed_id: String = str(placed.get("id", ""))
+	_expect(state.bake_placed_slot(placed_id), "rotated attachment can be baked into the active ship layer")
+	var baked: Image = state.render_asset_frame_image(ship, 0, true)
+	_expect(baked.get_pixel(16, 15).is_equal_approx(Color("#ff0000")), "bake preserves rotated component pixels")
+	_expect(baked.get_pixel(14, 15).is_equal_approx(Color("#ff0000")), "bake preserves mirrored rotated pixels")
 	state.init_defaults()
 	return true
 
