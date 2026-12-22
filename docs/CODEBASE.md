@@ -123,3 +123,8 @@ GitHub Actions runs these checks on pushes and pull requests. A green CI run val
 ## Persistence naming
 
 Local editor state is stored at `user://dankyanz_studio.json`. The filename is intentionally independent of the internal schema version (currently 3). On startup, the editor falls back to `user://dankyanz_studio_v1.json` and `user://starforge_studio_v1.json`; after successfully loading either legacy file, it writes the data to the stable filename. JSON import also recognizes historical `starforge.*` format identifiers so older development exports remain importable.
+
+
+## Responsive editor layout
+
+The main editor switches between a horizontal canvas/inspector arrangement in landscape and a vertical arrangement in portrait. Inspector rail dimensions scale with viewport size (within bounded minimum/maximum sizes), the canvas minimum size is reduced on compact devices, and toolbar button widths contract below 390 px. Floating context menus size themselves to the available viewport width and clamp their position within screen margins.
