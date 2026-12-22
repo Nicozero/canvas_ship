@@ -68,7 +68,7 @@ func _verify_visibility_lock_and_editing() -> void:
 
 	lock_button.pressed.emit()
 	_expect(bool((document.get("layers")[0] as Object).get("locked")), "lock command locks the active layer")
-	var canvas: TextureRect = workspace.call("get_canvas_control") as TextureRect
+	var canvas: Control = workspace.call("get_canvas_control") as Control
 	var locked_history_size: int = int(history.call("get_history_size"))
 	session.call("set_active_color", "#00ff00")
 	session.call("set_tool", "brush")
