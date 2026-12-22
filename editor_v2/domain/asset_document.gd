@@ -427,7 +427,7 @@ func restore_frame_snapshot(frame_dto: Dictionary, content_dtos: Dictionary, ins
 		if content_dto.is_empty():
 			return false
 		var content: RefCounted = CelContentScript.new()
-		if not bool(content.call("configure", content_id, content_dto.get("pixels", {}))):
+		if not bool(content.call("configure", content_id, content_dto)):
 			return false
 		pending_contents[content_id] = content
 	for content_id in pending_contents.keys():
@@ -461,7 +461,7 @@ func restore_layer_snapshot(layer_dto: Dictionary, content_ids_by_frame: Array, 
 		if content_dto.is_empty():
 			return false
 		var content: RefCounted = CelContentScript.new()
-		if not bool(content.call("configure", content_id, content_dto.get("pixels", {}))):
+		if not bool(content.call("configure", content_id, content_dto)):
 			return false
 		pending_contents[content_id] = content
 	for content_id in pending_contents.keys():
