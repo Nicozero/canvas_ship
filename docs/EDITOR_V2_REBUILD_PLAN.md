@@ -454,5 +454,5 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-Build a mounted-component inspector for the ship editor. It should expose stable-ID component selection, placement coordinates, and the shared-library versus per-instance override context, with reversible commands and project save/reload coverage. Keep component editing separate from gameplay balance/cost rules.
+The mounted-component inspector implementation is under validation in the current-main feature branch. Its acceptance gate covers stable-ID selection, placement coordinates, shared-library versus per-instance override context, mixed-target undo/redo, instance pixel isolation, and project save/reload. Keep component editing separate from gameplay balance/cost rules.
 
