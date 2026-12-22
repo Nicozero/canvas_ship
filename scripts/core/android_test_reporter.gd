@@ -19,6 +19,8 @@ var _captures: Array[Dictionary] = []
 var _startup_scene_status: String = "PENDING"
 var _startup_scene_path: String = "unavailable"
 var _scene_transition_count: int = 0
+var _editor_startup_status: String = "NOT EXERCISED"
+var _editor_startup_ms: float = -1.0
 var _frame_count: int = 0
 var _frame_time_total_ms: float = 0.0
 var _frame_time_min_ms: float = INF
@@ -89,7 +91,18 @@ func _on_scene_changed() -> void:
 		_scene_transition_count += 1
 	var current_scene: Node = get_tree().current_scene
 	if current_scene != null:
+		if current_scene.has_signal("startup_completed"):
+			_editor_startup_status = "PENDING"
+			var startup_callback: Callable = Callable(self, "_on_editor_startup_completed")
+			if not current_scene.is_connected("startup_completed", startup_callback):
+				current_scene.connect("startup_completed", startup_callback, CONNECT_ONE_SHOT)
 		_request_scene_capture(current_scene)
+
+
+func _on_editor_startup_completed(duration_ms: float) -> void:
+	_editor_startup_ms = duration_ms
+	_editor_startup_status = "PASS"
+	_write_report()
 
 
 func _request_scene_capture(scene: Node) -> void:
@@ -225,6 +238,12 @@ func _write_report() -> void:
 	var navigation_status: String = "PASS" if _scene_transition_count > 0 else "NOT EXERCISED"
 	report += "| Scene navigation | %s | %d scene change signal(s). |\n" % [
 		navigation_status, _scene_transition_count
+	]
+	var editor_startup_evidence: String = "Menu-to-usable-editor duration was not measured."
+	if _editor_startup_status == "PASS":
+		editor_startup_evidence = "%.1f ms from R&D tap through canvas, timeline and inspector initialization." % _editor_startup_ms
+	report += "| Editor transition | %s | %s |\n" % [
+		_editor_startup_status, editor_startup_evidence
 	]
 	var capture_status: String = "FAIL"
 	if not _captures.is_empty() and capture_failures == 0:
