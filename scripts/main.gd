@@ -275,11 +275,6 @@ func _init_overlays() -> void:
 	tpl_modal.setup(state)
 	tpl_modal.template_loaded.connect(_on_template_loaded)
 
-	radial_modal = RadialEditorModal.new()
-	add_child(radial_modal)
-	radial_modal.setup(state)
-	radial_modal.shortcuts_saved.connect(_sync_radials)
-
 	io_modal = IOModal.new()
 	add_child(io_modal)
 	io_modal.setup(state)
@@ -558,7 +553,6 @@ func _build_canvas_host(parent: Control) -> void:
 	_radial_tools.offset_right = 72
 	_radial_tools.offset_top = -72
 	_radial_tools.action_triggered.connect(_on_radial_tool_action)
-	_radial_tools.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("tools"))
 	_canvas_host.add_child(_radial_tools)
 
 	_radial_pal = RadialButton.new()
@@ -568,7 +562,7 @@ func _build_canvas_host(parent: Control) -> void:
 	_radial_pal.offset_left = -72
 	_radial_pal.offset_top = -72
 	_radial_pal.action_triggered.connect(_on_radial_palette_action)
-	_radial_pal.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("palette"))
+	_radial_pal.color_edit_requested.connect(_on_radial_color_edit)
 	_canvas_host.add_child(_radial_pal)
 
 func _build_side_panel(parent: Control) -> void:
@@ -985,22 +979,45 @@ func _sync_all() -> void:
 
 func _sync_radials() -> void:
 	var dist: float = float(state.radial_config.get("swipe_distance", 38.0))
-	var show_l: bool = bool(state.radial_config.get("show_labels", true))
-	var tool_shortcuts: Dictionary = state.radial_config.get("tools", {})
-	var tool_signature: String = str(hash([tool_shortcuts, state.active_tool, dist, show_l]))
+	var show_l: bool = true
+	var tool_signature: String = str(hash([state.active_tool, dist]))
 	if tool_signature != _radial_tools_signature:
 		_radial_tools_signature = tool_signature
-		_radial_tools.configure("tools", "left", TOOL_ITEMS, tool_shortcuts, state.active_tool, dist, show_l)
+		_radial_tools.configure("tools", "left", TOOL_ITEMS, {}, state.active_tool, dist, show_l)
 
-	var palette_shortcuts: Dictionary = state.radial_config.get("palette", {})
-	var palette_signature: String = str(hash([state.palette, palette_shortcuts, state.active_color, dist, show_l]))
+	var palette_signature: String = str(hash([state.palette, state.active_color, dist]))
 	if palette_signature != _radial_palette_signature:
 		_radial_palette_signature = palette_signature
 		var pal_items: Array = []
 		for hex in state.palette:
 			var h: String = str(hex)
 			pal_items.append({"id": h, "label": h, "color": Color(h)})
-		_radial_pal.configure("palette", "right", pal_items, palette_shortcuts, state.active_color, dist, show_l)
+		_radial_pal.configure("palette", "right", pal_items, {}, state.active_color, dist, show_l)
+
+func _on_radial_color_edit(color_id: String) -> void:
+	var palette_index: int = state.palette.find(color_id)
+	if palette_index < 0:
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = "Edit Palette Color"
+	dialog.dialog_text = "Choose a replacement color."
+	var picker := ColorPicker.new()
+	picker.color = Color(color_id)
+	picker.custom_minimum_size = Vector2(280, 300)
+	dialog.add_child(picker)
+	add_child(dialog)
+	dialog.confirmed.connect(func() -> void:
+		var replacement: String = "#" + picker.color.to_html(false).to_lower()
+		state.palette[palette_index] = replacement
+		if state.active_color.to_lower() == color_id.to_lower():
+			state.set_active_color(replacement)
+		state.save_to_disk()
+		_radial_palette_signature = ""
+		_sync_radials()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.popup_centered()
 
 func _get_inspector_tab() -> String:
 	return _inspector_tab
