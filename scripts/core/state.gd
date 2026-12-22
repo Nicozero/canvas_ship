@@ -1740,6 +1740,66 @@ func export_asset_json(asset: Dictionary) -> String:
 		payload["bullet_id"] = str(asset["bullet_id"])
 	return JSON.stringify(payload, "  ")
 
+func export_animation_metadata(asset: Dictionary) -> Dictionary:
+	ensure_frame_layers(asset)
+	var fps: float = maxf(1.0, float(asset.get("fps", 8)))
+	var layers: Array = asset.get("layers", [])
+	var frames: Array = asset.get("frames", [])
+	var frame_metadata: Array[Dictionary] = []
+	for frame_index in range(frames.size()):
+		var cel_metadata: Array[Dictionary] = []
+		for layer_variant in layers:
+			var layer: Dictionary = layer_variant
+			var layer_id: String = str(layer.get("id", ""))
+			if layer_id.is_empty():
+				continue
+			var shared_indices: Array[int] = get_shared_cel_frame_indices(asset, frame_index, layer_id)
+			var shared_frame_numbers: Array[int] = []
+			for shared_index in shared_indices:
+				shared_frame_numbers.append(shared_index + 1)
+			cel_metadata.append({
+				"layer": str(layer.get("name", layer_id)),
+				"content_id": _get_cel_content_id(asset, frame_index, layer_id),
+				"shared_with_frames": shared_frame_numbers,
+			})
+		var duration_ticks: int = get_frame_exposure_ticks(frames[frame_index])
+		frame_metadata.append({
+			"frame": frame_index + 1,
+			"duration_ticks": duration_ticks,
+			"duration_seconds": float(duration_ticks) / fps,
+			"cels": cel_metadata,
+		})
+	var component_metadata: Array[Dictionary] = []
+	for placed_variant in (asset.get("placed_slots", []) as Array):
+		if typeof(placed_variant) != TYPE_DICTIONARY:
+			continue
+		var placed: Dictionary = placed_variant
+		component_metadata.append({
+			"id": str(placed.get("id", "")),
+			"type": str(placed.get("slot_type", "")),
+			"item_id": str(placed.get("item_id", "")),
+			"name": str(placed.get("name", "")),
+			"x": int(placed.get("x", 0)),
+			"y": int(placed.get("y", 0)),
+			"mirror_x": bool(placed.get("mirror_x", false)),
+			"rotation": posmod(int(placed.get("rotation", 0)), 4),
+			"animation_mode": str(placed.get("animation_mode", "sync")),
+			"frame_offset": int(placed.get("frame_offset", 0)),
+			"z_order": str(placed.get("z_order", "front")),
+			"visible": bool(placed.get("visible", true)),
+			"bullet_override_id": str(placed.get("bullet_override_id", "")),
+		})
+	return {
+		"format": "starforge.animation.v2",
+		"name": str(asset.get("name", "Asset")),
+		"width": int(asset.get("width", 32)),
+		"height": int(asset.get("height", 32)),
+		"fps": fps,
+		"frame_count": frames.size(),
+		"frames": frame_metadata,
+		"placed_components": component_metadata,
+	}
+
 func export_bundle_json() -> String:
 	var payload: Dictionary = {
 		"format": "dankyanz.bundle.v2",
