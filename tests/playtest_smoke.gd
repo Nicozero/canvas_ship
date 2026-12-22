@@ -19,6 +19,13 @@ func _initialize() -> void:
 		push_error("Playtest smoke: main scene did not create its playtest overlay.")
 	else:
 		overlay.call("open_playtest")
+		var hitbox_test_point := Vector2(15.0, 8.0)
+		if not bool(overlay.call("_point_inside_hitbox", hitbox_test_point, Vector2.ZERO, Vector2(16.0, 9.0))):
+			failed += 1
+			push_error("Playtest smoke: hitbox edge interior was rejected.")
+		if bool(overlay.call("_point_inside_hitbox", Vector2(16.0, 0.0), Vector2.ZERO, Vector2(16.0, 9.0))):
+			failed += 1
+			push_error("Playtest smoke: hitbox boundary was treated as interior.")
 		for _i in range(60):
 			await process_frame
 		if not bool(overlay.get("_running")):
