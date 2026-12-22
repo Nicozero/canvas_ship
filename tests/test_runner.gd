@@ -1767,7 +1767,7 @@ func test_pixel_canvas_rapid_taps_keep_incremental_composite_current() -> bool:
 		state.set_active_frame(0, false)
 		state.share_active_cel_with_frames([1])
 	asset = state.get_active_asset()
-	var canvas: PixelCanvas = PixelCanvasScript.new()
+	var canvas = PixelCanvasScript.new()
 	canvas.state = state
 	canvas._active_layers_image = state.render_asset_frame_image(asset, 0, false)
 	canvas._active_layers_tex = ImageTexture.create_from_image(canvas._active_layers_image)
