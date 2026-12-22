@@ -55,7 +55,7 @@ func _verify_make_unique_command_and_workspace_action() -> void:
 
 	session.call("set_active_color", "#00ff00")
 	session.call("set_tool", "fill")
-	var canvas: TextureRect = workspace.call("get_canvas_control") as TextureRect
+	var canvas: Control = workspace.call("get_canvas_control") as Control
 	var fill_position: Vector2 = _canvas_position(canvas, 3, 3)
 	var fill_down: InputEventMouseButton = InputEventMouseButton.new()
 	fill_down.button_index = MOUSE_BUTTON_LEFT
