@@ -79,9 +79,10 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 	_build_checker_texture()
 
-func setup(studio_state: RefCounted) -> void:
+func setup(studio_state: RefCounted, defer_initial_refresh: bool = false) -> void:
 	state = studio_state
-	refresh_textures()
+	if not defer_initial_refresh:
+		refresh_textures()
 	fit_view()
 
 func _on_resized() -> void:
