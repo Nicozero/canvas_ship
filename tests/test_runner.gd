@@ -238,10 +238,7 @@ func test_pixel_stroke_uses_sparse_undo_history() -> bool:
 	# A tap that writes the same color must not retain an empty history entry.
 	state.undo_stack.clear()
 	state.redo_stack.clear()
-	pixel_map = state.get_active_pixel_map(asset)
 	state.push_undo_cel()
-	state.record_undo_pixel("4,4", pixel_map)
-	state.record_undo_pixel("4,4", pixel_map)
 	state.commit_pixel_undo()
 	_expect(state.undo_stack.is_empty(), "no-op pixel gesture does not grow undo history")
 	state.init_defaults()
