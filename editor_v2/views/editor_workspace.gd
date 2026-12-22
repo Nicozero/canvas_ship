@@ -47,7 +47,7 @@ var _side_scroll: ScrollContainer
 var _timeline_panel: PanelContainer
 var _timeline_heading: HBoxContainer
 var _frame_scroll: ScrollContainer
-var _compact_landscape_active: bool = false
+var _compact_controls_in_toolbar: bool = false
 var _canvas_texture: TextureRect
 var _onion_previous_texture: TextureRect
 var _onion_next_texture: TextureRect
@@ -707,24 +707,25 @@ func _apply_responsive_layout() -> void:
 		tool_button.custom_minimum_size = Vector2(64 if compact_header else 76, 44)
 	_color_picker_button.custom_minimum_size = Vector2(44 if compact_header else 48, 44)
 
-	# On short landscape screens the timeline controls move into the
-	# horizontally scrolling toolbar, leaving the frame strip visible.
-	if compact_landscape != _compact_landscape_active:
+	# On compact screens the timeline controls move into the horizontally
+	# scrolling toolbar, leaving the frame strip visible without a wide heading.
+	var compact_controls_in_toolbar: bool = compact_header or compact_landscape
+	if compact_controls_in_toolbar != _compact_controls_in_toolbar:
 		var timeline_controls: Array[Control] = [
 			_duration_spinbox,
 			_onion_skin_button,
 			_play_button,
 			_add_frame_button,
 		]
-		var target_parent: Control = _toolbar_row if compact_landscape else _timeline_heading
+		var target_parent: Control = _toolbar_row if compact_controls_in_toolbar else _timeline_heading
 		for timeline_control in timeline_controls:
 			if timeline_control.get_parent() != target_parent:
 				var old_parent: Node = timeline_control.get_parent()
 				if old_parent != null:
 					old_parent.remove_child(timeline_control)
 				target_parent.add_child(timeline_control)
-		_compact_landscape_active = compact_landscape
-	_timeline_heading.visible = not compact_landscape
+		_compact_controls_in_toolbar = compact_controls_in_toolbar
+	_timeline_heading.visible = not compact_controls_in_toolbar
 
 	if compact_landscape:
 		_frame_scroll.custom_minimum_size.y = 56.0
@@ -732,7 +733,7 @@ func _apply_responsive_layout() -> void:
 		_canvas_panel.custom_minimum_size = Vector2(180, 80 if viewport_size.y < 340.0 else 120)
 	elif compact_portrait:
 		_frame_scroll.custom_minimum_size.y = 56.0
-		_timeline_panel.custom_minimum_size.y = 136.0
+		_timeline_panel.custom_minimum_size.y = 72.0
 		_canvas_panel.custom_minimum_size = Vector2(180, 180)
 	else:
 		_frame_scroll.custom_minimum_size.y = 92.0
