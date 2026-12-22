@@ -35,6 +35,12 @@ func _verify_button_state_rendering() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fixture.add_child(background)
 
+	var state_label: Label = Label.new()
+	state_label.position = Vector2(24, 4)
+	state_label.add_theme_font_size_override("font_size", 10)
+	state_label.add_theme_color_override("font_color", ThemeFactory.TEXT_DIM)
+	fixture.add_child(state_label)
+
 	var button: Button = Button.new()
 	button.text = "OPEN ASSET STUDIO"
 	button.position = Vector2(BUTTON_RECT.position)
@@ -44,6 +50,7 @@ func _verify_button_state_rendering() -> void:
 
 	await process_frame
 	await process_frame
+	state_label.text = "NORMAL"
 	_expect(button.get_draw_mode() == BaseButton.DRAW_NORMAL, "fixture begins in normal state")
 	var normal_image: Image = await _capture_viewport(viewport)
 
@@ -53,6 +60,7 @@ func _verify_button_state_rendering() -> void:
 	motion.global_position = center
 	viewport.push_input(motion, true)
 	await process_frame
+	state_label.text = "HOVER"
 	_expect(button.is_hovered(), "pointer motion enters the button")
 	_expect(button.get_draw_mode() == BaseButton.DRAW_HOVER, "hover state is selected")
 	var hover_image: Image = await _capture_viewport(viewport)
@@ -64,6 +72,7 @@ func _verify_button_state_rendering() -> void:
 	down.global_position = center
 	viewport.push_input(down, true)
 	await process_frame
+	state_label.text = "PRESSED"
 	_expect(button.get_draw_mode() == BaseButton.DRAW_HOVER_PRESSED, "pointer down selects hover-pressed state")
 	var pressed_image: Image = await _capture_viewport(viewport)
 
@@ -74,25 +83,51 @@ func _verify_button_state_rendering() -> void:
 	up.global_position = center
 	viewport.push_input(up, true)
 	await process_frame
+	var leave_motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	leave_motion.position = Vector2(4, 4)
+	leave_motion.global_position = Vector2(4, 4)
+	viewport.push_input(leave_motion, true)
+	await process_frame
+
+	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch_down.index = 0
+	touch_down.pressed = true
+	touch_down.position = center
+	viewport.push_input(touch_down, true)
+	await process_frame
+	state_label.text = "TOUCH"
+	_expect(button.get_draw_mode() == BaseButton.DRAW_PRESSED, "finger down selects the pressed visual state")
+	var touch_image: Image = await _capture_viewport(viewport)
+	var touch_up: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch_up.index = 0
+	touch_up.pressed = false
+	touch_up.position = center
+	viewport.push_input(touch_up, true)
+	await process_frame
+
 	button.disabled = true
 	await process_frame
+	state_label.text = "DISABLED"
 	_expect(button.get_draw_mode() == BaseButton.DRAW_DISABLED, "disabled state is selected")
 	var disabled_image: Image = await _capture_viewport(viewport)
 
 	var normal_crop: Image = normal_image.get_region(BUTTON_RECT)
 	var hover_crop: Image = hover_image.get_region(BUTTON_RECT)
 	var pressed_crop: Image = pressed_image.get_region(BUTTON_RECT)
+	var touch_crop: Image = touch_image.get_region(BUTTON_RECT)
 	var disabled_crop: Image = disabled_image.get_region(BUTTON_RECT)
 	_expect(_image_difference_ratio(normal_crop, hover_crop) > 0.01, "hover rendering visibly differs from normal")
-	_expect(_image_difference_ratio(hover_crop, pressed_crop) > 0.01, "pressed rendering visibly differs from hover")
+	_expect(_image_difference_ratio(hover_crop, pressed_crop) > 0.01, "mouse-pressed rendering visibly differs from hover")
+	_expect(_image_difference_ratio(normal_crop, touch_crop) > 0.01, "touch-pressed rendering visibly differs from normal")
 	_expect(_image_difference_ratio(normal_crop, disabled_crop) > 0.01, "disabled rendering visibly differs from normal")
 
-	var atlas: Image = Image.create(FIXTURE_SIZE.x * 4, FIXTURE_SIZE.y, false, Image.FORMAT_RGBA8)
+	var atlas: Image = Image.create(FIXTURE_SIZE.x * 5, FIXTURE_SIZE.y, false, Image.FORMAT_RGBA8)
 	var source_rect: Rect2i = Rect2i(Vector2i.ZERO, FIXTURE_SIZE)
 	atlas.blit_rect(normal_image, source_rect, Vector2i.ZERO)
 	atlas.blit_rect(hover_image, source_rect, Vector2i(FIXTURE_SIZE.x, 0))
 	atlas.blit_rect(pressed_image, source_rect, Vector2i(FIXTURE_SIZE.x * 2, 0))
-	atlas.blit_rect(disabled_image, source_rect, Vector2i(FIXTURE_SIZE.x * 3, 0))
+	atlas.blit_rect(touch_image, source_rect, Vector2i(FIXTURE_SIZE.x * 3, 0))
+	atlas.blit_rect(disabled_image, source_rect, Vector2i(FIXTURE_SIZE.x * 4, 0))
 	_save_image(atlas, CAPTURE_DIR.path_join("button_states.png"))
 
 	viewport.queue_free()
