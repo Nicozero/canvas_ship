@@ -77,6 +77,25 @@ jobs:
           grep -Fq 'Editor v2 repository smoke: ' editor-v2-repository.log
           grep -Fq ', 0 failed' editor-v2-repository.log
 
+      - name: Check Godot project resource and scene references
+        run: |
+          set -euo pipefail
+          python3 .agents/skills/godot-nodes-scenes/scripts/check_godot_project.py . --json > project-references.json
+          python3 - <<'PY'
+          import json
+          import sys
+          with open("project-references.json", encoding="utf-8") as file:
+              report = json.load(file)
+          print("Godot project reference check: %d errors, %d warnings" % (
+              report.get("error_count", 0),
+              report.get("warning_count", 0),
+          ))
+          if report.get("error_count", 0):
+              for issue in report.get("errors", []):
+                  print("%s: %s" % (issue.get("file", "?"), issue.get("message", "")))
+              sys.exit(1)
+          PY
+
       - name: Verify Editor v2 session and project persistence
         run: |
           set -euo pipefail
@@ -86,6 +105,16 @@ jobs:
           fi
           grep -Fq 'Editor v2 session/project persistence smoke: ' editor-v2-session.log
           grep -Fq ', 0 failed' editor-v2-session.log
+
+      - name: Verify Editor v2 ship workspace
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_workspace_smoke.gd 2>&1 | tee editor-v2-workspace.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-workspace.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 workspace smoke: ' editor-v2-workspace.log
+          grep -Fq ', 0 failed' editor-v2-workspace.log
 
       - name: Verify Editor v2 mounted component compositor
         run: |
