@@ -1558,14 +1558,26 @@ func _nudge_selected_slot(dv: Vector2i) -> void:
 
 func _refresh_preview_texture() -> void:
 	var asset: Dictionary = state.get_active_asset()
+	var preview_asset: Dictionary = asset
+	var preview_frame: int = state.active_frame_idx
+	var show_ship_context: bool = false
+	if state.is_editing_slot() and state.editing_slot.has("placed_id"):
+		var return_profile: String = str(state.editing_slot.get("return_profile", "ship"))
+		var ship_asset: Dictionary = state.profiles.get(return_profile, {})
+		if not ship_asset.is_empty():
+			preview_asset = ship_asset
+			preview_frame = int(ship_asset.get("frame_idx", 0))
+			show_ship_context = true
 	if _preview_toggle_btn != null:
 		var arrow: String = "▸" if _preview_collapsed else "▾"
-		_preview_toggle_btn.text = "%dx%d %s" % [int(asset.get("width", 32)), int(asset.get("height", 32)), arrow]
+		_preview_toggle_btn.text = ("SHIP " + arrow) if show_ship_context else "%dx%d %s" % [int(asset.get("width", 32)), int(asset.get("height", 32)), arrow]
 	if _preview_collapsed:
 		return
-	var frames: Array = asset.get("frames", [])
-	var fi: int = posmod(_preview_frame if frames.size() > 1 else state.active_frame_idx, maxi(1, frames.size()))
-	var img: Image = state.render_asset_frame_image(asset, fi, true)
+	var frames: Array = preview_asset.get("frames", [])
+	var fi: int = posmod(preview_frame, maxi(1, frames.size()))
+	if not show_ship_context and frames.size() > 1:
+		fi = posmod(_preview_frame, frames.size())
+	var img: Image = state.render_asset_frame_image(preview_asset, fi, true)
 	_preview_tex.texture = ImageTexture.create_from_image(img)
 
 func _show_toast(msg: String) -> void:
