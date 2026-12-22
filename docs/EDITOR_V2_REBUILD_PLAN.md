@@ -272,4 +272,6 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 asset and project foundation is CI-verified: typed asset graph, six-fixture DTO adapter, transactional draw/timeline commands, bounded undo/redo, backup recovery, pixel and mounted-component compositor parity, and a create/draw/timeline/undo/redo/save/reload/PNG vertical slice. Project profiles, libraries, shared component sources, and instance overrides are modeled. The current batch adds transient EditorSession ownership and complete project save/reload. Next, build the first workspace view against the new session and commands, then validate real pointer delivery, layout, and latency before cutover. The production UI and state model remain untouched.
+The Editor v2 domain, persistence, and compositor foundation is CI-verified. The current batch adds the first isolated ship-artwork workspace: canvas projection, stable-ID frame selection, stable-ID layer selection, and viewport zoom. It is intentionally read-only and is not connected to the production main menu. CI will verify real Control/Button signal paths and layout bounds in portrait, landscape, and compact desktop SubViewports. Physical-device touch and latency validation remain outstanding. The production UI and state model remain untouched.
+
+Next gate: add a dedicated input router and one reversible ship-pixel drawing workflow. Measure pointer-to-callback and callback-to-visible-frame latency separately; do not expose drawing controls until the command and input transaction tests pass.
