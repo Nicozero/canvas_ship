@@ -59,8 +59,10 @@ func _request_scene_capture(scene: Node) -> void:
 
 func _capture_scene(scene: Node, scene_path: String) -> void:
 	var absolute_report_dir: String = ProjectSettings.globalize_path(REPORT_DIR)
-	var make_dir_error: Error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
-	if make_dir_error != OK:
+	var make_dir_error: Error = OK
+	if not DirAccess.dir_exists_absolute(absolute_report_dir):
+		make_dir_error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
+	if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
 		push_error("AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error))
 		return
 
