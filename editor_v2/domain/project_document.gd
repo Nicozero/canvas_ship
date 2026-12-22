@@ -120,8 +120,6 @@ func validate() -> Array[String]:
 		var overrides: Dictionary = mounted_overrides.get(profile_id, {})
 		var used_override_ids: Dictionary = {}
 		var seen_instance_ids: Dictionary = {}
-		var profile_width: int = int(profile.get("width"))
-		var profile_height: int = int(profile.get("height"))
 		for raw_slot in (profile.get("placed_slots") as Array):
 			if typeof(raw_slot) != TYPE_DICTIONARY:
 				errors.append("Placed instances must be dictionaries.")
@@ -135,10 +133,6 @@ func validate() -> Array[String]:
 				errors.append("Mounted instance IDs must be unique within a profile.")
 				continue
 			seen_instance_ids[instance_id] = true
-			var slot_x: int = int(slot.get("x", 0))
-			var slot_y: int = int(slot.get("y", 0))
-			if slot_x < 0 or slot_x >= profile_width or slot_y < 0 or slot_y >= profile_height:
-				errors.append("Mounted instance placement must stay inside its parent profile.")
 			var raw_override: Variant = slot.get("asset_override", {})
 			if typeof(raw_override) == TYPE_DICTIONARY and not (raw_override as Dictionary).is_empty():
 				if not overrides.has(instance_id):
