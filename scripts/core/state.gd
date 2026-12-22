@@ -19,6 +19,7 @@ const UI_INSPECTOR := 1 << 5
 const UI_CANVAS := 1 << 6
 const UI_PREVIEW := 1 << 7
 const UI_LAYOUT := 1 << 8
+const UI_FRAME_STRIP_PIXELS := 1 << 9
 
 const Presets = preload("res://scripts/core/presets.gd")
 const AssetRenderer = preload("res://scripts/core/asset_renderer.gd")
@@ -1358,7 +1359,7 @@ func shift_active_layer(dx: int, dy: int) -> void:
 	for key in moved.keys():
 		src[key] = moved[key]
 	save_to_disk()
-	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP_PIXELS | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func flip_active_layer(horizontal: bool) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1385,7 +1386,7 @@ func flip_active_layer(horizontal: bool) -> void:
 	for key in flipped.keys():
 		src[key] = flipped[key]
 	save_to_disk()
-	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP_PIXELS | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func add_frame(duplicate_current: bool = false) -> void:
 	var asset: Dictionary = get_active_asset()
