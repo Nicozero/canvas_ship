@@ -11,18 +11,18 @@ This is a pull-based bridge: the phone makes outbound HTTPS requests to GitHub. 
 - The token is entered with hidden terminal input and stored in `~/.config/dankyanz-bridge/config.json` with owner-only permissions (`0600`). Never commit this file or paste the token into a GitHub issue/chat.
 - Configure the exact GitHub username permitted to create bridge tasks. Issues from any other author are ignored.
 - The issue body must be a JSON object with exactly `bridge_command` and optional `request_id`. The command must match the hard-coded allowlist. No shell parsing, `eval`, or arbitrary command arguments are supported.
-- The initial allowlist is `device_info`, `battery`, `repo_status`, `godot_version`, and `test_suite`.
+- The allowlist is `device_info`, `repo_status`, `godot_version`, and `test_suite`.
 - The agent writes a started marker before running a task, posts bounded output, and closes the issue. A task with a started marker is not automatically repeated after a crash; inspect it before manually recovering it.
 - Treat output as private project/device information. Do not add personal identifiers, phone numbers, Wi-Fi details, or location data to commands or reports.
 
 ## Android setup
 
-1. Install **Termux** and the matching **Termux:API** companion app from the same distribution/source. Do not mix F-Droid and GitHub/Play builds.
+1. Install **Termux** from your chosen distribution source.
 2. In Termux, install the small runtime dependencies:
 
    ```sh
    pkg update
-   pkg install python git termux-api
+   pkg install python git
    ```
 
 3. Clone the repository (or use the existing checkout):
@@ -71,8 +71,7 @@ Other supported `bridge_command` values:
 
 | Command | Result |
 |---|---|
-| `device_info` | Android release, device model, architecture, Python version, Termux prefix. |
-| `battery` | `termux-battery-status` JSON, if the Termux:API companion and package are installed. |
+| `device_info` | Platform, OS release, architecture, Python version, Termux prefix (where available). |
 | `repo_status` | `git status --short --branch` for the configured local checkout. |
 | `godot_version` | Godot CLI version, if `godot` or `godot4` is on Termux PATH. |
 | `test_suite` | Import, compile check, and the repository's five existing headless test runners, but only if a Godot CLI binary is available. |
@@ -87,7 +86,6 @@ The Android Godot Editor app does not automatically install a Linux-style `godot
 
 - `401` or `403`: check token expiry and repository scope; ensure Issues read/write and Metadata read permissions are granted.
 - No tasks are picked up: confirm the issue title begins `[TERMUX]`, the issue body is valid JSON, the author matches the configured GitHub login, and the agent is running against the same repository.
-- Battery command unavailable: install the Termux:API Android app from the same source as Termux and run `pkg install termux-api`.
 - A task has a started marker but no result: inspect the phone/Termux process first. The agent intentionally avoids repeating a possibly completed operation. Close the stale issue and create a new task after resolving the cause.
 - Stop the agent with `Ctrl+C`. Revoke the fine-grained token in GitHub settings if the phone is lost or the token may have been exposed.
 
