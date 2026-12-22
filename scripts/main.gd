@@ -164,6 +164,13 @@ func _ready() -> void:
 	_setup_performance_overlay()
 	resized.connect(_apply_layout_orientation)
 	_apply_layout_orientation()
+	# Let nested Containers complete their deferred sorting before the first
+	# expensive view rebuild. Template loading used to trigger a second sync
+	# after startup layout had settled, masking this cold-start ordering issue.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	_sync_all()
 
 ## Captures pointer input before Control GUI routing.
