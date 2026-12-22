@@ -353,10 +353,11 @@ func _build_workspace() -> void:
 	var side_title: Label = ThemeFactory.make_label("LAYERS", 12, ThemeFactory.TEXT_DIM)
 	side_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layer_heading.add_child(side_title)
-	_add_layer_button = _make_button("+ Layer", Vector2(80, 44))
+	_add_layer_button = _make_button("+ Layer", Vector2(76, 44))
 	_add_layer_button.pressed.connect(_on_add_layer_pressed)
 	layer_heading.add_child(_add_layer_button)
-	_make_unique_button = _make_button("Unique", Vector2(76, 44))
+	_make_unique_button = _make_button("Unique", Vector2(68, 44))
+	_make_unique_button.tooltip_text = "Make selected cel unique"
 	_make_unique_button.pressed.connect(_on_make_unique_pressed)
 	layer_heading.add_child(_make_unique_button)
 	var layer_scroll: ScrollContainer = ScrollContainer.new()
