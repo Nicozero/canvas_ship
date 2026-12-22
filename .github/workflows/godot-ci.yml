@@ -117,6 +117,16 @@ jobs:
           grep -Fq 'Editor v2 workspace timeline smoke: ' editor-v2-workspace-timeline.log
           grep -Fq ', 0 failed' editor-v2-workspace-timeline.log
 
+      - name: Verify Editor v2 layer visibility and lock controls
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_layer_flags_smoke.gd 2>&1 | tee editor-v2-layer-flags.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-layer-flags.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 layer flags smoke: ' editor-v2-layer-flags.log
+          grep -Fq ', 0 failed' editor-v2-layer-flags.log
+
       - name: Verify Editor v2 Make Unique command and workspace action
         run: |
           set -euo pipefail
