@@ -514,3 +514,64 @@ jobs:
           path: build/android/dankyanz-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  linux-desktop-export:
+    name: Export and smoke-test Linux desktop archive
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8 and desktop export templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Initialize Godot editor settings and import resources
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee desktop-editor-init.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' desktop-editor-init.log; then
+            exit 1
+          fi
+
+      - name: Export Linux x86_64 desktop build
+        run: |
+          set -euo pipefail
+          mkdir -p build/desktop
+          godot --headless --path . --export-release "Linux/X11" build/desktop/dankyanz-linux-x86_64 2>&1 | tee desktop-export.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' desktop-export.log; then
+            exit 1
+          fi
+          test -s build/desktop/dankyanz-linux-x86_64
+          chmod +x build/desktop/dankyanz-linux-x86_64
+          file build/desktop/dankyanz-linux-x86_64 | tee desktop-file.log
+          grep -Fq 'ELF 64-bit LSB pie executable, x86-64' desktop-file.log
+
+      - name: Smoke-test exported Linux build
+        run: |
+          set -euo pipefail
+          timeout 30s build/desktop/dankyanz-linux-x86_64 --headless --quit-after 120 2>&1 | tee desktop-runtime.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' desktop-runtime.log; then
+            exit 1
+          fi
+
+      - name: Package Linux desktop archive
+        run: |
+          set -euo pipefail
+          cd build/desktop
+          zip -j dankyanz-linux-x86_64.zip dankyanz-linux-x86_64
+          unzip -t dankyanz-linux-x86_64.zip
+
+      - name: Upload Linux desktop archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: dankyanz-linux-x86_64
+          path: build/desktop/dankyanz-linux-x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
