@@ -81,6 +81,7 @@ var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
+var _frame_active_marks: Array[Label] = []
 var _frame_thumbnail_cache: Dictionary = {}
 var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_scroll: ScrollContainer
@@ -741,10 +742,10 @@ func _rebuild_frame_strip() -> void:
 	for c in _frame_scroll_box.get_children():
 		c.queue_free()
 	_frame_buttons.clear()
+	_frame_active_marks.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
-	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	_update_frame_strip_playback_button()
 	for i in range(frames.size()):
 		var frame_data: Dictionary = frames[i]
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
@@ -807,22 +808,27 @@ func _rebuild_frame_strip() -> void:
 				thumbnail.texture = frame_texture
 		fb.add_child(thumbnail)
 
-		if is_act:
-			var active_mark: Label = ThemeFactory.make_label("▶", 11, ThemeFactory.ACCENT)
-			active_mark.position = Vector2(5, 3)
-			active_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			fb.add_child(active_mark)
+		var active_mark: Label = ThemeFactory.make_label("▶", 11, ThemeFactory.ACCENT)
+		active_mark.position = Vector2(5, 3)
+		active_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		active_mark.visible = is_act
+		fb.add_child(active_mark)
+		_frame_active_marks.append(active_mark)
 
 	# Keep the active frame visible after adding, switching, or reordering frames.
 	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
 		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
 
+func _update_frame_strip_playback_button() -> void:
+	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
+	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+
 func _update_frame_strip_selection() -> void:
 	for i in range(_frame_buttons.size()):
-		var fb: Button = _frame_buttons[i]
 		var is_active: bool = (i == state.active_frame_idx)
-		fb.text = "▶" if is_active else ""
-		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
+		var active_mark: Label = _frame_active_marks[i]
+		active_mark.visible = is_active
+		ThemeFactory.style_button(_frame_buttons[i], is_active, ThemeFactory.ACCENT, 11, 3, 2)
 	_update_timeline_selection()
 
 func _get_timeline_structure_signature(asset: Dictionary) -> String:
@@ -1876,8 +1882,9 @@ func _select_frame_for_edit(frame_index: int) -> void:
 	state.set_active_frame(selected_index)
 	_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
-	_rebuild_frame_strip()
-	_rebuild_timeline()
+	_update_frame_strip_selection()
+	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
+		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
 
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
@@ -1888,7 +1895,7 @@ func _toggle_anim_play() -> void:
 		_anim_direction = 1
 	else:
 		state.save_to_disk()
-	_rebuild_frame_strip()
+	_update_frame_strip_playback_button()
 
 func _open_selected_component_edit_menu(anchor: Control) -> void:
 	var placed_id: String = str(state.selected_placed_id)
