@@ -207,23 +207,23 @@ func _write_report() -> void:
 	var startup_evidence: String = "Current scene available after startup."
 	if _startup_scene_status != "PASS":
 		startup_evidence = "No startup scene was available."
-	report += "| Startup scene loaded | %s | %s |\\n" % [
+	report += "| Startup scene loaded | %s | %s |\n" % [
 		_startup_scene_status, startup_evidence
 	]
 	var navigation_status: String = "PASS" if _scene_transition_count > 0 else "NOT EXERCISED"
-	report += "| Scene navigation | %s | %d scene change signal(s). |\\n" % [
+	report += "| Scene navigation | %s | %d scene change signal(s). |\n" % [
 		navigation_status, _scene_transition_count
 	]
 	var capture_status: String = "FAIL"
 	if not _captures.is_empty() and capture_failures == 0:
 		capture_status = "PASS"
-	report += "| Screenshot capture | %s | %d captured, %d failed. |\\n" % [
+	report += "| Screenshot capture | %s | %d captured, %d failed. |\n" % [
 		capture_status, _captures.size() - capture_failures, capture_failures
 	]
 	report += "| Gameplay/editor behavior | NOT AUTOMATED | "
-	report += "Requires interaction-level assertions; screenshots do not imply a pass. |\\n"
+	report += "Requires interaction-level assertions; screenshots do not imply a pass. |\n"
 	report += "| Engine debugger errors | NOT AVAILABLE | "
-	report += "GDScript cannot read the complete Godot Output/Debugger log. |\\n\\n"
+	report += "GDScript cannot read the complete Godot Output/Debugger log. |\n\n"
 
 	report += "## Runtime performance\n\n"
 	report += "- **Frames observed:** %d\n" % _frame_count
@@ -236,7 +236,7 @@ func _write_report() -> void:
 	report += "- **Peak sampled static memory:** %.1f MiB\n" % (_memory_peak_bytes / 1048576.0)
 	report += "- **Current object count:** %.0f\n\n" % _object_count
 	report += "Performance values are observations, not pass/fail thresholds. "
-	report += "Minimum/maximum FPS are derived from observed frame times.\\n\\n"
+	report += "Minimum/maximum FPS are derived from observed frame times.\n\n"
 
 	report += "## Scene captures\n\n"
 	if _captures.is_empty():
@@ -255,7 +255,7 @@ func _write_report() -> void:
 	report += "## Interpretation\n\n"
 	report += "A PASS confirms only the specific automatic check in its evidence column. "
 	report += "It does not certify drawing, undo/redo, playback, persistence, touch accuracy, "
-	report += "or overall gameplay.\\n"
+	report += "or overall gameplay.\n"
 	report_file.store_string(report)
 	report_file.close()
 
