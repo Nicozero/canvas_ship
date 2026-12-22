@@ -72,7 +72,7 @@ func _verify_canvas_viewport() -> void:
 	middle_up.pressed = false
 	middle_up.position = middle_motion.position
 	canvas.gui_input.emit(middle_up)
-	_expect((session.get("pan") as Vector2).is_equal_approx(pan_before + Vector2(18.0, -10.0)), "middle-button drag pans the canvas")
+	_expect(_session_pan(session).is_equal_approx(pan_before + Vector2(18.0, -10.0)), "middle-button drag pans the canvas")
 	_expect(history.call("get_history_size") == history_before_pan, "middle-button pan creates no document history")
 
 	session.call("set_tool", "hand")
@@ -91,7 +91,7 @@ func _verify_canvas_viewport() -> void:
 	touch_up.pressed = false
 	touch_up.position = touch_drag.position
 	canvas.gui_input.emit(touch_up)
-	_expect((session.get("pan") as Vector2).is_equal_approx(pan_before + Vector2(6.0, -1.0)), "Hand tool supports touch panning")
+	_expect(_session_pan(session).is_equal_approx(pan_before + Vector2(6.0, -1.0)), "Hand tool supports touch panning")
 	_expect(history.call("get_history_size") == history_before_pan, "touch panning creates no document history")
 
 	session.call("set_tool", "brush")
@@ -134,11 +134,16 @@ func _verify_canvas_viewport() -> void:
 	_expect(not bool(session.get("grid_enabled")), "Grid button disables the grid")
 
 	zoom_fit.pressed.emit()
-	_expect(is_equal_approx(float(session.get("zoom")), 1.0) and (session.get("pan") as Vector2).is_zero_approx(), "Fit resets zoom and pan together")
+	_expect(is_equal_approx(float(session.get("zoom")), 1.0) and _session_pan(session).is_zero_approx(), "Fit resets zoom and pan together")
 
 	workspace.queue_free()
 	viewport.queue_free()
 	await process_frame
+
+
+func _session_pan(session: RefCounted) -> Vector2:
+	var pan: Vector2 = session.get("pan")
+	return pan
 
 
 func _pixel_scale(viewport_size: Vector2, document_width: int, document_height: int, zoom: float) -> float:
