@@ -1547,7 +1547,7 @@ func test_id_counter_restores_from_project_data() -> bool:
 	var legacy_ship: Dictionary = legacy_profiles["ship"]
 	var legacy_layers: Array = legacy_ship.get("layers", [])
 	var legacy_layer: Dictionary = legacy_layers[0]
-	legacy_layer["id"] = "layer_123_975"
+	legacy_layer["id"] = "layer_975"
 	legacy_layers[0] = legacy_layer
 	legacy_ship["layers"] = legacy_layers
 	legacy_profiles["ship"] = legacy_ship
