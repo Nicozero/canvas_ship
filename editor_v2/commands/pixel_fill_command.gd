@@ -93,13 +93,25 @@ func _capture_region(document: RefCounted) -> bool:
 			continue
 		region.append(index)
 		if x + 1 < width:
-			_enqueue_if_unvisited(queue, visited, index + 1)
+			var right_index: int = index + 1
+			if visited[right_index] == 0:
+				visited[right_index] = 1
+				queue.append(right_index)
 		if x > 0:
-			_enqueue_if_unvisited(queue, visited, index - 1)
+			var left_index: int = index - 1
+			if visited[left_index] == 0:
+				visited[left_index] = 1
+				queue.append(left_index)
 		if y + 1 < height:
-			_enqueue_if_unvisited(queue, visited, index + width)
+			var down_index: int = index + width
+			if visited[down_index] == 0:
+				visited[down_index] = 1
+				queue.append(down_index)
 		if y > 0:
-			_enqueue_if_unvisited(queue, visited, index - width)
+			var up_index: int = index - width
+			if visited[up_index] == 0:
+				visited[up_index] = 1
+				queue.append(up_index)
 
 	for index in region:
 		var pixel_x: int = index % width
@@ -112,12 +124,6 @@ func _capture_region(document: RefCounted) -> bool:
 			"after": replacement_color,
 		})
 	return not _changes.is_empty()
-
-
-func _enqueue_if_unvisited(queue: PackedInt32Array, visited: PackedByteArray, index: int) -> void:
-	if visited[index] == 0:
-		visited[index] = 1
-		queue.append(index)
 
 
 func _matches_current_values(document: RefCounted, expected_key: String) -> bool:
