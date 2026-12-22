@@ -106,6 +106,25 @@ func init_defaults() -> void:
 func is_editing_slot() -> bool:
 	return not editing_slot.is_empty()
 
+func get_editing_slot_context() -> Dictionary:
+	if not is_editing_slot() or not editing_slot.has("placed_id"):
+		return {}
+	var return_profile: String = str(editing_slot.get("return_profile", "ship"))
+	var ship: Dictionary = profiles.get(return_profile, {})
+	if ship.is_empty():
+		return {}
+	var placed_id: String = str(editing_slot.get("placed_id", ""))
+	var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
+	if placed_slot.is_empty():
+		return {}
+	return {"ship": ship, "slot": placed_slot, "component": get_active_asset()}
+
+func get_canvas_display_asset() -> Dictionary:
+	var context: Dictionary = get_editing_slot_context()
+	if not context.is_empty():
+		return context["ship"]
+	return get_active_asset()
+
 func get_active_asset() -> Dictionary:
 	if is_editing_slot():
 		if str(editing_slot.get("edit_mode", "library")) == "instance":
@@ -872,14 +891,14 @@ func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Im
 				img.set_pixel(px, py, Color(hex))
 	return img
 
-func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "") -> Image:
+func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: bool = true, slot_z_filter: String = "", exclude_placed_id: String = "") -> Image:
 	ensure_frame_layers(asset)
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var out: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
 
 	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "back"):
-		_blit_placed_slots(out, asset, frame_idx, "back")
+		_blit_placed_slots(out, asset, frame_idx, "back", exclude_placed_id)
 
 	if slot_z_filter.is_empty():
 		var layers: Array = asset.get("layers", [])
@@ -891,15 +910,17 @@ func render_asset_frame_image(asset: Dictionary, frame_idx: int, include_slots: 
 			out.blend_rect(l_img, Rect2i(0, 0, w, h), Vector2i.ZERO)
 
 	if include_slots and (slot_z_filter.is_empty() or slot_z_filter == "front"):
-		_blit_placed_slots(out, asset, frame_idx, "front")
+		_blit_placed_slots(out, asset, frame_idx, "front", exclude_placed_id)
 	return out
 
-func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_order: String) -> void:
+func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_order: String, exclude_placed_id: String = "") -> void:
 	var w: int = target.get_width()
 	var h: int = target.get_height()
 	var slots: Array = asset.get("placed_slots", [])
 	for s in slots:
 		var sd: Dictionary = s
+		if str(sd.get("id", "")) == exclude_placed_id:
+			continue
 		if not bool(sd.get("visible", true)) or str(sd.get("z_order", "front")) != z_order:
 			continue
 		var item: Dictionary = get_placed_slot_asset(asset, sd)
