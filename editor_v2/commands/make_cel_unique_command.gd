@@ -53,3 +53,8 @@ func undo(document: RefCounted) -> bool:
 		return false
 	_is_applied = false
 	return true
+
+
+## Reports whether undo/redo must invalidate the current composite preview.
+func affects_rendering() -> bool:
+	return false
