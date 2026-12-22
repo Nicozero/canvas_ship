@@ -1,5 +1,5 @@
 extends SceneTree
-## Exercises actual TextureRect.gui_input wiring for mouse/touch drawing and stroke history.
+## Exercises actual canvas viewport gui_input wiring for mouse/touch drawing and stroke history.
 ## Run: godot --headless --path . --script res://tests/editor_v2_canvas_input_smoke.gd
 
 const WorkspaceScene: PackedScene = preload("res://editor_v2/views/editor_workspace.tscn")
@@ -44,7 +44,7 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	_expect(bool(workspace.call("bind", session, history)), "workspace binds drawing controller")
 	await process_frame
 
-	var canvas: TextureRect = workspace.call("get_canvas_control") as TextureRect
+	var canvas: Control = workspace.call("get_canvas_control") as Control
 	_expect(canvas != null and canvas.size.x > 0.0 and canvas.size.y > 0.0, "canvas input surface has a laid-out size")
 	if canvas == null or canvas.size.x <= 0.0 or canvas.size.y <= 0.0:
 		workspace.queue_free()
