@@ -49,6 +49,10 @@ var _onion_tex: ImageTexture = null
 var _onion_next_tex: ImageTexture = null
 var _mirrored_onion_tex: ImageTexture = null
 var _mirrored_onion_next_tex: ImageTexture = null
+var _onion_prev_layers: Array = []
+var _onion_next_layers: Array = []
+var _mirrored_onion_prev_layers: Array = []
+var _mirrored_onion_next_layers: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -202,32 +206,49 @@ func refresh_textures() -> void:
 		var component_frames: Array = component.get("frames", [])
 		var rotation: int = int(slot.get("rotation", 0))
 		var mirror_pair: bool = bool(slot.get("mirror_x", false))
+		_onion_prev_layers.clear()
+		_onion_next_layers.clear()
+		_mirrored_onion_prev_layers.clear()
+		_mirrored_onion_next_layers.clear()
+		_onion_tex = null
+		_onion_next_tex = null
+		_mirrored_onion_tex = null
+		_mirrored_onion_next_tex = null
 		if state.onion_skin and component_frames.size() > 1:
-			if state.active_frame_idx > 0:
-				var previous_image: Image = state.render_asset_frame_image(component, state.active_frame_idx - 1, false)
-				_onion_tex = _update_cached_texture(_onion_tex, state.transform_component_image(previous_image, rotation))
+			for distance in range(1, state.onion_skin_prev_frames + 1):
+				var previous_idx: int = state.active_frame_idx - distance
+				if previous_idx < 0:
+					break
+				var previous_image: Image = state.render_asset_frame_image(component, previous_idx, false)
+				var previous_rotated: Image = state.transform_component_image(previous_image, rotation)
+				var previous_texture: ImageTexture = ImageTexture.create_from_image(previous_rotated)
+				var previous_alpha: float = state.onion_skin_opacity / float(distance)
+				_onion_prev_layers.append({"texture": previous_texture, "alpha": previous_alpha})
+				if distance == 1:
+					_onion_tex = previous_texture
 				if mirror_pair:
-					_mirrored_onion_tex = _update_cached_texture(_mirrored_onion_tex, state.transform_component_image(previous_image, rotation, true))
-				else:
-					_mirrored_onion_tex = null
-			else:
-				_onion_tex = null
-				_mirrored_onion_tex = null
-			if state.active_frame_idx < component_frames.size() - 1:
-				var next_image: Image = state.render_asset_frame_image(component, state.active_frame_idx + 1, false)
-				_onion_next_tex = _update_cached_texture(_onion_next_tex, state.transform_component_image(next_image, rotation))
+					var mirrored_previous: Image = state.transform_component_image(previous_image, rotation, true)
+					var mirrored_previous_texture: ImageTexture = ImageTexture.create_from_image(mirrored_previous)
+					_mirrored_onion_prev_layers.append({"texture": mirrored_previous_texture, "alpha": previous_alpha})
+					if distance == 1:
+						_mirrored_onion_tex = mirrored_previous_texture
+			for distance in range(1, state.onion_skin_next_frames + 1):
+				var next_idx: int = state.active_frame_idx + distance
+				if next_idx >= component_frames.size():
+					break
+				var next_image: Image = state.render_asset_frame_image(component, next_idx, false)
+				var next_rotated: Image = state.transform_component_image(next_image, rotation)
+				var next_texture: ImageTexture = ImageTexture.create_from_image(next_rotated)
+				var next_alpha: float = state.onion_skin_opacity / float(distance)
+				_onion_next_layers.append({"texture": next_texture, "alpha": next_alpha})
+				if distance == 1:
+					_onion_next_tex = next_texture
 				if mirror_pair:
-					_mirrored_onion_next_tex = _update_cached_texture(_mirrored_onion_next_tex, state.transform_component_image(next_image, rotation, true))
-				else:
-					_mirrored_onion_next_tex = null
-			else:
-				_onion_next_tex = null
-				_mirrored_onion_next_tex = null
-		else:
-			_onion_tex = null
-			_onion_next_tex = null
-			_mirrored_onion_tex = null
-			_mirrored_onion_next_tex = null
+					var mirrored_next: Image = state.transform_component_image(next_image, rotation, true)
+					var mirrored_next_texture: ImageTexture = ImageTexture.create_from_image(mirrored_next)
+					_mirrored_onion_next_layers.append({"texture": mirrored_next_texture, "alpha": next_alpha})
+					if distance == 1:
+						_mirrored_onion_next_tex = mirrored_next_texture
 		_update_grid_rect()
 		queue_redraw()
 		return
@@ -245,18 +266,33 @@ func refresh_textures() -> void:
 	_mirrored_onion_tex = null
 	_mirrored_onion_next_tex = null
 	var frames: Array = asset.get("frames", [])
+	_onion_prev_layers.clear()
+	_onion_next_layers.clear()
+	_mirrored_onion_prev_layers.clear()
+	_mirrored_onion_next_layers.clear()
+	_onion_tex = null
+	_onion_next_tex = null
+	_mirrored_onion_tex = null
+	_mirrored_onion_next_tex = null
 	if state.onion_skin and frames.size() > 1:
-		if fi > 0:
-			_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(asset, fi - 1, false))
-		else:
-			_onion_tex = null
-		if fi < frames.size() - 1:
-			_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(asset, fi + 1, false))
-		else:
-			_onion_next_tex = null
-	else:
-		_onion_tex = null
-		_onion_next_tex = null
+		for distance in range(1, state.onion_skin_prev_frames + 1):
+			var previous_idx: int = fi - distance
+			if previous_idx < 0:
+				break
+			var previous_texture: ImageTexture = ImageTexture.create_from_image(state.render_asset_frame_image(asset, previous_idx, false))
+			var previous_alpha: float = state.onion_skin_opacity / float(distance)
+			_onion_prev_layers.append({"texture": previous_texture, "alpha": previous_alpha})
+			if distance == 1:
+				_onion_tex = previous_texture
+		for distance in range(1, state.onion_skin_next_frames + 1):
+			var next_idx: int = fi + distance
+			if next_idx >= frames.size():
+				break
+			var next_texture: ImageTexture = ImageTexture.create_from_image(state.render_asset_frame_image(asset, next_idx, false))
+			var next_alpha: float = state.onion_skin_opacity / float(distance)
+			_onion_next_layers.append({"texture": next_texture, "alpha": next_alpha})
+			if distance == 1:
+				_onion_next_tex = next_texture
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
 	_update_grid_rect()
@@ -335,24 +371,30 @@ func _draw() -> void:
 		if _back_slots_tex != null:
 			draw_texture_rect(_back_slots_tex, _grid_rect, false, Color(1.0, 1.0, 1.0, 0.42))
 		var component_rect: Rect2 = _component_display_rect(false)
-		if _onion_tex != null:
-			draw_texture_rect(_onion_tex, component_rect, false, Color(0.25, 0.85, 1.0, 0.22))
-		if _onion_next_tex != null:
-			draw_texture_rect(_onion_next_tex, component_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		for onion_index in range(_onion_prev_layers.size() - 1, -1, -1):
+			var previous_layer: Dictionary = _onion_prev_layers[onion_index]
+			draw_texture_rect(previous_layer["texture"], component_rect, false, Color(0.25, 0.85, 1.0, float(previous_layer["alpha"])))
+		for onion_index in range(_onion_next_layers.size() - 1, -1, -1):
+			var next_layer: Dictionary = _onion_next_layers[onion_index]
+			draw_texture_rect(next_layer["texture"], component_rect, false, Color(1.0, 0.45, 0.22, float(next_layer["alpha"])))
 		if _active_layers_tex != null:
 			draw_texture_rect(_active_layers_tex, component_rect, false)
 		var mirrored_rect: Rect2 = _component_display_rect(true)
-		if _mirrored_onion_tex != null:
-			draw_texture_rect(_mirrored_onion_tex, mirrored_rect, false, Color(0.25, 0.85, 1.0, 0.22))
-		if _mirrored_onion_next_tex != null:
-			draw_texture_rect(_mirrored_onion_next_tex, mirrored_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		for onion_index in range(_mirrored_onion_prev_layers.size() - 1, -1, -1):
+			var mirrored_previous: Dictionary = _mirrored_onion_prev_layers[onion_index]
+			draw_texture_rect(mirrored_previous["texture"], mirrored_rect, false, Color(0.25, 0.85, 1.0, float(mirrored_previous["alpha"])))
+		for onion_index in range(_mirrored_onion_next_layers.size() - 1, -1, -1):
+			var mirrored_next: Dictionary = _mirrored_onion_next_layers[onion_index]
+			draw_texture_rect(mirrored_next["texture"], mirrored_rect, false, Color(1.0, 0.45, 0.22, float(mirrored_next["alpha"])))
 		if _mirrored_component_tex != null:
 			draw_texture_rect(_mirrored_component_tex, mirrored_rect, false)
 	else:
-		if _onion_tex != null:
-			draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
-		if _onion_next_tex != null:
-			draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
+		for onion_index in range(_onion_prev_layers.size() - 1, -1, -1):
+			var previous_layer: Dictionary = _onion_prev_layers[onion_index]
+			draw_texture_rect(previous_layer["texture"], _grid_rect, false, Color(0.25, 0.85, 1.0, float(previous_layer["alpha"])))
+		for onion_index in range(_onion_next_layers.size() - 1, -1, -1):
+			var next_layer: Dictionary = _onion_next_layers[onion_index]
+			draw_texture_rect(next_layer["texture"], _grid_rect, false, Color(1.0, 0.45, 0.22, float(next_layer["alpha"])))
 		if _back_slots_tex != null:
 			draw_texture_rect(_back_slots_tex, _grid_rect, false)
 		if _active_layers_tex != null:

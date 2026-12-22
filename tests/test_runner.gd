@@ -17,6 +17,7 @@ func _initialize() -> void:
 		"test_mounted_component_canvas_hit_testing",
 		"test_component_rotation_transform_and_bake",
 		"test_component_animation_frame_mapping_modes",
+		"test_multi_frame_onion_skin_range_and_fade",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
@@ -1009,6 +1010,29 @@ func test_duplicate_frame_sequence_materializes_independent_cels() -> bool:
 	_expect((state.get_active_asset()["frames"] as Array).size() == original_count, "undo removes the duplicated sequence")
 	_expect(state.redo(), "sequence duplication can be redone")
 	_expect((state.get_active_asset()["frames"] as Array).size() == original_count * 2, "redo restores the duplicated sequence")
+	state.init_defaults()
+	return true
+
+
+func test_multi_frame_onion_skin_range_and_fade() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	while (asset.get("frames", []) as Array).size() < 5:
+		state.add_frame(false)
+	state.set_active_frame(2, false)
+	state.onion_skin = true
+	state.onion_skin_prev_frames = 2
+	state.onion_skin_next_frames = 2
+	state.onion_skin_opacity = 0.4
+	var canvas = PixelCanvasScript.new()
+	canvas.setup(state)
+	_expect(canvas._onion_prev_layers.size() == 2, "onion skin can show multiple previous frames")
+	_expect(canvas._onion_next_layers.size() == 2, "onion skin can show multiple next frames")
+	_expect(is_equal_approx(float((canvas._onion_prev_layers[0] as Dictionary)["alpha"]), 0.4), "nearest previous ghost uses configured opacity")
+	_expect(is_equal_approx(float((canvas._onion_prev_layers[1] as Dictionary)["alpha"]), 0.2), "distant previous ghosts fade with frame distance")
+	_expect(is_equal_approx(float((canvas._onion_next_layers[0] as Dictionary)["alpha"]), 0.4), "nearest next ghost uses configured opacity")
+	_expect(canvas._onion_tex != null and canvas._onion_next_tex != null, "single-frame compatibility textures remain available")
+	canvas.free()
 	state.init_defaults()
 	return true
 

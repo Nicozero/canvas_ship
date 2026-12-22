@@ -30,6 +30,9 @@ var sym_x: bool = true
 var sym_y: bool = false
 var show_grid: bool = true
 var onion_skin: bool = false
+var onion_skin_prev_frames: int = 1
+var onion_skin_next_frames: int = 1
+var onion_skin_opacity: float = 0.22
 var layout_override: String = "auto" # "auto", "portrait", "landscape"
 
 var active_layer_idx: int = 0
@@ -60,6 +63,10 @@ func init_defaults() -> void:
 	active_color = "#22d3ee"
 	last_active_color = "#f59e0b"
 	active_tool = "brush"
+	onion_skin = false
+	onion_skin_prev_frames = 1
+	onion_skin_next_frames = 1
+	onion_skin_opacity = 0.22
 	radial_config = Presets.get_default_radial_config()
 	libraries = {
 		"thruster": Presets.get_premade_thrusters(),
@@ -1703,6 +1710,9 @@ func export_bundle_json() -> String:
 		"sym_y": sym_y,
 		"show_grid": show_grid,
 		"onion_skin": onion_skin,
+		"onion_skin_prev_frames": onion_skin_prev_frames,
+		"onion_skin_next_frames": onion_skin_next_frames,
+		"onion_skin_opacity": onion_skin_opacity,
 		"layout_override": layout_override,
 		"radial_config": radial_config,
 	}
@@ -2074,6 +2084,9 @@ func _apply_bundle(d: Dictionary) -> void:
 		show_grid = bool(d["show_grid"])
 	if d.has("onion_skin"):
 		onion_skin = bool(d["onion_skin"])
+	onion_skin_prev_frames = clampi(int(d.get("onion_skin_prev_frames", 1)), 0, 4)
+	onion_skin_next_frames = clampi(int(d.get("onion_skin_next_frames", 1)), 0, 4)
+	onion_skin_opacity = clampf(float(d.get("onion_skin_opacity", 0.22)), 0.05, 0.8)
 	if d.has("layout_override"):
 		layout_override = str(d["layout_override"])
 	if d.has("radial_config") and typeof(d["radial_config"]) == TYPE_DICTIONARY:

@@ -131,7 +131,8 @@ The redesign must retain:
 
 ### Phase 4 — Animation and authoring polish
 - [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
-- Improve animation clips, exposure controls, onion skin, preview, and additional batch timeline operations.
+- [x] Add configurable previous/next onion-skin frame ranges and distance-faded opacity, including rotated/mirrored component editing contexts.
+- Improve animation clips, exposure controls, preview, and additional batch timeline operations.
 - Improve asset browser, templates, and export workflows.
 
 ### Phase 5 — Validation and cleanup
