@@ -857,7 +857,9 @@ func _rebuild_timeline() -> void:
 				var component_cell: Button = Button.new()
 				component_cell.text = "●"
 				component_cell.custom_minimum_size = Vector2(34, 30)
-				component_cell.tooltip_text = "%s is mounted in ship frame %d; its own animation remains independent." % [component_name, frame_index + 1]
+				var animation_mode: String = str(placed_slot.get("animation_mode", "sync"))
+				var frame_offset: int = int(placed_slot.get("frame_offset", 0))
+				component_cell.tooltip_text = "%s · %s animation · frame offset %d" % [component_name, animation_mode.capitalize(), frame_offset]
 				ThemeFactory.style_button(component_cell, placed_id == state.selected_placed_id and frame_index == state.active_frame_idx, ThemeFactory.WARN, 11, 1, 1)
 				component_cell.pressed.connect(func() -> void:
 					state.selected_placed_id = placed_id
@@ -1411,6 +1413,18 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		sd["rotation"] = posmod(int(v), 4)
 		state.save_to_disk()
 		_sync_all()
+	var cb_animation_mode: Callable = func(v: String) -> void:
+		state.push_undo()
+		sd["animation_mode"] = v
+		state.save_to_disk()
+		_sync_all()
+	var cb_frame_offset: Callable = func(d: int) -> void:
+		var component_asset: Dictionary = state.get_placed_slot_asset(asset, sd)
+		var component_frame_count: int = maxi(1, (component_asset.get("frames", []) as Array).size())
+		state.push_undo()
+		sd["frame_offset"] = posmod(int(sd.get("frame_offset", 0)) + d, component_frame_count)
+		state.save_to_disk()
+		_sync_all()
 	var cb_visible: Callable = func() -> void:
 		state.push_undo()
 		sd["visible"] = not bool(sd.get("visible", true))
@@ -1454,6 +1468,12 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 			{"label": "180°", "value": "2"},
 			{"label": "270°", "value": "3"},
 		], "callback": cb_rotation},
+		{"type": "segment", "label": "Animation", "value": str(sd.get("animation_mode", "sync")), "options": [
+			{"label": "Follow", "value": "sync"},
+			{"label": "Hold", "value": "hold"},
+			{"label": "Reverse", "value": "reverse"},
+		], "callback": cb_animation_mode},
+		{"type": "stepper", "label": "Frame Offset", "display": str(int(sd.get("frame_offset", 0))), "callback": cb_frame_offset},
 		{"type": "segment", "value": str(sd.get("z_order", "front")), "options": [
 			{"label": "Back", "value": "back"},
 			{"label": "Front", "value": "front"},
