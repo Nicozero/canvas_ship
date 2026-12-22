@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, and reversible command/history prototype are in place. The repository service is the next batch: prove JSON save/reload, backup recovery, and exact document/reference preservation. Then complete the create/draw/undo/redo/save/reload/export vertical slice. The production editor UI and state model remain untouched.
+Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, JSON repository with backup recovery, and reversible drawing commands are in place. The current batch adds reversible frame/layer operations and reference-safe cel pruning. Next, combine drawing and timeline commands with repository save/reload in a single vertical-slice test, then add the isolated compositor/export path. The production editor UI and state model remain untouched.

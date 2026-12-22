@@ -188,6 +188,137 @@ func make_cel_unique(frame_index: int, layer_id: String, new_content_id: String)
 	frames[frame_index].call("set_cel_id", layer_id, new_content_id)
 	return true
 
+## Adds a blank exposure with one new, unique cel payload per layer.
+func add_empty_frame(frame_id: String, content_ids_by_layer: Dictionary, insert_index: int = -1, duration_ticks: int = 1) -> bool:
+	if frame_id.is_empty() or layers.is_empty() or content_ids_by_layer.size() != layers.size():
+		return false
+	if insert_index < -1 or (insert_index >= 0 and insert_index > frames.size()):
+		return false
+	for exposure in frames:
+		if str(exposure.get("id")) == frame_id:
+			return false
+
+	var next_contents: Dictionary = {}
+	var next_cels: Dictionary = {}
+	for layer in layers:
+		var layer_id: String = str(layer.get("id"))
+		var content_id: String = str(content_ids_by_layer.get(layer_id, ""))
+		if content_id.is_empty() or cel_contents.has(content_id) or next_contents.has(content_id):
+			return false
+		var content: RefCounted = CelContentScript.new()
+		if not bool(content.call("configure", content_id, {})):
+			return false
+		next_contents[content_id] = content
+		next_cels[layer_id] = content_id
+	if next_cels.size() != content_ids_by_layer.size():
+		return false
+
+	var exposure: RefCounted = FrameExposureScript.new()
+	if not bool(exposure.call("load_dto", {
+		"id": frame_id,
+		"duration_ticks": clampi(duration_ticks, 1, 24),
+		"cels": next_cels,
+	})):
+		return false
+
+	var target_index: int = frames.size() if insert_index < 0 else insert_index
+	for content_id in next_contents.keys():
+		cel_contents[content_id] = next_contents[content_id]
+	frames.insert(target_index, exposure)
+	if frame_idx >= target_index:
+		frame_idx += 1
+	return true
+
+
+## Removes a frame and prunes only cel payloads that have no remaining exposures.
+func remove_frame(frame_id: String) -> bool:
+	if frames.size() <= 1 or frame_id.is_empty():
+		return false
+	var target_index: int = -1
+	for index in range(frames.size()):
+		if str(frames[index].get("id")) == frame_id:
+			target_index = index
+			break
+	if target_index < 0:
+		return false
+	frames.remove_at(target_index)
+	if frame_idx > target_index:
+		frame_idx -= 1
+	elif frame_idx == target_index:
+		frame_idx = mini(target_index, frames.size() - 1)
+	_prune_orphan_cel_contents()
+	return true
+
+
+## Adds a persistent layer and creates one empty cel payload for each existing frame.
+func add_layer(layer_dto: Dictionary, content_ids_by_frame: Array, insert_index: int = -1) -> bool:
+	if content_ids_by_frame.size() != frames.size() or frames.is_empty():
+		return false
+	if insert_index < -1 or (insert_index >= 0 and insert_index > layers.size()):
+		return false
+	var layer: RefCounted = LayerTrackScript.new()
+	if not bool(layer.call("load_dto", layer_dto)):
+		return false
+	var layer_id: String = str(layer.get("id"))
+	for existing_layer in layers:
+		if str(existing_layer.get("id")) == layer_id:
+			return false
+
+	var next_contents: Dictionary = {}
+	var seen_content_ids: Dictionary = {}
+	var normalized_ids: Array[String] = []
+	for raw_content_id in content_ids_by_frame:
+		var content_id: String = str(raw_content_id)
+		if content_id.is_empty() or cel_contents.has(content_id) or seen_content_ids.has(content_id):
+			return false
+		var content: RefCounted = CelContentScript.new()
+		if not bool(content.call("configure", content_id, {})):
+			return false
+		next_contents[content_id] = content
+		seen_content_ids[content_id] = true
+		normalized_ids.append(content_id)
+	if normalized_ids.size() != frames.size():
+		return false
+
+	var target_index: int = layers.size() if insert_index < 0 else insert_index
+	layers.insert(target_index, layer)
+	for frame_index in range(frames.size()):
+		frames[frame_index].call("set_cel_id", layer_id, normalized_ids[frame_index])
+	for content_id in next_contents.keys():
+		cel_contents[content_id] = next_contents[content_id]
+	return true
+
+
+## Removes a layer from every exposure and prunes its now-unreferenced cel payloads.
+func remove_layer(layer_id: String) -> bool:
+	if layers.size() <= 1 or layer_id.is_empty():
+		return false
+	var target_index: int = -1
+	for index in range(layers.size()):
+		if str(layers[index].get("id")) == layer_id:
+			target_index = index
+			break
+	if target_index < 0:
+		return false
+	layers.remove_at(target_index)
+	for exposure in frames:
+		exposure.call("remove_layer", layer_id)
+	_prune_orphan_cel_contents()
+	return true
+
+
+func _prune_orphan_cel_contents() -> void:
+	var referenced_ids: Dictionary = {}
+	for exposure in frames:
+		var cels: Dictionary = exposure.get("cel_ids")
+		for content_id_variant in cels.values():
+			referenced_ids[str(content_id_variant)] = true
+	for content_id_variant in cel_contents.keys():
+		var content_id: String = str(content_id_variant)
+		if not referenced_ids.has(content_id):
+			cel_contents.erase(content_id)
+
+
 func _count_content_references(content_id: String) -> int:
 	var count: int = 0
 	for exposure in frames:

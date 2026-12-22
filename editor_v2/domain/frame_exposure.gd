@@ -31,6 +31,9 @@ func set_cel_id(layer_id: String, content_id: String) -> bool:
 	cel_ids[layer_id] = content_id
 	return true
 
+func remove_layer(layer_id: String) -> bool:
+	return cel_ids.erase(layer_id) > 0
+
 func to_dto() -> Dictionary:
 	return {
 		"id": id,

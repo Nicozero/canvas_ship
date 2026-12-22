@@ -97,3 +97,15 @@ The first command layer lives under `editor_v2/commands/`:
 `editor_v2/services/project_repository.gd` saves and loads the Editor v2 DTO without depending on `StudioState` or scene-tree nodes. Saves write and flush a temporary JSON file, preserve the previous file as a backup during replacement, and restore the backup if replacement fails. Loads fall back to a valid backup if the primary file is missing or invalid.
 
 `tests/editor_v2_repository_smoke.gd` verifies first save/load, overwrite, shared-cel and pixel preservation, backup recovery, malformed-primary fallback, and invalid-document rejection. The repository accepts only the Editor v2 DTO; production asset DTO conversion remains the responsibility of `asset_dto_adapter.gd`.
+
+
+## Timeline command prototype
+
+The asset domain now supports adding/removing frames and layers while preserving the cel graph:
+
+- A new frame receives one fresh empty cel per existing layer.
+- A new layer receives one fresh empty cel per existing frame.
+- Removing an exposure or layer prunes only content that has no remaining references.
+- Stable frame, layer, and cel IDs survive undo/redo.
+
+`add_frame_command.gd` and `add_layer_command.gd` route these operations through the same bounded command history as drawing strokes. Their tests verify undo/redo, reference preservation, orphan pruning, and rejection of duplicate content IDs.

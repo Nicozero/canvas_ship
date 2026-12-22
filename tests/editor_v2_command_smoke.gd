@@ -4,6 +4,8 @@ extends SceneTree
 
 const AssetDocumentScript = preload("res://editor_v2/domain/asset_document.gd")
 const PixelStrokeCommandScript = preload("res://editor_v2/commands/pixel_stroke_command.gd")
+const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
+const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 const CommandHistoryScript = preload("res://editor_v2/commands/command_history.gd")
 
 var passed: int = 0
@@ -11,6 +13,7 @@ var failed: int = 0
 
 func _initialize() -> void:
 	_test_stroke_is_one_reversible_transaction()
+	_test_timeline_commands_are_reversible()
 	_test_failed_command_is_atomic()
 	_test_redo_branch_is_discarded()
 	_test_history_limit()
@@ -69,6 +72,52 @@ func _test_stroke_is_one_reversible_transaction() -> void:
 	_expect(history.redo(document), "whole stroke redoes in one operation")
 	_expect(document.get_pixel(0, "layer_hull", 1, 1) == "#0000ff", "redo reapplies final stroke color")
 	_expect(document.get_pixel(0, "layer_hull", 2, 2) == "#00ff00", "redo reapplies every stroke pixel")
+
+
+func _test_timeline_commands_are_reversible() -> void:
+	var document: Variant = _make_document()
+	var history: Variant = CommandHistoryScript.new()
+	var add_frame: Variant = AddFrameCommandScript.new()
+	_expect(
+		add_frame.configure("frame_c", {"layer_hull": "cel_frame_c"}, -1, 2),
+		"add-frame command configures with a new stable ID"
+	)
+	_expect(history.execute(add_frame, document), "add-frame command executes")
+	_expect(document.frames.size() == 3, "add-frame command appends one exposure")
+	_expect(document.get_cel_content_id(2, "layer_hull") == "cel_frame_c", "new exposure references its own empty cel")
+	_expect(document.get_pixel(2, "layer_hull", 1, 1) == "", "new exposure starts empty")
+
+	var add_layer: Variant = AddLayerCommandScript.new()
+	_expect(
+		add_layer.configure(
+			{"id": "layer_detail", "name": "Detail", "visible": true, "locked": false, "opacity": 1.0, "blend_mode": "normal"},
+			["cel_detail_a", "cel_detail_b", "cel_detail_c"]
+		),
+		"add-layer command configures one cel ID per frame"
+	)
+	_expect(history.execute(add_layer, document), "add-layer command executes")
+	_expect(document.layers.size() == 2, "add-layer command adds one persistent track")
+	_expect(document.get_cel_content_id(0, "layer_detail") == "cel_detail_a", "first frame receives its own new layer cel")
+	_expect(document.get_cel_content_id(2, "layer_detail") == "cel_detail_c", "new frame receives its own new layer cel")
+	_expect(history.get_history_size() == 2, "frame and layer operations each create one history entry")
+
+	_expect(history.undo(document), "add-layer command undoes")
+	_expect(document.layers.size() == 1, "undo removes the layer track")
+	_expect(not document.cel_contents.has("cel_detail_a"), "undo prunes only the removed layer's orphan cels")
+	_expect(history.undo(document), "add-frame command undoes")
+	_expect(document.frames.size() == 2, "undo removes the added frame")
+	_expect(not document.cel_contents.has("cel_frame_c"), "undo prunes the removed frame's cel")
+	_expect(history.redo(document), "add-frame command redoes")
+	_expect(document.get_cel_content_id(2, "layer_hull") == "cel_frame_c", "redo restores the same frame/cel IDs")
+	_expect(history.redo(document), "add-layer command redoes")
+	_expect(document.get_cel_content_id(2, "layer_detail") == "cel_detail_c", "redo restores the same layer/cel IDs")
+	_expect(document.validate().is_empty(), "timeline command sequence preserves document invariants")
+
+	var invalid_frame: Variant = AddFrameCommandScript.new()
+	_expect(invalid_frame.configure("frame_invalid", {"layer_hull": "cel_shared"}), "duplicate-content frame command can be configured")
+	var frame_count_before: int = document.frames.size()
+	_expect(not history.execute(invalid_frame, document), "timeline rejects a frame that reuses an existing cel ID as new content")
+	_expect(document.frames.size() == frame_count_before, "rejected timeline operation leaves frame count unchanged")
 
 
 func _test_failed_command_is_atomic() -> void:
