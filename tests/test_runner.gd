@@ -186,7 +186,6 @@ func test_pixel_stroke_uses_sparse_undo_history() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer: Dictionary = state.get_active_layer_dict(asset)
-	var layer_id: String = str(layer.get("id", ""))
 	state.set_active_frame(0, false)
 	var pixel_map: Dictionary = state.get_active_pixel_map(asset)
 	pixel_map["1,1"] = "#112233"
@@ -858,7 +857,6 @@ func test_duplicating_linked_frame_materializes_every_layer() -> bool:
 
 func test_mounted_component_instance_edit_is_isolated_and_undoable() -> bool:
 	state.init_defaults()
-	var ship: Dictionary = state.get_active_asset()
 	var source_gun: Dictionary = state.libraries["gun"][0]
 	var source_id: String = str(source_gun.get("id", ""))
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", source_id)
@@ -1903,7 +1901,6 @@ func test_layer_opacity_compositing_and_merge_safety() -> bool:
 			state._resolve_cel_map(asset, frame_idx, existing_id).clear()
 			existing_layer["opacity"] = 1.0
 	var bottom_layer: Dictionary = state.get_active_layer_dict(asset)
-	var bottom_id: String = str(bottom_layer.get("id", ""))
 	state.get_active_pixel_map(asset)["2,2"] = "#0000ff"
 	var original_layer_count: int = original_layers.size()
 	state.add_layer()
