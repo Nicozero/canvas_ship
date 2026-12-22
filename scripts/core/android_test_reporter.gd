@@ -296,12 +296,19 @@ func _write_report() -> void:
 			"inspector",
 			"preview",
 		]
+		var recorded_phase_total_ms: float = 0.0
 		for phase_name in phase_order:
 			if _editor_startup_phases.has(phase_name):
+				var phase_duration_ms: float = float(_editor_startup_phases[phase_name])
+				recorded_phase_total_ms += phase_duration_ms
 				report += "| %s | %.1f ms |\n" % [
 					phase_name.replace("_", " ").capitalize(),
-					float(_editor_startup_phases[phase_name])
+					phase_duration_ms
 				]
+		var unaccounted_ms: float = maxf(
+			0.0, _editor_startup_ms - recorded_phase_total_ms
+		)
+		report += "| Scene instantiation / unaccounted | %.1f ms |\n" % unaccounted_ms
 		report += "\n"
 
 	report += "## Runtime performance\n\n"
