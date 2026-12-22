@@ -626,6 +626,9 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
 		slot_data["rotation"] = posmod(int(slot_data.get("rotation", 0)), 4)
+		if str(slot_data.get("animation_mode", "sync")) not in ["sync", "hold", "reverse"]:
+			slot_data["animation_mode"] = "sync"
+		slot_data["frame_offset"] = int(slot_data.get("frame_offset", 0))
 	layers = asset["layers"]
 	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
@@ -904,6 +907,17 @@ func finish_edit_slot() -> void:
 	save_to_disk()
 	state_changed.emit()
 
+func get_placed_component_frame_index(placed_slot: Dictionary, ship_frame_idx: int, component_frame_count: int) -> int:
+	var frame_count: int = maxi(1, component_frame_count)
+	var offset: int = int(placed_slot.get("frame_offset", 0))
+	match str(placed_slot.get("animation_mode", "sync")):
+		"hold":
+			return posmod(offset, frame_count)
+		"reverse":
+			return posmod(offset - ship_frame_idx, frame_count)
+		_:
+			return posmod(ship_frame_idx + offset, frame_count)
+
 func get_rotated_component_size(source_w: int, source_h: int, rotation: int) -> Vector2i:
 	return Vector2i(source_h, source_w) if posmod(rotation, 2) == 1 else Vector2i(source_w, source_h)
 
@@ -950,6 +964,8 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 		"y": int(h / 2.0),
 		"mirror_x": bool(meta.get("default_mirror", false)),
 		"rotation": 0,
+		"animation_mode": "sync",
+		"frame_offset": 0,
 		"z_order": str(meta.get("default_z", "front")),
 		"visible": true,
 		"bullet_override_id": "",
@@ -1015,7 +1031,8 @@ func bake_placed_slot(placed_id: String) -> bool:
 		_set_cel_pixels(asset, frame_idx, target_id, target_pixels)
 		target_pixels = _resolve_cel_map(asset, frame_idx, target_id)
 		var target_layers: Dictionary = target_frame.get("layers", {})
-		var source_frame: Dictionary = source_frames[posmod(frame_idx, source_frames.size())]
+		var source_frame_index: int = get_placed_component_frame_index(slot, frame_idx, source_frames.size())
+		var source_frame: Dictionary = source_frames[source_frame_index]
 		var source_frame_layers: Dictionary = source_frame.get("layers", {})
 		for source_layer_variant in slot_asset.get("layers", []):
 			var source_layer: Dictionary = source_layer_variant
@@ -1155,7 +1172,7 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 		if item.is_empty():
 			continue
 		var item_frames: Array = item.get("frames", [])
-		var s_fi: int = posmod(frame_idx, maxi(1, item_frames.size()))
+		var s_fi: int = get_placed_component_frame_index(sd, frame_idx, item_frames.size())
 		var source_img: Image = render_asset_frame_image(item, s_fi, false)
 		var rotation: int = posmod(int(sd.get("rotation", 0)), 4)
 		var s_img: Image = transform_component_image(source_img, rotation)

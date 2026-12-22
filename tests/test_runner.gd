@@ -16,6 +16,7 @@ func _initialize() -> void:
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
 		"test_component_rotation_transform_and_bake",
+		"test_component_animation_frame_mapping_modes",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
@@ -894,6 +895,26 @@ func test_component_rotation_transform_and_bake() -> bool:
 	var baked: Image = state.render_asset_frame_image(ship, 0, true)
 	_expect(baked.get_pixel(16, 15).is_equal_approx(Color("#ff0000")), "bake preserves rotated component pixels")
 	_expect(baked.get_pixel(14, 15).is_equal_approx(Color("#ff0000")), "bake preserves mirrored rotated pixels")
+	state.init_defaults()
+	return true
+
+
+func test_component_animation_frame_mapping_modes() -> bool:
+	state.init_defaults()
+	var sync_slot: Dictionary = {"animation_mode": "sync", "frame_offset": 1}
+	_expect(state.get_placed_component_frame_index(sync_slot, 0, 3) == 1, "sync mode starts at the configured frame offset")
+	_expect(state.get_placed_component_frame_index(sync_slot, 2, 3) == 0, "sync mode wraps with the ship frame index")
+	var hold_slot: Dictionary = {"animation_mode": "hold", "frame_offset": 4}
+	_expect(state.get_placed_component_frame_index(hold_slot, 0, 3) == 1, "hold mode fixes the component to its offset frame")
+	_expect(state.get_placed_component_frame_index(hold_slot, 2, 3) == 1, "hold mode ignores ship frame changes")
+	var reverse_slot: Dictionary = {"animation_mode": "reverse", "frame_offset": 1}
+	_expect(state.get_placed_component_frame_index(reverse_slot, 0, 3) == 1, "reverse mode begins at its configured offset")
+	_expect(state.get_placed_component_frame_index(reverse_slot, 2, 3) == 2, "reverse mode plays against ship frame progression")
+	_expect(state.get_placed_component_frame_index({}, 2, 3) == 2, "legacy instances default to synchronized playback")
+	var ship: Dictionary = state.get_active_asset()
+	var gun: Dictionary = state.libraries["gun"][0]
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
+	_expect(str(placed.get("animation_mode", "")) == "sync" and int(placed.get("frame_offset", -1)) == 0, "newly mounted components default to follow-ship animation")
 	state.init_defaults()
 	return true
 
