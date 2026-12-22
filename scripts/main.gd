@@ -1395,6 +1395,11 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		sd["z_order"] = v
 		state.save_to_disk()
 		_sync_all()
+	var cb_rotation: Callable = func(v: String) -> void:
+		state.push_undo()
+		sd["rotation"] = posmod(int(v), 4)
+		state.save_to_disk()
+		_sync_all()
 	var cb_visible: Callable = func() -> void:
 		state.push_undo()
 		sd["visible"] = not bool(sd.get("visible", true))
@@ -1432,6 +1437,12 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		{"type": "dpad", "callback": cb_nudge},
 		{"type": "toggle", "label": "Visible", "value": bool(sd.get("visible", true)), "callback": cb_visible},
 		{"type": "toggle", "label": "Mirror X Pair", "value": bool(sd.get("mirror_x", false)), "callback": cb_mirror},
+		{"type": "segment", "label": "Rotation", "value": str(posmod(int(sd.get("rotation", 0)), 4)), "options": [
+			{"label": "0°", "value": "0"},
+			{"label": "90°", "value": "1"},
+			{"label": "180°", "value": "2"},
+			{"label": "270°", "value": "3"},
+		], "callback": cb_rotation},
 		{"type": "segment", "value": str(sd.get("z_order", "front")), "options": [
 			{"label": "Back", "value": "back"},
 			{"label": "Front", "value": "front"},

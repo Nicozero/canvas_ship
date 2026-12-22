@@ -89,13 +89,14 @@ func _component_bounds(context: Dictionary, mirrored: bool = false) -> Rect2i:
 	var ship: Dictionary = context["ship"]
 	var slot: Dictionary = context["slot"]
 	var component: Dictionary = context["component"]
-	var component_w: int = int(component.get("width", 16))
-	var component_h: int = int(component.get("height", 16))
+	var source_w: int = int(component.get("width", 16))
+	var source_h: int = int(component.get("height", 16))
+	var output_size: Vector2i = state.get_rotated_component_size(source_w, source_h, int(slot.get("rotation", 0)))
 	var anchor_x: int = int(slot.get("x", 0))
 	var anchor_y: int = int(slot.get("y", 0))
 	if mirrored:
 		anchor_x = int(ship.get("width", 32)) - 1 - anchor_x
-	return Rect2i(anchor_x - int(component_w / 2.0), anchor_y - int(component_h / 2.0), component_w, component_h)
+	return Rect2i(anchor_x - int(output_size.x / 2.0), anchor_y - int(output_size.y / 2.0), output_size.x, output_size.y)
 
 func _map_display_pixel_to_component(pixel: Vector2i, preferred_mirror: bool = false, use_preferred: bool = false) -> Dictionary:
 	var context: Dictionary = _component_edit_context()
@@ -121,9 +122,19 @@ func _map_display_pixel_to_component(pixel: Vector2i, preferred_mirror: bool = f
 			var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
 			use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
 	var bounds: Rect2i = mirror_bounds if use_mirror else normal_bounds
-	var local: Vector2i = pixel - bounds.position
+	var rotated_pixel: Vector2i = pixel - bounds.position
 	if use_mirror:
-		local.x = int(component.get("width", 16)) - 1 - local.x
+		rotated_pixel.x = bounds.size.x - 1 - rotated_pixel.x
+	var source_w: int = int(component.get("width", 16))
+	var source_h: int = int(component.get("height", 16))
+	var local: Vector2i = rotated_pixel
+	match posmod(int(slot.get("rotation", 0)), 4):
+		1:
+			local = Vector2i(rotated_pixel.y, source_h - 1 - rotated_pixel.x)
+		2:
+			local = Vector2i(source_w - 1 - rotated_pixel.x, source_h - 1 - rotated_pixel.y)
+		3:
+			local = Vector2i(source_w - 1 - rotated_pixel.y, rotated_pixel.x)
 	return {"pixel": local, "mirrored": use_mirror}
 
 func _component_local_to_display(pixel: Vector2i, mirrored: bool) -> Vector2i:
@@ -131,9 +142,16 @@ func _component_local_to_display(pixel: Vector2i, mirrored: bool) -> Vector2i:
 	if context.is_empty():
 		return pixel
 	var component: Dictionary = context["component"]
+	var slot: Dictionary = context["slot"]
 	var bounds: Rect2i = _component_bounds(context, mirrored)
-	var local_x: int = int(component.get("width", 16)) - 1 - pixel.x if mirrored else pixel.x
-	return bounds.position + Vector2i(local_x, pixel.y)
+	var transformed: Vector2i = state.transform_component_pixel(
+		pixel,
+		int(component.get("width", 16)),
+		int(component.get("height", 16)),
+		int(slot.get("rotation", 0)),
+		mirrored
+	)
+	return bounds.position + transformed
 
 func _component_display_rect(mirrored: bool = false) -> Rect2:
 	var context: Dictionary = _component_edit_context()
@@ -150,11 +168,13 @@ func _refresh_component_context_texture() -> void:
 	if context.is_empty():
 		return
 	var component: Dictionary = context["component"]
+	var slot: Dictionary = context["slot"]
 	var component_image: Image = state.render_asset_frame_image(component, int(state.active_frame_idx), false)
-	_active_layers_tex = _update_cached_texture(_active_layers_tex, component_image)
-	if bool((context["slot"] as Dictionary).get("mirror_x", false)):
-		var mirrored_image: Image = component_image.duplicate()
-		mirrored_image.flip_x()
+	var rotation: int = int(slot.get("rotation", 0))
+	var rotated_image: Image = state.transform_component_image(component_image, rotation)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, rotated_image)
+	if bool(slot.get("mirror_x", false)):
+		var mirrored_image: Image = state.transform_component_image(component_image, rotation, true)
 		_mirrored_component_tex = _update_cached_texture(_mirrored_component_tex, mirrored_image)
 	else:
 		_mirrored_component_tex = null
@@ -517,15 +537,16 @@ func _find_placed_slot_at_pixel(asset: Dictionary, pixel: Vector2i) -> String:
 			var component: Dictionary = state.get_placed_slot_asset(asset, slot)
 			if component.is_empty():
 				continue
-			var component_w: int = int(component.get("width", 16))
-			var component_h: int = int(component.get("height", 16))
+			var source_w: int = int(component.get("width", 16))
+			var source_h: int = int(component.get("height", 16))
+			var output_size: Vector2i = state.get_rotated_component_size(source_w, source_h, int(slot.get("rotation", 0)))
 			var anchor_x: int = int(slot.get("x", 0))
 			var anchor_y: int = int(slot.get("y", 0))
 			var anchors: Array[Vector2i] = [Vector2i(anchor_x, anchor_y)]
 			if bool(slot.get("mirror_x", false)):
 				anchors.append(Vector2i(canvas_w - 1 - anchor_x, anchor_y))
 			for anchor in anchors:
-				var bounds: Rect2i = Rect2i(anchor.x - int(component_w / 2.0), anchor.y - int(component_h / 2.0), component_w, component_h)
+				var bounds: Rect2i = Rect2i(anchor.x - int(output_size.x / 2.0), anchor.y - int(output_size.y / 2.0), output_size.x, output_size.y)
 				if bounds.has_point(pixel):
 					return str(slot.get("id", ""))
 	return ""

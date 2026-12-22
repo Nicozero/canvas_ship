@@ -66,7 +66,7 @@ The editor now supports a first version of mounted-component editing:
 - [x] Preserve the selected mounted instance when returning to ship editing.
 - [x] Show mounted components as attachment tracks in the ship timeline, with selection per ship frame.
 - [x] Select mounted components directly on the canvas with the Move tool, including mirrored copies.
-- [ ] Move/rotate/mirror and adjust attachment placement without changing source artwork.
+- [x] Move, mirror, and rotate mounted instances in 90° increments without changing source artwork; rendering, hit testing, in-canvas pixel mapping, and baking use the same transform.
 - [x] Draw directly on a mounted component while the assembled ship remains on the canvas; ship-space gestures map into component-local pixels, including mirrored copies.
 - [ ] Improve context visual clarity and mirrored onion-skin presentation for complex component assemblies.
 - [ ] Add richer component playback synchronization and offset controls.
