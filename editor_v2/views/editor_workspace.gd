@@ -17,6 +17,8 @@ const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_fl
 const SetLayerPropertyCommandScript = preload("res://editor_v2/commands/set_layer_property_command.gd")
 const SetMountedComponentPositionCommandScript = preload("res://editor_v2/commands/set_mounted_component_position_command.gd")
 const SetMountedComponentOverrideCommandScript = preload("res://editor_v2/commands/set_mounted_component_override_command.gd")
+const SetMountedComponentTransformCommandScript = preload("res://editor_v2/commands/set_mounted_component_transform_command.gd")
+const SetMountedComponentPlaybackCommandScript = preload("res://editor_v2/commands/set_mounted_component_playback_command.gd")
 const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_command.gd")
 const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
 const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
@@ -81,6 +83,11 @@ var _mounted_component_context_label: Label
 var _mounted_component_x_spinbox: SpinBox
 var _mounted_component_y_spinbox: SpinBox
 var _mounted_component_override_button: Button
+var _mounted_component_rotation_option: OptionButton
+var _mounted_component_mirror_button: CheckButton
+var _mounted_component_z_order_option: OptionButton
+var _mounted_component_animation_option: OptionButton
+var _mounted_component_frame_offset_spinbox: SpinBox
 var _updating_mounted_component_inspector: bool = false
 var _mounted_component_signature: String = ""
 var _mounted_component_buttons: Dictionary = {}
@@ -629,6 +636,95 @@ func _build_workspace() -> void:
 	_mounted_component_override_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_mounted_component_override_button.pressed.connect(_on_mounted_component_override_pressed)
 	_mounted_component_inspector.add_child(_mounted_component_override_button)
+
+	var transform_heading: Label = ThemeFactory.make_label("TRANSFORM", 10, ThemeFactory.TEXT_DIM)
+	_mounted_component_inspector.add_child(transform_heading)
+	var rotation_row: HBoxContainer = HBoxContainer.new()
+	rotation_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(rotation_row)
+	var rotation_label: Label = ThemeFactory.make_label("ROTATION", 10, ThemeFactory.TEXT_MUTED)
+	rotation_label.custom_minimum_size = Vector2(56, 44)
+	rotation_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rotation_row.add_child(rotation_label)
+	_mounted_component_rotation_option = OptionButton.new()
+	_mounted_component_rotation_option.custom_minimum_size = Vector2(0, 44)
+	_mounted_component_rotation_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_rotation_option.focus_mode = Control.FOCUS_ALL
+	for rotation_degrees in [0, 90, 180, 270]:
+		_mounted_component_rotation_option.add_item("%d°" % rotation_degrees)
+		_mounted_component_rotation_option.set_item_metadata(
+			_mounted_component_rotation_option.item_count - 1,
+			int(rotation_degrees / 90)
+		)
+	_mounted_component_rotation_option.item_selected.connect(_on_mounted_component_rotation_selected)
+	rotation_row.add_child(_mounted_component_rotation_option)
+
+	var mirror_row: HBoxContainer = HBoxContainer.new()
+	mirror_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(mirror_row)
+	_mounted_component_mirror_button = CheckButton.new()
+	_mounted_component_mirror_button.text = "Mirror X"
+	_mounted_component_mirror_button.custom_minimum_size = Vector2(0, 44)
+	_mounted_component_mirror_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_mirror_button.toggled.connect(_on_mounted_component_mirror_toggled)
+	mirror_row.add_child(_mounted_component_mirror_button)
+
+	var z_order_row: HBoxContainer = HBoxContainer.new()
+	z_order_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(z_order_row)
+	var z_order_label: Label = ThemeFactory.make_label("DRAW ORDER", 10, ThemeFactory.TEXT_MUTED)
+	z_order_label.custom_minimum_size = Vector2(56, 44)
+	z_order_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	z_order_row.add_child(z_order_label)
+	_mounted_component_z_order_option = OptionButton.new()
+	_mounted_component_z_order_option.custom_minimum_size = Vector2(0, 44)
+	_mounted_component_z_order_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_z_order_option.focus_mode = Control.FOCUS_ALL
+	_mounted_component_z_order_option.add_item("Behind")
+	_mounted_component_z_order_option.set_item_metadata(0, "back")
+	_mounted_component_z_order_option.add_item("Front")
+	_mounted_component_z_order_option.set_item_metadata(1, "front")
+	_mounted_component_z_order_option.item_selected.connect(_on_mounted_component_z_order_selected)
+	z_order_row.add_child(_mounted_component_z_order_option)
+
+	var playback_heading: Label = ThemeFactory.make_label("ANIMATION MAPPING", 10, ThemeFactory.TEXT_DIM)
+	_mounted_component_inspector.add_child(playback_heading)
+	var animation_row: HBoxContainer = HBoxContainer.new()
+	animation_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(animation_row)
+	var animation_label: Label = ThemeFactory.make_label("MODE", 10, ThemeFactory.TEXT_MUTED)
+	animation_label.custom_minimum_size = Vector2(56, 44)
+	animation_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	animation_row.add_child(animation_label)
+	_mounted_component_animation_option = OptionButton.new()
+	_mounted_component_animation_option.custom_minimum_size = Vector2(0, 44)
+	_mounted_component_animation_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_animation_option.focus_mode = Control.FOCUS_ALL
+	_mounted_component_animation_option.add_item("Follow")
+	_mounted_component_animation_option.set_item_metadata(0, "sync")
+	_mounted_component_animation_option.add_item("Hold")
+	_mounted_component_animation_option.set_item_metadata(1, "hold")
+	_mounted_component_animation_option.add_item("Reverse")
+	_mounted_component_animation_option.set_item_metadata(2, "reverse")
+	_mounted_component_animation_option.item_selected.connect(_on_mounted_component_animation_selected)
+	animation_row.add_child(_mounted_component_animation_option)
+
+	var offset_row: HBoxContainer = HBoxContainer.new()
+	offset_row.add_theme_constant_override("separation", 6)
+	_mounted_component_inspector.add_child(offset_row)
+	var offset_label: Label = ThemeFactory.make_label("FRAME OFFSET", 10, ThemeFactory.TEXT_MUTED)
+	offset_label.custom_minimum_size = Vector2(56, 44)
+	offset_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	offset_row.add_child(offset_label)
+	_mounted_component_frame_offset_spinbox = SpinBox.new()
+	_mounted_component_frame_offset_spinbox.min_value = -4096.0
+	_mounted_component_frame_offset_spinbox.max_value = 4096.0
+	_mounted_component_frame_offset_spinbox.step = 1.0
+	_mounted_component_frame_offset_spinbox.custom_minimum_size = Vector2(0, 40)
+	_mounted_component_frame_offset_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mounted_component_frame_offset_spinbox.focus_mode = Control.FOCUS_ALL
+	_mounted_component_frame_offset_spinbox.value_changed.connect(_on_mounted_component_frame_offset_changed)
+	offset_row.add_child(_mounted_component_frame_offset_spinbox)
 
 	var mounted_separator: HSeparator = HSeparator.new()
 	side_column.add_child(mounted_separator)
@@ -1361,6 +1457,13 @@ func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
 		var position: Vector2i = asset.call("get_placed_slot_position", selected_instance_id)
 		_mounted_component_x_spinbox.set_value_no_signal(float(position.x))
 		_mounted_component_y_spinbox.set_value_no_signal(float(position.y))
+		var transform: Dictionary = asset.call("get_placed_slot_transform", selected_instance_id)
+		_select_option_metadata(_mounted_component_rotation_option, int(transform.get("rotation", 0)))
+		_mounted_component_mirror_button.button_pressed = bool(transform.get("mirror_x", false))
+		_select_option_metadata(_mounted_component_z_order_option, str(transform.get("z_order", "front")))
+		var playback: Dictionary = asset.call("get_placed_slot_playback", selected_instance_id)
+		_select_option_metadata(_mounted_component_animation_option, str(playback.get("animation_mode", "sync")))
+		_mounted_component_frame_offset_spinbox.set_value_no_signal(float(playback.get("frame_offset", 0)))
 		var has_override: bool = bool(project.call("has_mounted_override", profile_id, selected_instance_id))
 		var resolved_asset: RefCounted = project.call("resolve_mounted_asset", profile_id, selected_instance_id) as RefCounted
 		var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else str(selected_slot.get("item_id", "Component"))
@@ -1372,6 +1475,11 @@ func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
 	else:
 		_mounted_component_x_spinbox.set_value_no_signal(0.0)
 		_mounted_component_y_spinbox.set_value_no_signal(0.0)
+		_select_option_metadata(_mounted_component_rotation_option, 0)
+		_mounted_component_mirror_button.button_pressed = false
+		_select_option_metadata(_mounted_component_z_order_option, "front")
+		_select_option_metadata(_mounted_component_animation_option, "sync")
+		_mounted_component_frame_offset_spinbox.set_value_no_signal(0.0)
 		_mounted_component_context_label.text = "Select a mounted component"
 		_mounted_component_override_button.text = "Make Unique"
 		_mounted_component_override_button.disabled = true
@@ -1405,6 +1513,86 @@ func _commit_mounted_component_position() -> void:
 	)
 	var command: RefCounted = SetMountedComponentPositionCommandScript.new()
 	if not bool(command.call("configure", instance_id, next_position)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+	else:
+		_refresh_mounted_component_inspector(asset)
+
+
+func _select_option_metadata(option: OptionButton, value: Variant) -> void:
+	if option == null:
+		return
+	for index in range(option.item_count):
+		if option.get_item_metadata(index) == value:
+			option.select(index)
+			return
+	option.select(-1)
+
+
+func _on_mounted_component_rotation_selected(_index: int) -> void:
+	_commit_mounted_component_transform()
+
+
+func _on_mounted_component_mirror_toggled(_enabled: bool) -> void:
+	_commit_mounted_component_transform()
+
+
+func _on_mounted_component_z_order_selected(_index: int) -> void:
+	_commit_mounted_component_transform()
+
+
+func _commit_mounted_component_transform() -> void:
+	if _updating_mounted_component_inspector or session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var instance_id: String = str(session.get("selected_instance_id"))
+	if asset == null or instance_id.is_empty():
+		return
+	var rotation_value: Variant = _mounted_component_rotation_option.get_selected_metadata()
+	var z_order_value: Variant = _mounted_component_z_order_option.get_selected_metadata()
+	if rotation_value == null or z_order_value == null:
+		return
+	var command: RefCounted = SetMountedComponentTransformCommandScript.new()
+	if not bool(command.call(
+		"configure",
+		instance_id,
+		int(rotation_value),
+		_mounted_component_mirror_button.button_pressed,
+		str(z_order_value)
+	)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+	else:
+		_refresh_mounted_component_inspector(asset)
+
+
+func _on_mounted_component_animation_selected(_index: int) -> void:
+	_commit_mounted_component_playback()
+
+
+func _on_mounted_component_frame_offset_changed(_value: float) -> void:
+	_commit_mounted_component_playback()
+
+
+func _commit_mounted_component_playback() -> void:
+	if _updating_mounted_component_inspector or session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var instance_id: String = str(session.get("selected_instance_id"))
+	var mode_value: Variant = _mounted_component_animation_option.get_selected_metadata()
+	if asset == null or instance_id.is_empty() or mode_value == null:
+		return
+	var command: RefCounted = SetMountedComponentPlaybackCommandScript.new()
+	if not bool(command.call(
+		"configure",
+		instance_id,
+		str(mode_value),
+		roundi(_mounted_component_frame_offset_spinbox.value)
+	)):
 		return
 	if bool(history.call("execute", command, asset)):
 		_refresh_ui(true)
