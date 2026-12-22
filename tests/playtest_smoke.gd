@@ -108,7 +108,8 @@ func _initialize() -> void:
 				failed += 1
 				push_error("Playtest smoke: boss hitbox rejected a point inside its bounds.")
 			overlay.call("_finish_stage")
-			if not bool(overlay.get("_stage_cleared")) or str(overlay.get("_game_over_title").text) != "STAGE CLEAR":
+			var stage_title: Label = overlay.get("_game_over_title") as Label
+			if not bool(overlay.get("_stage_cleared")) or stage_title == null or stage_title.text != "STAGE CLEAR":
 				failed += 1
 				push_error("Playtest smoke: boss defeat did not show the stage-clear state.")
 
