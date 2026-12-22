@@ -1765,6 +1765,9 @@ func test_timeline_pixel_refresh_preserves_existing_controls() -> bool:
 		return true
 	var original_instance_id: int = target_button.get_instance_id()
 	var pixel_map: Dictionary = state.get_active_pixel_map(asset)
+	pixel_map.clear()
+	timeline.refresh_pixel_state()
+	_expect(target_button.text == "·", "empty cel starts with an empty indicator")
 	pixel_map["0,0"] = "#ffffff"
 	timeline.refresh_pixel_state()
 	_expect(target_button.text == "●", "pixel refresh updates empty cel indicator")
