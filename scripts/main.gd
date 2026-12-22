@@ -164,9 +164,10 @@ func _ready() -> void:
 	_init_overlays()
 	_build_ui()
 	_setup_performance_overlay()
-	resized.connect(_apply_layout_orientation)
-	_apply_layout_orientation()
+	# Initial synchronization builds the view contents and applies orientation.
+	# Connect future resize events only after the workspace is populated.
 	_sync_all()
+	resized.connect(_apply_layout_orientation)
 
 ## Captures pointer input before Control GUI routing.
 ## The corresponding button callback records input-to-handler latency.
@@ -176,7 +177,11 @@ func _input(event: InputEvent) -> void:
 		_last_pointer_down_usec = Time.get_ticks_usec() if touch.pressed else 0
 	elif event is InputEventMouseButton:
 		var mouse_button: InputEventMouseButton = event
-		if mouse_button.device == -1 or mouse_button.button_index != MOUSE_BUTTON_LEFT:
+		if mouse_button.button_index != MOUSE_BUTTON_LEFT:
+			return
+		# Touch input is timestamped by InputEventScreenTouch. Ignore its later
+		# synthesized mouse press so the original pointer-down time is preserved.
+		if mouse_button.device == -1 and mouse_button.pressed and _last_pointer_down_usec > 0:
 			return
 		_last_pointer_down_usec = Time.get_ticks_usec() if mouse_button.pressed else 0
 
@@ -907,11 +912,18 @@ func _sync_header() -> void:
 	var non_def: bool = (state.get_asset_symmetry(asset, "x") or state.get_asset_symmetry(asset, "y") or state.layout_override != "auto")
 	_top_more_btn.text = "⋯•" if non_def else "⋯"
 	_frame_more_btn.text = "⋯•" if state.onion_skin else "⋯"
-	_edit_banner.visible = state.is_editing_slot()
-	if state.is_editing_slot():
+	var editing: bool = state.is_editing_slot()
+	if _edit_banner != null:
+		_edit_banner.visible = editing
+	if not editing:
+		return
+	var slot: Dictionary = state.editing_slot
+	if _edit_name_input != null:
 		_edit_name_input.text = str(asset.get("name", ""))
-		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "LIBRARY"
-		var slot_type: String = str(state.editing_slot.get("slot_type", ""))
+	if _edit_mode_lbl != null:
+		_edit_mode_lbl.text = "INSTANCE" if str(slot.get("edit_mode", "library")) == "instance" else "LIBRARY"
+	var slot_type: String = str(slot.get("slot_type", ""))
+	if _edit_bullet_chip != null:
 		_edit_bullet_chip.visible = slot_type == "gun"
 		if slot_type == "gun":
 			var bullet_id: String = str(asset.get("bullet_id", "pulse_orb"))
@@ -990,12 +1002,28 @@ func _update_timeline_selection() -> void:
 		_timeline_view.update_selection()
 
 func _on_timeline_layer_selected(layer_index: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var layers_variant: Variant = asset.get("layers", [])
+	if typeof(layers_variant) != TYPE_ARRAY:
+		return
+	var layers: Array = layers_variant
+	if layer_index < 0 or layer_index >= layers.size():
+		return
 	state.active_layer_idx = layer_index
 	_update_frame_strip_selection()
 	_rebuild_timeline()
 	_rebuild_inspector()
 
 func _on_timeline_cel_selected(layer_index: int, frame_index: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var layers_variant: Variant = asset.get("layers", [])
+	var frames_variant: Variant = asset.get("frames", [])
+	if typeof(layers_variant) != TYPE_ARRAY or typeof(frames_variant) != TYPE_ARRAY:
+		return
+	var layers: Array = layers_variant
+	var frames: Array = frames_variant
+	if layer_index < 0 or layer_index >= layers.size() or frame_index < 0 or frame_index >= frames.size():
+		return
 	state.active_layer_idx = layer_index
 	_select_frame_for_edit(frame_index)
 
@@ -1063,8 +1091,8 @@ func _open_cel_share_menu(anchor: Control) -> void:
 		_rebuild_timeline()
 		_rebuild_frame_strip()
 		_rebuild_inspector()
-		menu.queue_free()
 	)
+	menu.popup_hide.connect(menu.queue_free)
 	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
 
 func _on_inspector_layer_selected(layer_index: int) -> void:
