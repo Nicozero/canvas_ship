@@ -1535,9 +1535,9 @@ func _sync_obj_bar() -> void:
 		_obj_bar.visible = false
 		return
 	var st: String = str(sd.get("slot_type", ""))
-	var iid: String = str(sd.get("item_id", ""))
-	var item: Dictionary = state.find_library_item(st, iid)
-	_obj_bar_lbl.text = "%s (%d,%d)" % [str(item.get("name", st.capitalize())), int(sd.get("x", 0)), int(sd.get("y", 0))]
+	var item: Dictionary = state.get_placed_slot_asset(asset, sd)
+	var variant_mark: String = " • Variant" if sd.has("asset_override") else ""
+	_obj_bar_lbl.text = "%s%s (%d,%d)" % [str(item.get("name", st.capitalize())), variant_mark, int(sd.get("x", 0)), int(sd.get("y", 0))]
 	_obj_bar.visible = true
 
 func _nudge_selected_slot(dv: Vector2i) -> void:
