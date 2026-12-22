@@ -38,6 +38,9 @@ var io_modal: IOModal
 var playtest: PlaytestOverlay
 var studio_dialog: StudioDialog
 
+# Collapse multiple state notifications into one expensive UI synchronization pass.
+var _sync_all_pending: bool = false
+
 # Root layout containers
 var _root_vb: VBoxContainer
 var _workspace: BoxContainer # Swaps orientation via BoxContainer.vertical
@@ -107,7 +110,7 @@ var _anim_direction: int = 1
 func _ready() -> void:
 	theme = ThemeFactory.make_app_theme()
 	state = StudioState.new()
-	state.state_changed.connect(_sync_all)
+	state.state_changed.connect(_queue_sync_all)
 	state.status_message.connect(_show_toast)
 
 	var bg: ColorRect = ColorRect.new()
@@ -647,6 +650,17 @@ func _process(delta: float) -> void:
 			_pixel_canvas.refresh_textures()
 		if animation_advanced or animation_finished:
 			_update_frame_strip_selection()
+
+func _queue_sync_all() -> void:
+	if _sync_all_pending:
+		return
+	_sync_all_pending = true
+	call_deferred("_flush_queued_sync_all")
+
+func _flush_queued_sync_all() -> void:
+	_sync_all_pending = false
+	if is_inside_tree():
+		_sync_all()
 
 func _sync_all() -> void:
 	var asset: Dictionary = state.get_active_asset()
