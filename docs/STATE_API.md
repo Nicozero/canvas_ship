@@ -24,7 +24,7 @@ The state object is long-lived for the editor session. Avoid creating multiple i
 | `is_editing_slot()` | Indicates whether component-edit context is active. |
 | `get_active_layer_dict(asset)` | Returns the selected layer, clamping the layer index to valid bounds. |
 | `get_active_frame_dict(asset)` | Returns the selected frame and synchronizes the asset's frame index. |
-| `activate_profile(profile_id)` | Changes the active asset profile. |
+| `activate_profile(profile_id)` | Changes the active asset profile and records the outgoing editor context for Undo. Selecting the already-active profile outside component editing is a no-op; selecting the parent profile while editing a component exits that context and remains undoable. |
 | `set_active_frame(index, persist)` | Changes the playhead frame and optionally persists immediately. |
 | `set_active_color(hex_color)` | Changes the active drawing color and tracks the previous color. |
 
