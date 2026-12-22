@@ -21,7 +21,7 @@ var _component_buttons: Array[Dictionary] = []
 ## Timeline rows can be wider than the inspector; keep that width in the scroll
 ## content rather than propagating it as a minimum width to the parent layout.
 func _get_minimum_size() -> Vector2:
-	return Vector2(0.0, 116.0)
+	return Vector2(0.0, custom_minimum_size.y)
 
 
 func _init() -> void:
