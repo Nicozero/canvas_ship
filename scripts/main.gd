@@ -312,8 +312,8 @@ func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -
 	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	tooltips.register_tip(btn, tip_title, tip_desc)
 	btn.pressed.connect(func() -> void:
-		if tooltips.was_suppressed(btn):
-			return
+		# Toolbar buttons fire on pointer-down. A tooltip is informational and must
+		# never consume this action or a later tap on the same control.
 		if _last_pointer_down_usec > 0:
 			_record_input_to_callback_latency(float(Time.get_ticks_usec() - _last_pointer_down_usec) / 1000.0)
 			_last_pointer_down_usec = 0
