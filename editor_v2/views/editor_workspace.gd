@@ -574,6 +574,11 @@ func _apply_responsive_layout() -> void:
 	_redo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
 	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
 	_project_menu_button.custom_minimum_size = Vector2(50 if compact_header else 54, 44)
+	_zoom_out_button.custom_minimum_size = Vector2(32 if compact_header else 40, 40)
+	_zoom_in_button.custom_minimum_size = Vector2(32 if compact_header else 40, 40)
+	_zoom_label.custom_minimum_size = Vector2(36 if compact_header else 44, 40)
+	_zoom_fit_button.custom_minimum_size = Vector2(38 if compact_header else 44, 40)
+	_grid_button.custom_minimum_size = Vector2(44 if compact_header else 48, 40)
 	for tool_button_variant in _tool_buttons.values():
 		var tool_button: Button = tool_button_variant as Button
 		tool_button.custom_minimum_size = Vector2(64 if compact_header else 76, 44)
