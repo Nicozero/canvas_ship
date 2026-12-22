@@ -786,12 +786,12 @@ func _rebuild_timeline() -> void:
 	var header: HBoxContainer = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 3)
 	var layer_spacer: Label = ThemeFactory.make_label("Layer", 11, ThemeFactory.TEXT_MUTED)
-	layer_spacer.custom_minimum_size = Vector2(88, 26)
+	layer_spacer.custom_minimum_size = Vector2(104, 32)
 	header.add_child(layer_spacer)
 	for frame_index in range(frames.size()):
 		var frame_label: Button = Button.new()
 		frame_label.text = str(frame_index + 1)
-		frame_label.custom_minimum_size = Vector2(34, 26)
+		frame_label.custom_minimum_size = Vector2(44, 32)
 		ThemeFactory.style_button(frame_label, frame_index == state.active_frame_idx, ThemeFactory.ACCENT, 10, 1, 1)
 		frame_label.pressed.connect(func() -> void: _select_frame_for_edit(frame_index))
 		header.add_child(frame_label)
@@ -805,7 +805,7 @@ func _rebuild_timeline() -> void:
 		row.add_theme_constant_override("separation", 3)
 		var layer_button: Button = Button.new()
 		layer_button.text = str(layer_data.get("name", "Layer %d" % (layer_index + 1)))
-		layer_button.custom_minimum_size = Vector2(88, 30)
+		layer_button.custom_minimum_size = Vector2(104, 40)
 		layer_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		layer_button.clip_text = true
 		ThemeFactory.style_button(layer_button, layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 10, 2, 1)
@@ -823,7 +823,7 @@ func _rebuild_timeline() -> void:
 			var cell: Button = Button.new()
 			cell.text = "↗" if linked else ("●" if populated else "·")
 			cell.tooltip_text = ("Shared cel" if linked else ("Cel" if populated else "Empty cel")) + " · Layer %d · Frame %d" % [layer_index + 1, frame_index + 1]
-			cell.custom_minimum_size = Vector2(34, 30)
+			cell.custom_minimum_size = Vector2(44, 40)
 			ThemeFactory.style_button(cell, frame_index == state.active_frame_idx and layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 12, 1, 1)
 			cell.pressed.connect(func() -> void:
 				state.active_layer_idx = layer_index
@@ -839,11 +839,11 @@ func _rebuild_timeline() -> void:
 		var attachment_header: HBoxContainer = HBoxContainer.new()
 		attachment_header.add_theme_constant_override("separation", 3)
 		var attachment_label: Label = ThemeFactory.make_label("Attachments", 11, ThemeFactory.TEXT_MUTED)
-		attachment_label.custom_minimum_size = Vector2(88, 26)
+		attachment_label.custom_minimum_size = Vector2(104, 32)
 		attachment_header.add_child(attachment_label)
 		for _frame_index in range(frames.size()):
 			var blank: Label = ThemeFactory.make_label("·", 10, ThemeFactory.TEXT_MUTED)
-			blank.custom_minimum_size = Vector2(34, 26)
+			blank.custom_minimum_size = Vector2(44, 32)
 			blank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			attachment_header.add_child(blank)
 		_timeline_rows.add_child(attachment_header)
@@ -857,7 +857,7 @@ func _rebuild_timeline() -> void:
 			component_row.add_theme_constant_override("separation", 3)
 			var component_button: Button = Button.new()
 			component_button.text = component_name
-			component_button.custom_minimum_size = Vector2(88, 30)
+			component_button.custom_minimum_size = Vector2(104, 40)
 			component_button.clip_text = true
 			component_button.tooltip_text = "Select %s mounted on this ship" % component_name
 			ThemeFactory.style_button(component_button, placed_id == state.selected_placed_id, ThemeFactory.WARN, 10, 2, 1)
@@ -872,7 +872,7 @@ func _rebuild_timeline() -> void:
 			for frame_index in range(frames.size()):
 				var component_cell: Button = Button.new()
 				component_cell.text = "●"
-				component_cell.custom_minimum_size = Vector2(34, 30)
+				component_cell.custom_minimum_size = Vector2(44, 40)
 				var animation_mode: String = str(placed_slot.get("animation_mode", "sync"))
 				var frame_offset: int = int(placed_slot.get("frame_offset", 0))
 				component_cell.tooltip_text = "%s · %s animation · frame offset %d" % [component_name, animation_mode.capitalize(), frame_offset]
@@ -896,6 +896,12 @@ func _scroll_timeline_to_selection() -> void:
 		if int(cell_data.get("frame", -1)) == state.active_frame_idx and int(cell_data.get("layer", -1)) == state.active_layer_idx:
 			_timeline_scroll.call_deferred("ensure_control_visible", cell_data["button"])
 			return
+	# Keep the active mounted-component exposure visible while editing attachments.
+	if not state.selected_placed_id.is_empty():
+		for component_data in _timeline_component_buttons:
+			if str(component_data.get("placed_id", "")) == state.selected_placed_id and int(component_data.get("frame", -1)) == state.active_frame_idx:
+				_timeline_scroll.call_deferred("ensure_control_visible", component_data["button"])
+				return
 
 func _update_timeline_selection() -> void:
 	for frame_index in range(_timeline_frame_buttons.size()):
