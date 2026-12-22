@@ -1173,6 +1173,9 @@ func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	_expect(state.is_layer_locked(asset, layer_id) and state.is_active_layer_locked(asset), "layer lock state is queryable")
 	var before: Dictionary = state.get_active_pixel_map(asset).duplicate(true)
 	_expect(not state.clear_active_cel(), "locked layer cannot clear its active cel")
+	var share_targets: Array[int] = [1]
+	_expect(state.share_active_cel_with_frames(share_targets) == 0, "locked layer cannot change cel sharing references")
+	_expect(not state.link_active_cel_to_frame(1), "legacy share entry point also respects layer locks")
 	_expect(state.copy_active_cel(), "locked layer can still be copied")
 	_expect(not state.paste_active_cel(), "locked layer cannot paste a cel")
 	state.flip_active_layer(true)
