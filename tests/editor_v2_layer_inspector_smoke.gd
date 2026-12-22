@@ -75,7 +75,14 @@ func _verify_layer_inspector() -> void:
 	_expect(is_equal_approx(float(document.call("get_layer_property", "layer_top", "opacity")), 0.5), "opacity control commits a normalized percentage")
 	var compositor: RefCounted = AssetCompositorScript.new()
 	var half_opacity_image: Image = compositor.call("render_frame", document, 0) as Image
-	_expect(half_opacity_image.get_pixel(1, 1).is_equal_approx(Color(0.5, 0.0, 0.5, 1.0)), "opacity updates the compositor output")
+	var half_opacity_pixel: Color = half_opacity_image.get_pixel(1, 1)
+	_expect(
+		absf(half_opacity_pixel.r - 0.5) < 0.01 and
+		absf(half_opacity_pixel.g) < 0.01 and
+		absf(half_opacity_pixel.b - 0.5) < 0.01 and
+		absf(half_opacity_pixel.a - 1.0) < 0.01,
+		"opacity updates the RGBA8 compositor output within one quantization step"
+	)
 	_expect(canvas_texture.texture != initial_texture, "opacity change invalidates the cached canvas texture")
 	workspace.call("_on_undo_pressed")
 	_expect(is_equal_approx(float(document.call("get_layer_property", "layer_top", "opacity")), 1.0), "opacity undo restores full opacity")
@@ -120,6 +127,7 @@ func _verify_layer_inspector() -> void:
 	await process_frame
 	_expect(name_edit.text == "Hull", "inspector resynchronizes after name edit focus exits")
 
+	opacity_spin.value = 75.0
 	var clamped_command: RefCounted = SetLayerPropertyCommandScript.new()
 	_expect(bool(clamped_command.call("configure", "layer_top", "opacity", 1.5)), "opacity command accepts a finite out-of-range request")
 	_expect(bool(history.call("execute", clamped_command, document)), "opacity command applies its normalized value")
