@@ -84,6 +84,21 @@ jobs:
           fi
           grep -Eq '^Playtest smoke: 0 failed$' playtest.log
 
+      - name: Smoke test timeline workflows
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/timeline_smoke.gd 2>&1 | tee timeline.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' timeline.log; then
+            exit 1
+          fi
+          grep -Eq '^Timeline workflow smoke: 0 failed        run: |
+          set -euo pipefail
+          godot --headless --path . --quit-after 300 2>&1 | tee smoke.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' smoke.log; then
+            exit 1
+          fi
+ timeline.log
+
       - name: Smoke test main scene
         run: |
           set -euo pipefail
