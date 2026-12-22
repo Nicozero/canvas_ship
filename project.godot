@@ -5,8 +5,8 @@ config_version=5
 
 [application]
 
-config/name="STARFORGE Asset Studio"
-config/description="Modular Android-first pixel art editor for ships, guns, bullets, thrusters, accessories, and FX."
+config/name="DANKYANZ"
+config/description="A shoot-'em-up project with a customizable ship and asset creation studio."
 run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
