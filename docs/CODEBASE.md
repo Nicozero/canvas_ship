@@ -29,7 +29,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, writes reports/android/latest_report.md plus per-scene PNGs, and creates reports/android/manual_checks.md once so manual device results persist across runs. |
+| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, records startup/navigation checks and runtime performance samples, and writes reports/android/latest_report.md plus per-scene PNGs. |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
 | scenes/main.tscn | Asset Studio scene root. |
@@ -60,7 +60,7 @@ project.godot
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
 | tools/colab_graphics_test.ipynb | Google Colab workflow for Godot 4.8 regression checks and Xvfb/Mesa scene captures. |
 | docs/COLAB_GRAPHICS_TESTING.md | Colab setup, visual capture workflow, and rendering limitations. |
-| docs/ANDROID_DEVICE_TESTING.md | Manual Termux/Godot Android workflow and automatic on-device report output. |
+| docs/ANDROID_DEVICE_TESTING.md | Termux/Godot Android workflow, automatic device-run diagnostics, screenshots, and report limitations. |
 | docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
