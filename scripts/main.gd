@@ -901,29 +901,34 @@ func _update_timeline_selection() -> void:
 func _open_cel_share_menu(anchor: Control) -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	if frames.size() <= 1:
-		_show_toast("Add another frame before sharing a cel.")
-		return
 	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
 	var shared_frames: Array[int] = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id)
 	var menu: PopupMenu = PopupMenu.new()
 	add_child(menu)
-	menu.add_item("Share this cel with all frames", -1)
-	menu.set_item_disabled(0, shared_frames.size() >= frames.size() - 1)
+	menu.add_item("Copy Cel", -4)
+	menu.add_item("Paste Cel", -5)
+	menu.set_item_disabled(1, state.clipboard_cel.is_empty())
 	menu.add_separator()
-	for frame_index in range(frames.size()):
-		if frame_index == state.active_frame_idx:
-			continue
-		var already_shared: bool = shared_frames.has(frame_index)
-		menu.add_item(("✓ " if already_shared else "") + "Share with Frame %d" % (frame_index + 1), frame_index + 1)
-		menu.set_item_disabled(menu.item_count - 1, already_shared)
+	if frames.size() > 1:
+		menu.add_item("Share this cel with all frames", -1)
+		menu.set_item_disabled(menu.item_count - 1, shared_frames.size() >= frames.size() - 1)
+		for frame_index in range(frames.size()):
+			if frame_index == state.active_frame_idx:
+				continue
+			var already_shared: bool = shared_frames.has(frame_index)
+			menu.add_item(("✓ " if already_shared else "") + "Share with Frame %d" % (frame_index + 1), frame_index + 1)
+			menu.set_item_disabled(menu.item_count - 1, already_shared)
 	if state.is_cel_linked(asset, state.active_frame_idx, layer_id):
 		menu.add_separator()
 		menu.add_item("Make Unique (preserve artwork)", -2)
 	menu.add_item("Clear Active Cel", -3)
 	menu.id_pressed.connect(func(choice: int) -> void:
-		if choice == -1:
+		if choice == -4:
+			_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
+		elif choice == -5:
+			_show_toast("Cel pasted as independent artwork." if state.paste_active_cel() else "Could not paste this cel.")
+		elif choice == -1:
 			var targets: Array[int] = []
 			for frame_index in range(frames.size()):
 				if frame_index != state.active_frame_idx:
@@ -1008,8 +1013,8 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
-		link_b.text = "Shared…" if cel_linked else "Share…"
-		link_b.tooltip_text = "Share this cel with more frames, make it unique, or clear it"
+		link_b.text = "Shared…" if cel_linked else "Cel…"
+		link_b.tooltip_text = "Copy, paste, share, make unique, or clear this cel"
 		link_b.custom_minimum_size = Vector2(68, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 12, 2, 2)
 		link_b.pressed.connect(func() -> void:
@@ -1306,6 +1311,10 @@ func _open_frame_menu() -> void:
 			"duration_ticks": state.get_frame_exposure_ticks(frames[fi])
 		}
 		_show_toast("Frame copied.")
+	var cb_copy_cel: Callable = func() -> void:
+		_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
+	var cb_paste_cel: Callable = func() -> void:
+		_show_toast("Cel pasted as independent artwork." if state.paste_active_cel() else "Could not paste this cel.")
 	var cb_paste: Callable = func() -> void:
 		var current_frames: Array = asset.get("frames", [])
 		if current_frames.is_empty():
@@ -1346,6 +1355,8 @@ func _open_frame_menu() -> void:
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
 		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty(), "callback": cb_clear_cel},
+		{"label": "Copy Active Layer Cel", "callback": cb_copy_cel},
+		{"label": "Paste Active Layer Cel", "disabled": state.clipboard_cel.is_empty(), "callback": cb_paste_cel},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
