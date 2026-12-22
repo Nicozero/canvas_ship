@@ -1822,7 +1822,6 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 func test_timeline_pixel_refresh_preserves_existing_controls() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
-	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var timeline: ScrollContainer = TimelineViewScript.new()
 	root.add_child(timeline)
 	timeline.setup(state, Callable(), Callable(), Callable(), Callable(), Callable())
