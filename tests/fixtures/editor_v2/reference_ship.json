@@ -463,8 +463,6 @@
         "placed_slots": [],
         "sym_x": false,
         "sym_y": false,
-        "speed": 360,
-        "damage": 2
       },
       {
         "format": "dankyanz.asset.v2",
@@ -519,8 +517,6 @@
         "placed_slots": [],
         "sym_x": false,
         "sym_y": false,
-        "speed": 520,
-        "damage": 1
       }
     ]
   },
