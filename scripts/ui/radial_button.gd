@@ -255,7 +255,7 @@ func _item_for_swipe(delta: Vector2) -> String:
 	if items.is_empty():
 		return ""
 	var direction := delta.normalized()
-	var target_radius := clampf(delta.length() / maxf(swipe_distance, 1.0), 0.0, 1.0) * _available_radius()
+	var target_radius := clampf(delta.length(), swipe_distance, _available_radius())
 	var best_id := ""
 	var best_score := INF
 	for index in range(_fan_positions.size()):
