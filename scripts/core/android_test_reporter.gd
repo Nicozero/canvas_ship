@@ -1,38 +1,84 @@
 extends Node
-## Captures rendered scenes and writes a Git-friendly Android device report.
+## Captures rendered scenes and runtime diagnostics for device testing.
 ##
-## This runs in the Godot editor and writes into the project checkout (res://),
-## so Termux can collect the output with ordinary git commands.
+## Reports are written into the project checkout (res://) so Termux can collect
+## them with ordinary Git commands. This reporter records evidence; it does not
+## claim gameplay assertions passed.
 
 const REPORT_DIR := "res://reports/android"
 const REPORT_FILE := REPORT_DIR + "/latest_report.md"
+const METRICS_SAMPLE_INTERVAL := 1.0
 
 var _run_id: String = ""
 var _run_started_at: String = ""
+var _run_started_ticks: int = 0
 var _tested_commit: String = "unavailable"
 var _capture_request_id: int = 0
 var _captured_scene_paths: Dictionary = {}
 var _captures: Array[Dictionary] = []
+var _startup_scene_status: String = "PENDING"
+var _scene_transition_count: int = 0
+var _frame_count: int = 0
+var _frame_time_total_ms: float = 0.0
+var _frame_time_min_ms: float = INF
+var _frame_time_max_ms: float = 0.0
+var _metrics_sample_elapsed: float = 0.0
+var _memory_current_bytes: float = 0.0
+var _memory_peak_bytes: float = 0.0
+var _object_count: float = 0.0
+
 
 func _ready() -> void:
 	_run_started_at = Time.get_datetime_string_from_system()
+	_run_started_ticks = Time.get_ticks_msec()
 	_run_id = _run_started_at.replace("-", "").replace(":", "").replace(" ", "_")
 	if DisplayServer.get_name() == "headless":
-		print("AndroidTestReporter: visual capture skipped in headless mode.")
+		print("AndroidTestReporter: device report capture skipped in headless mode.")
+		set_process(false)
 		return
 	_tested_commit = _read_git_commit()
 	get_tree().scene_changed.connect(_on_scene_changed)
 	_capture_startup_scene.call_deferred()
 
 
+func _process(delta: float) -> void:
+	if delta <= 0.0:
+		return
+	var frame_time_ms: float = delta * 1000.0
+	_frame_count += 1
+	_frame_time_total_ms += frame_time_ms
+	_frame_time_min_ms = minf(_frame_time_min_ms, frame_time_ms)
+	_frame_time_max_ms = maxf(_frame_time_max_ms, frame_time_ms)
+	_metrics_sample_elapsed += delta
+	if _metrics_sample_elapsed >= METRICS_SAMPLE_INTERVAL:
+		_metrics_sample_elapsed = 0.0
+		_sample_runtime_metrics()
+
+
+func _exit_tree() -> void:
+	if DisplayServer.get_name() != "headless" and _run_started_ticks > 0:
+		_write_report()
+
+
+func _sample_runtime_metrics() -> void:
+	_memory_current_bytes = Performance.get_monitor(Performance.MEMORY_STATIC)
+	_memory_peak_bytes = maxf(_memory_peak_bytes, _memory_current_bytes)
+	_object_count = Performance.get_monitor(Performance.OBJECT_COUNT)
+
+
 func _capture_startup_scene() -> void:
 	await get_tree().process_frame
 	var startup_scene: Node = get_tree().current_scene
-	if startup_scene != null:
-		_request_scene_capture(startup_scene)
+	if startup_scene == null:
+		_startup_scene_status = "FAIL"
+		_write_report()
+		return
+	_startup_scene_status = "PASS"
+	_request_scene_capture(startup_scene)
 
 
 func _on_scene_changed() -> void:
+	_scene_transition_count += 1
 	var current_scene: Node = get_tree().current_scene
 	if current_scene != null:
 		_request_scene_capture(current_scene)
@@ -111,7 +157,13 @@ func _capture_scene(scene_path: String) -> void:
 
 
 func _write_report() -> void:
-	_ensure_manual_checklist()
+	var absolute_report_dir: String = ProjectSettings.globalize_path(REPORT_DIR)
+	if not DirAccess.dir_exists_absolute(absolute_report_dir):
+		var make_dir_error: Error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
+		if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
+			push_error("AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error))
+			return
+
 	var report_file: FileAccess = FileAccess.open(REPORT_FILE, FileAccess.WRITE)
 	if report_file == null:
 		var file_error: String = "AndroidTestReporter: cannot write %s." % REPORT_FILE
@@ -119,20 +171,57 @@ func _write_report() -> void:
 		push_error(file_error)
 		return
 
+	_sample_runtime_metrics()
 	var engine_info: Dictionary = Engine.get_version_info()
 	var engine_version: String = str(engine_info.get("string", "unknown"))
 	var project_name: String = str(ProjectSettings.get_setting("application/config/name", "DANKYANZ"))
 	var viewport_size: Vector2i = Vector2i(get_viewport().get_visible_rect().size)
+	var elapsed_seconds: float = float(Time.get_ticks_msec() - _run_started_ticks) / 1000.0
+	var average_frame_ms: float = _frame_time_total_ms / float(_frame_count) if _frame_count > 0 else 0.0
+	var average_fps: float = float(_frame_count) / elapsed_seconds if elapsed_seconds > 0.0 else 0.0
+	var min_fps: float = 1000.0 / _frame_time_max_ms if _frame_time_max_ms > 0.0 else 0.0
+	var max_fps: float = 1000.0 / _frame_time_min_ms if _frame_time_min_ms < INF else 0.0
+	var capture_failures: int = 0
+	for capture: Dictionary in _captures:
+		if str(capture.get("status", "")) != "CAPTURED":
+			capture_failures += 1
+
 	var report: String = "# Android Device Run Report\n\n"
 	report += "- **Run ID:** %s\n" % _run_id
 	report += "- **Started:** %s\n" % _run_started_at
+	report += "- **Duration:** %.1f seconds\n" % elapsed_seconds
 	report += "- **Project:** %s\n" % project_name
 	report += "- **Godot:** %s\n" % engine_version
 	report += "- **Platform:** %s\n" % OS.get_name()
 	report += "- **Viewport:** %dx%d\n" % [viewport_size.x, viewport_size.y]
 	report += "- **Git commit:** %s\n\n" % _tested_commit
-	report += "## Scene captures\n\n"
 
+	report += "## Automatic checks\n\n"
+	report += "| Check | Result | Evidence |\n"
+	report += "|---|---|---|\n"
+	report += "| Startup scene loaded | %s | %s |\n" % [_startup_scene_status, "Current scene available after startup." if _startup_scene_status == "PASS" else "No startup scene was available."]
+	var navigation_status: String = "PASS" if _scene_transition_count > 0 else "NOT EXERCISED"
+	report += "| Scene navigation | %s | %d scene change signal(s). |\n" % [navigation_status, _scene_transition_count]
+	var capture_status: String = "PASS" if not _captures.is_empty() and capture_failures == 0 else "FAIL"
+	report += "| Screenshot capture | %s | %d captured, %d failed. |\n" % [capture_status, _captures.size() - capture_failures, capture_failures]
+	report += "| Gameplay/editor behavior | NOT AUTOMATED | Requires interaction-level assertions; no pass is inferred from screenshots. |\n"
+	report += "| Engine debugger errors | NOT AVAILABLE | GDScript cannot read the complete Godot Output/Debugger log. |\n\n"
+
+	report += "## Runtime performance\n\n"
+	report += "- **Frames observed:** %d\n" % _frame_count
+	report += "- **Average FPS:** %.1f\n" % average_fps
+	report += "- **Observed minimum FPS:** %.1f\n" % min_fps
+	report += "- **Observed maximum FPS:** %.1f\n" % max_fps
+	report += "- **Average frame time:** %.2f ms\n" % average_frame_ms
+	report += "- **Longest observed frame:** %.2f ms\n" % _frame_time_max_ms
+	report += "- **Current static memory:** %.1f MiB\n" % (_memory_current_bytes / 1048576.0)
+	report += "- **Peak sampled static memory:** %.1f MiB\n" % (_memory_peak_bytes / 1048576.0)
+	report += "- **Current object count:** %.0f\n\n" % _object_count
+	report += "Performance values are observational samples, not pass/fail thresholds. Minimum/maximum FPS are derived from observed frame times.\n\n"
+
+	report += "## Scene captures\n\n"
+	if _captures.is_empty():
+		report += "No scene screenshots were captured during this run.\n\n"
 	for capture: Dictionary in _captures:
 		report += "### %s\n\n" % str(capture.get("scene", "Unknown scene"))
 		report += "- **Status:** %s\n" % str(capture.get("status", "UNKNOWN"))
@@ -144,51 +233,11 @@ func _write_report() -> void:
 			report += "- **Error:** %s\n" % capture_error
 		report += "\n"
 
-	report += "## Verification notes\n\n"
-	report += "- **Result:** Visual captures only; gameplay and editor assertions are not evaluated.\n"
-	report += ("- **Runtime errors:** GDScript cannot read the complete engine log. "
-		+ "Check Godot Output and Debugger for script errors.\n")
-	report += "- **Manual checks:** See [manual_checks.md](manual_checks.md); this file is preserved between runs.\n"
+	report += "## Interpretation\n\n"
+	report += "A PASS confirms only the specific automatic check in its evidence column. It does not certify drawing, undo/redo, playback, persistence, touch accuracy, or overall gameplay.\n"
 	report_file.store_string(report)
 	report_file.close()
 
-
-func _ensure_manual_checklist() -> void:
-	var checklist_path: String = REPORT_DIR + "/manual_checks.md"
-	if FileAccess.file_exists(checklist_path):
-		return
-
-	var checklist_file: FileAccess = FileAccess.open(checklist_path, FileAccess.WRITE)
-	if checklist_file == null:
-		var checklist_error: String = "AndroidTestReporter: cannot create %s." % checklist_path
-		checklist_error += " Error code: %d." % int(FileAccess.get_open_error())
-		push_error(checklist_error)
-		return
-
-	var checklist: String = "# Android Manual Test Checklist\n\n"
-	checklist += "Keep this file alongside latest_report.md. It is created once and is not overwritten on later runs.\n"
-	checklist += "Before testing, write the device/model and test date below. Change each result from NOT TESTED to PASS or FAIL, and add reproduction details for failures.\n\n"
-	checklist += "- **Device / Android version:** NOT RECORDED\n"
-	checklist += "- **Tester:** NOT RECORDED\n"
-	checklist += "- **Test date:** NOT RECORDED\n"
-	checklist += "- **Tested build / commit:** See latest_report.md\n\n"
-	checklist += "| Area | Result | Notes / reproduction steps |\n"
-	checklist += "|---|---|---|\n"
-	checklist += "| App launches to Main Menu | NOT TESTED | |\n"
-	checklist += "| Main Menu opens Asset Studio without a long freeze | NOT TESTED | |\n"
-	checklist += "| Draw, erase and fill work | NOT TESTED | |\n"
-	checklist += "| Fast strokes and repeated taps remain responsive | NOT TESTED | |\n"
-	checklist += "| Undo and redo restore the expected pixels | NOT TESTED | |\n"
-	checklist += "| Preview playback runs independently of editor canvas playback | NOT TESTED | |\n"
-	checklist += "| Frame selection and timeline editing work | NOT TESTED | |\n"
-	checklist += "| Layer selection and layer operations work | NOT TESTED | |\n"
-	checklist += "| Touch gestures and toolbar buttons respond correctly | NOT TESTED | |\n"
-	checklist += "| Save, close/reopen and load preserve the project | NOT TESTED | |\n"
-	checklist += "| No script errors appear in Godot Output / Debugger | NOT TESTED | |\n\n"
-	checklist += "## Additional observations\n\n"
-	checklist += "Record unexpected behavior, steps to reproduce, and whether the issue is repeatable.\n"
-	checklist_file.store_string(checklist)
-	checklist_file.close()
 
 func _read_git_commit() -> String:
 	var project_root: String = ProjectSettings.globalize_path("res://")
