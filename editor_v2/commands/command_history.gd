@@ -15,7 +15,9 @@ func execute(command: RefCounted, document: RefCounted) -> bool:
 	# A new edit after undo invalidates only the redo branch.
 	while _commands.size() > _cursor:
 		_commands.pop_back()
+		_command_targets.pop_back()
 	_commands.append(command)
+	_command_targets.append(document)
 	_cursor += 1
 	_trim_oldest()
 	return true
@@ -87,4 +89,5 @@ func set_max_entries(value: int) -> void:
 func _trim_oldest() -> void:
 	while _commands.size() > max_entries:
 		_commands.pop_front()
+		_command_targets.pop_front()
 		_cursor = maxi(0, _cursor - 1)
