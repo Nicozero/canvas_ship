@@ -410,4 +410,18 @@ The animation preview batch passed the full Godot 4.8 workflow (run #1027), incl
 
 ## Immediate next task
 
-Implement a pixel-accurate canvas viewport with zoom, pan, and optional pixel grid. Pointer-to-pixel mapping must use the same transform as rendering, nearest-neighbor sampling must remain intact, and onion skins must stay aligned with the current frame. Support mouse-wheel/keyboard zoom, middle-button pan, and a touch-friendly Hand tool. Add tests for edge mapping, zoom levels, pan offsets, grid visibility thresholds, and drawing/picking after transforms. The production editor remains untouched; physical device validation remains separate.
+The transformed canvas viewport batch passed the full Godot 4.8 workflow (run #1073), including the legacy regression suite, mouse/touch drawing, responsive layout, and main-scene smoke.
+
+## Progress update — Canvas zoom, pan, and pixel grid
+
+- Replaced the centered TextureRect input surface with a clipped Control viewport and separately managed image/overlay textures.
+- Added nearest-neighbor zoom from 25% to 1600%, zoom buttons, Fit, and pointer-anchored mouse-wheel zoom.
+- Added middle-button panning and a touch-friendly Hand tool; pan gestures do not create document history.
+- Updated pointer-to-pixel mapping to use the exact same aspect-fit, zoom, and pan transform as rendering.
+- Added an optional pixel grid that appears only when the displayed pixel scale reaches eight screen pixels.
+- Kept onion-skin overlays aligned with the current image transform and preserved compositor-only PNG export.
+- Added smoke coverage for transform parity, transformed drawing/picking, mouse/touch pan, wheel-anchor stability, grid thresholds, and Fit reset.
+
+## Immediate next task
+
+Add keyboard shortcuts and focused navigation: tool selection (B/E/F/I/H), undo/redo, frame stepping, playback toggle, zoom in/out/Fit, and grid toggle. Shortcuts must not intercept text entry or SpinBox editing, must stop playback when the action changes document state, and must route through existing session/command APIs. Add deterministic shortcut tests and keep touch controls fully usable. The production editor remains untouched; physical device validation remains separate.
