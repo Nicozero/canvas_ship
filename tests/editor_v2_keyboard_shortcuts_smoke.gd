@@ -44,12 +44,12 @@ func _verify_keyboard_shortcuts() -> void:
 	_expect(bool(history.call("execute", duration_command, document)), "duration command enters history")
 	_send_key(workspace, KEY_Z, true)
 	_expect(document.call("get_frame_duration", "frame_a") == 1, "Ctrl+Z routes to undo")
-	_send_key(workspace, KEY_Y, true)
-	_expect(document.call("get_frame_duration", "frame_a") == 5, "Ctrl+Y routes to redo")
 	_send_key(workspace, KEY_Z, true, true)
-	_expect(document.call("get_frame_duration", "frame_a") == 1, "Ctrl+Shift+Z also routes to redo after undo")
+	_expect(document.call("get_frame_duration", "frame_a") == 5, "Ctrl+Shift+Z routes to redo")
 	_send_key(workspace, KEY_Z, true)
-	_expect(document.call("get_frame_duration", "frame_a") == 5, "Ctrl+Z can undo the redo result")
+	_expect(document.call("get_frame_duration", "frame_a") == 1, "Ctrl+Z can undo the redone command")
+	_send_key(workspace, KEY_Y, true)
+	_expect(document.call("get_frame_duration", "frame_a") == 5, "Ctrl+Y also routes to redo")
 
 	_send_key(workspace, KEY_B)
 	_expect(str(session.get("active_tool")) == "brush", "B selects Brush")
@@ -122,6 +122,7 @@ func _verify_keyboard_shortcuts() -> void:
 	_send_key(workspace, KEY_RIGHT)
 	_expect(str(session.get("active_frame_id")) == selected_frame_before_focus, "frame shortcuts do not intercept SpinBox editing")
 
+	duration_spinbox.release_focus()
 	_send_key(workspace, KEY_B, false, false, true)
 	_expect(str(session.get("active_tool")) == selected_tool_before_focus, "key echo events are ignored")
 
