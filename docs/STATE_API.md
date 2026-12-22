@@ -153,6 +153,11 @@ StudioState preserves these public rendering APIs and delegates pixel compositio
 
 The legacy format conversion helpers are isolated in `scripts/core/project_migrator.gd`; StudioState retains the compatibility import methods and applies the migrated result. The local filename is independent of `SCHEMA_VERSION`. Bump the schema only when the serialized data structure changes incompatibly or requires an explicit migration. Export format identifiers have their own versions.
 
+
+## UI invalidation
+
+Common state mutations emit `ui_invalidated(domains)` with a bitmask of affected view domains. The main editor coalesces masks within a frame and updates only the requested header, radial controls, object bar, frame strip, timeline, inspector, canvas, preview, or layout. Unknown and less common operations retain `state_changed` as a conservative full-refresh fallback. When adding a new state mutation, classify every dependent view; do not under-invalidate merely to avoid work.
+
 ## Safe change checklist
 
 Before changing state behavior:
