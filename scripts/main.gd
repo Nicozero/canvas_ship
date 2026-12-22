@@ -795,7 +795,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	_radial_pal.close_fan()
 	slot_picker.close_modal()
 	tpl_modal.close_modal()
-	radial_modal.close_modal()
 	io_modal.close_modal()
 	studio_dialog.close_dialog()
 	get_viewport().set_input_as_handled()
@@ -1240,7 +1239,6 @@ func _open_top_menu() -> void:
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
-		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
 		{"type": "divider"},
 		{"type": "header", "label": "Canvas & View"},
@@ -1540,7 +1538,6 @@ func _open_canvas_context_menu(global_pos: Vector2) -> void:
 		{"label": "Reset Zoom / Fit", "callback": func() -> void: _pixel_canvas.fit_view()},
 		{"type": "toggle", "label": "Grid", "value": state.show_grid, "callback": cb_grid},
 		{"type": "toggle", "label": "Mirror X", "value": state.get_asset_symmetry(asset, "x"), "callback": cb_sym_x},
-		{"label": "Open Radial Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 	]
 	ctx_menu.open_menu(global_pos, entries)
 
