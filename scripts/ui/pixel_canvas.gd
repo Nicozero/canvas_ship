@@ -29,6 +29,7 @@ var _last_pan_pos: Vector2 = Vector2.ZERO
 var _undo_pushed_for_stroke: bool = false
 var _slot_drag_start_px: Vector2i = Vector2i.ZERO
 var _slot_orig_pos: Vector2i = Vector2i.ZERO
+var _editing_mirror_copy: bool = false
 
 # Multi-touch pinch state
 var _touches: Dictionary = {}
@@ -43,6 +44,7 @@ var _checker_tex: ImageTexture = null
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
+var _mirrored_component_tex: ImageTexture = null
 var _onion_tex: ImageTexture = null
 var _onion_next_tex: ImageTexture = null
 
@@ -75,41 +77,146 @@ func set_zoom_factor(z: float) -> void:
 	zoom_changed.emit(zoom)
 	queue_redraw()
 
+func _component_edit_context() -> Dictionary:
+	if state == null:
+		return {}
+	return state.get_editing_slot_context()
+
+func _is_component_edit_context() -> bool:
+	return not _component_edit_context().is_empty()
+
+func _component_bounds(context: Dictionary, mirrored: bool = false) -> Rect2i:
+	var ship: Dictionary = context["ship"]
+	var slot: Dictionary = context["slot"]
+	var component: Dictionary = context["component"]
+	var component_w: int = int(component.get("width", 16))
+	var component_h: int = int(component.get("height", 16))
+	var anchor_x: int = int(slot.get("x", 0))
+	var anchor_y: int = int(slot.get("y", 0))
+	if mirrored:
+		anchor_x = int(ship.get("width", 32)) - 1 - anchor_x
+	return Rect2i(anchor_x - int(component_w / 2.0), anchor_y - int(component_h / 2.0), component_w, component_h)
+
+func _map_display_pixel_to_component(pixel: Vector2i, preferred_mirror: bool = false, use_preferred: bool = false) -> Dictionary:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return {"pixel": pixel, "mirrored": false}
+	var slot: Dictionary = context["slot"]
+	var component: Dictionary = context["component"]
+	var normal_bounds: Rect2i = _component_bounds(context, false)
+	var mirror_bounds: Rect2i = _component_bounds(context, true)
+	var normal_hit: bool = normal_bounds.has_point(pixel)
+	var mirror_hit: bool = bool(slot.get("mirror_x", false)) and mirror_bounds.has_point(pixel)
+	var use_mirror: bool = false
+	if use_preferred:
+		use_mirror = preferred_mirror
+		if (use_mirror and not mirror_hit) or (not use_mirror and not normal_hit):
+			return {}
+	else:
+		if not normal_hit and not mirror_hit:
+			return {}
+		use_mirror = mirror_hit and not normal_hit
+		if normal_hit and mirror_hit:
+			var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
+			var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
+			use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
+	var bounds: Rect2i = mirror_bounds if use_mirror else normal_bounds
+	var local: Vector2i = pixel - bounds.position
+	if use_mirror:
+		local.x = int(component.get("width", 16)) - 1 - local.x
+	return {"pixel": local, "mirrored": use_mirror}
+
+func _component_local_to_display(pixel: Vector2i, mirrored: bool) -> Vector2i:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return pixel
+	var component: Dictionary = context["component"]
+	var bounds: Rect2i = _component_bounds(context, mirrored)
+	var local_x: int = int(component.get("width", 16)) - 1 - pixel.x if mirrored else pixel.x
+	return bounds.position + Vector2i(local_x, pixel.y)
+
+func _component_display_rect(mirrored: bool = false) -> Rect2:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return _grid_rect
+	var bounds: Rect2i = _component_bounds(context, mirrored)
+	return Rect2(
+		_grid_rect.position + Vector2(bounds.position) * _cell_size,
+		Vector2(bounds.size) * _cell_size
+	)
+
+func _refresh_component_context_texture() -> void:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return
+	var component: Dictionary = context["component"]
+	var component_image: Image = state.render_asset_frame_image(component, int(state.active_frame_idx), false)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, component_image)
+	if bool((context["slot"] as Dictionary).get("mirror_x", false)):
+		var mirrored_image: Image = component_image.duplicate()
+		mirrored_image.flip_x()
+		_mirrored_component_tex = _update_cached_texture(_mirrored_component_tex, mirrored_image)
+	else:
+		_mirrored_component_tex = null
+	queue_redraw()
+
 func refresh_textures() -> void:
 	if state == null:
 		return
+	var context: Dictionary = _component_edit_context()
+	if not context.is_empty():
+		var ship: Dictionary = context["ship"]
+		var slot: Dictionary = context["slot"]
+		var component: Dictionary = context["component"]
+		var ship_frame: int = int(ship.get("frame_idx", 0))
+		var background: Image = state.render_asset_frame_image(ship, ship_frame, true, "", str(slot.get("id", "")))
+		_back_slots_tex = _update_cached_texture(_back_slots_tex, background)
+		_front_slots_tex = null
+		var ship_w: int = int(ship.get("width", 32))
+		var ship_h: int = int(ship.get("height", 32))
+		if _checker_tex == null or _checker_tex.get_width() != ship_w or _checker_tex.get_height() != ship_h:
+			_build_checker_texture(ship_w, ship_h)
+		_refresh_component_context_texture()
+		var component_frames: Array = component.get("frames", [])
+		if state.onion_skin and component_frames.size() > 1:
+			if state.active_frame_idx > 0:
+				_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(component, state.active_frame_idx - 1, false))
+			else:
+				_onion_tex = null
+			if state.active_frame_idx < component_frames.size() - 1:
+				_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(component, state.active_frame_idx + 1, false))
+			else:
+				_onion_next_tex = null
+		else:
+			_onion_tex = null
+			_onion_next_tex = null
+		_update_grid_rect()
+		queue_redraw()
+		return
+
 	var asset: Dictionary = state.get_active_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var fi: int = int(state.active_frame_idx)
-
 	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
 	_back_slots_tex = _update_cached_texture(_back_slots_tex, back_img)
-
 	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
-
-	var front_img: Image = state.render_asset_frame_image(asset, fi, true, "front")
-	_front_slots_tex = _update_cached_texture(_front_slots_tex, front_img)
-
+	_front_slots_tex = _update_cached_texture(_front_slots_tex, state.render_asset_frame_image(asset, fi, true, "front"))
+	_mirrored_component_tex = null
 	var frames: Array = asset.get("frames", [])
 	if state.onion_skin and frames.size() > 1:
-		# Keep onion ghosts inside the animation range; do not wrap the first
-		# and last frames together, which can make unrelated poses overlap.
 		if fi > 0:
-			var prev_img: Image = state.render_asset_frame_image(asset, fi - 1, false)
-			_onion_tex = _update_cached_texture(_onion_tex, prev_img)
+			_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(asset, fi - 1, false))
 		else:
 			_onion_tex = null
 		if fi < frames.size() - 1:
-			var next_img: Image = state.render_asset_frame_image(asset, fi + 1, false)
-			_onion_next_tex = _update_cached_texture(_onion_next_tex, next_img)
+			_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(asset, fi + 1, false))
 		else:
 			_onion_next_tex = null
 	else:
 		_onion_tex = null
 		_onion_next_tex = null
-
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
 	_update_grid_rect()
@@ -125,6 +232,9 @@ func _update_cached_texture(existing: ImageTexture, img: Image) -> ImageTexture:
 
 func _refresh_active_layer_texture() -> void:
 	if state == null:
+		return
+	if not _component_edit_context().is_empty():
+		_refresh_component_context_texture()
 		return
 	var asset: Dictionary = state.get_active_asset()
 	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
@@ -143,7 +253,7 @@ func _build_checker_texture(w: int = 32, h: int = 32) -> void:
 func _update_grid_rect() -> void:
 	if state == null:
 		return
-	var asset: Dictionary = state.get_active_asset()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: float = float(maxi(1, int(asset.get("width", 32))))
 	var h: float = float(maxi(1, int(asset.get("height", 32))))
 	var pad: float = 28.0
@@ -160,7 +270,7 @@ func _update_grid_rect() -> void:
 func _screen_to_pixel(pos: Vector2) -> Vector2i:
 	if state == null:
 		return Vector2i(-1, -1)
-	var asset: Dictionary = state.get_active_asset()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var px: int = int(floor((pos.x - _grid_rect.position.x) / _cell_size))
@@ -173,32 +283,47 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("#070b13"))
 	if state == null:
 		return
-	var asset: Dictionary = state.get_active_asset()
+	var context: Dictionary = _component_edit_context()
+	var asset: Dictionary = state.get_canvas_display_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 
-	# Outer shadow & crisp frame
 	draw_rect(_grid_rect.grow(2.0), Color("#2c3e5e"), false, 2.0)
 	if _checker_tex != null:
 		draw_texture_rect(_checker_tex, _grid_rect, false)
-	if _onion_tex != null:
-		draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
-	if _onion_next_tex != null:
-		draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
-	if _back_slots_tex != null:
-		draw_texture_rect(_back_slots_tex, _grid_rect, false)
-	if _active_layers_tex != null:
-		draw_texture_rect(_active_layers_tex, _grid_rect, false)
-	if _front_slots_tex != null:
-		draw_texture_rect(_front_slots_tex, _grid_rect, false)
+	if not context.is_empty():
+		if _back_slots_tex != null:
+			draw_texture_rect(_back_slots_tex, _grid_rect, false, Color(1.0, 1.0, 1.0, 0.42))
+		var component_rect: Rect2 = _component_display_rect(false)
+		if _onion_tex != null:
+			draw_texture_rect(_onion_tex, component_rect, false, Color(0.25, 0.85, 1.0, 0.22))
+		if _onion_next_tex != null:
+			draw_texture_rect(_onion_next_tex, component_rect, false, Color(1.0, 0.45, 0.22, 0.18))
+		if _active_layers_tex != null:
+			draw_texture_rect(_active_layers_tex, component_rect, false)
+		if _mirrored_component_tex != null:
+			draw_texture_rect(_mirrored_component_tex, _component_display_rect(true), false)
+	else:
+		if _onion_tex != null:
+			draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
+		if _onion_next_tex != null:
+			draw_texture_rect(_onion_next_tex, _grid_rect, false, Color(1.0, 0.45, 0.22, 0.24))
+		if _back_slots_tex != null:
+			draw_texture_rect(_back_slots_tex, _grid_rect, false)
+		if _active_layers_tex != null:
+			draw_texture_rect(_active_layers_tex, _grid_rect, false)
+		if _front_slots_tex != null:
+			draw_texture_rect(_front_slots_tex, _grid_rect, false)
 
-	# Shape drag live preview
+	# Shape drag preview uses component-local pixels, mapped back onto the ship.
 	if _drawing and state.active_tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
 		var preview_pts: Array = _compute_shape_points(state.active_tool, _start_px, _hover_px)
 		var col: Color = Color(state.active_color)
 		col.a = 0.82
 		for pt in preview_pts:
 			var pv: Vector2i = pt
+			if not context.is_empty():
+				pv = _component_local_to_display(pv, _editing_mirror_copy)
 			var pr: Rect2 = Rect2(
 				_grid_rect.position.x + float(pv.x) * _cell_size,
 				_grid_rect.position.y + float(pv.y) * _cell_size,
@@ -206,7 +331,6 @@ func _draw() -> void:
 			)
 			draw_rect(pr, col)
 
-	# Pixel grid overlay
 	if state.show_grid and _cell_size >= 5.0:
 		var grid_col: Color = Color(1.0, 1.0, 1.0, 0.08)
 		for gx in range(1, w):
@@ -216,24 +340,35 @@ func _draw() -> void:
 			var ly: float = _grid_rect.position.y + float(gy) * _cell_size
 			draw_line(Vector2(_grid_rect.position.x, ly), Vector2(_grid_rect.end.x, ly), grid_col, 1.0)
 
-	# Symmetry guide lines
-	if state.get_asset_symmetry(asset, "x"):
-		var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
-		draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
-	if state.get_asset_symmetry(asset, "y"):
-		var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
-		draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
-
-	# Highlight selected placed slot anchor(s)
-	var sel_id: String = str(state.selected_placed_id)
-	if not sel_id.is_empty():
-		var sd: Dictionary = state.get_placed_slot(asset, sel_id)
-		if not sd.is_empty():
-			var ax: int = int(sd.get("x", 0))
-			var ay: int = int(sd.get("y", 0))
-			_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
-			if bool(sd.get("mirror_x", false)):
-				_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
+	if not context.is_empty():
+		var component: Dictionary = context["component"]
+		var component_rect: Rect2 = _component_display_rect(false)
+		if state.get_asset_symmetry(component, "x"):
+			var component_mx: float = component_rect.position.x + component_rect.size.x * 0.5
+			draw_line(Vector2(component_mx, component_rect.position.y), Vector2(component_mx, component_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+		if state.get_asset_symmetry(component, "y"):
+			var component_my: float = component_rect.position.y + component_rect.size.y * 0.5
+			draw_line(Vector2(component_rect.position.x, component_my), Vector2(component_rect.end.x, component_my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+		var selected_slot: Dictionary = context["slot"]
+		_draw_anchor_marker(int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.WARN)
+		if bool(selected_slot.get("mirror_x", false)):
+			_draw_anchor_marker(w - 1 - int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.ACCENT)
+	else:
+		if state.get_asset_symmetry(asset, "x"):
+			var mx: float = _grid_rect.position.x + _grid_rect.size.x * 0.5
+			draw_line(Vector2(mx, _grid_rect.position.y), Vector2(mx, _grid_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+		if state.get_asset_symmetry(asset, "y"):
+			var my: float = _grid_rect.position.y + _grid_rect.size.y * 0.5
+			draw_line(Vector2(_grid_rect.position.x, my), Vector2(_grid_rect.end.x, my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+		var sel_id: String = str(state.selected_placed_id)
+		if not sel_id.is_empty():
+			var sd: Dictionary = state.get_placed_slot(asset, sel_id)
+			if not sd.is_empty():
+				var ax: int = int(sd.get("x", 0))
+				var ay: int = int(sd.get("y", 0))
+				_draw_anchor_marker(ax, ay, ThemeFactory.WARN)
+				if bool(sd.get("mirror_x", false)):
+					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
 
 func _draw_anchor_marker(px: int, py: int, color: Color) -> void:
 	var c: Vector2 = Vector2(
@@ -407,7 +542,10 @@ func _pointer_down(pos: Vector2) -> void:
 		return
 
 	if tool == "slot_move":
-		var asset: Dictionary = state.get_active_asset()
+		if not _component_edit_context().is_empty():
+			status_notice.emit("Finish component editing before moving ship attachments.")
+			return
+		var asset: Dictionary = state.get_canvas_display_asset()
 		var hit_id: String = _find_placed_slot_at_pixel(asset, px)
 		if hit_id.is_empty():
 			state.selected_placed_id = ""
@@ -424,6 +562,17 @@ func _pointer_down(pos: Vector2) -> void:
 		_slot_drag_start_px = px
 		_slot_orig_pos = Vector2i(int(sd.get("x", 0)), int(sd.get("y", 0)))
 		return
+
+	var edit_context: Dictionary = _component_edit_context()
+	if not edit_context.is_empty():
+		var mapped: Dictionary = _map_display_pixel_to_component(px)
+		if mapped.is_empty():
+			status_notice.emit("Draw inside the selected component bounds.")
+			return
+		px = mapped["pixel"]
+		_editing_mirror_copy = bool(mapped.get("mirrored", false))
+	else:
+		_editing_mirror_copy = false
 
 	if tool == "pick":
 		_sample_color(px)
@@ -466,7 +615,7 @@ func _pointer_move(pos: Vector2) -> void:
 	var px: Vector2i = _screen_to_pixel(pos)
 	if _dragging_slot:
 		if px.x >= 0:
-			var asset: Dictionary = state.get_active_asset()
+			var asset: Dictionary = state.get_canvas_display_asset()
 			var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
 			if not sd.is_empty():
 				var w: int = int(asset.get("width", 32))
@@ -481,7 +630,15 @@ func _pointer_move(pos: Vector2) -> void:
 
 	if not _drawing:
 		return
-	if px.x < 0:
+	if not _component_edit_context().is_empty():
+		var mapped: Dictionary = _map_display_pixel_to_component(px, _editing_mirror_copy, true)
+		if mapped.is_empty():
+			_last_px = Vector2i(-1, -1)
+			_hover_px = Vector2i(-1, -1)
+			queue_redraw()
+			return
+		px = mapped["pixel"]
+	elif px.x < 0:
 		_last_px = Vector2i(-1, -1)
 		return
 	_hover_px = px

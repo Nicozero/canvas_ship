@@ -13,6 +13,7 @@ func _initialize() -> void:
 
 	var test_names: Array[String] = [
 		"test_default_editor_palette_and_radial",
+		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
@@ -798,5 +799,44 @@ func test_mounted_component_canvas_hit_testing() -> bool:
 		var mirrored_pixel: Vector2i = Vector2i(int(ship.get("width", 32)) - 1 - anchor_x - int(component_w / 2.0) + 1, anchor_y - int(component_h / 2.0) + 1)
 		_expect(canvas._find_placed_slot_at_pixel(ship, mirrored_pixel) == placed_id, "canvas hit testing finds the mirrored component copy")
 	canvas.free()
+	return true
+
+
+func test_mounted_component_in_canvas_edit_context() -> bool:
+	state.init_defaults()
+	var ship: Dictionary = state.get_active_asset()
+	var source_gun: Dictionary = state.libraries["gun"][0]
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(source_gun.get("id", "")))
+	var placed_id: String = str(placed.get("id", ""))
+	placed["mirror_x"] = true
+	var component: Dictionary = state.begin_edit_placed_slot(placed_id, true)
+	_expect(not component.is_empty(), "mounted component enters instance edit context")
+	var context: Dictionary = state.get_editing_slot_context()
+	_expect(not context.is_empty(), "state exposes ship and component edit context")
+	_expect(state.get_canvas_display_asset() == ship, "canvas display asset remains the assembled ship")
+	_expect(state.get_active_asset() == component, "drawing data remains the selected component asset")
+	var canvas = PixelCanvasScript.new()
+	canvas.setup(state)
+	var component_w: int = int(component.get("width", 16))
+	var component_h: int = int(component.get("height", 16))
+	var local_pixel: Vector2i = Vector2i(2, 3)
+	var normal_bounds: Rect2i = canvas._component_bounds(context, false)
+	var normal_display_pixel: Vector2i = normal_bounds.position + local_pixel
+	var normal_mapping: Dictionary = canvas._map_display_pixel_to_component(normal_display_pixel)
+	_expect(normal_mapping.get("pixel", Vector2i(-1, -1)) == local_pixel and not bool(normal_mapping.get("mirrored", true)), "normal mounted copy maps ship pixels into component-local coordinates")
+	canvas._stamp_pixel(normal_mapping["pixel"], "#12AB34")
+	if bool(placed.get("mirror_x", false)):
+		var mirror_bounds: Rect2i = canvas._component_bounds(context, true)
+		var mirror_display_pixel: Vector2i = mirror_bounds.position + Vector2i(component_w - 1 - local_pixel.x, local_pixel.y)
+		var mirror_mapping: Dictionary = canvas._map_display_pixel_to_component(mirror_display_pixel)
+		_expect(mirror_mapping.get("pixel", Vector2i(-1, -1)) == local_pixel and bool(mirror_mapping.get("mirrored", false)), "mirrored mounted copy maps back to the same component pixel")
+		_expect(canvas._component_local_to_display(local_pixel, true) == mirror_display_pixel, "component-local pixels map back to mirrored ship coordinates")
+	var component_layer: Dictionary = state.get_active_layer_dict(component)
+	var layer_id: String = str(component_layer.get("id", ""))
+	_expect(str(state._resolve_cel_map(component, 0, layer_id).get("2,3", "")) == "#12AB34", "canvas-mapped drawing changes component artwork")
+	var ship_preview: Image = state.render_asset_frame_image(ship, 0, true, str(placed.get("z_order", "front")))
+	_expect(ship_preview.get_pixel(normal_display_pixel.x, normal_display_pixel.y).is_equal_approx(Color("#12AB34")), "assembled ship component render shows the edited pixel")
+	canvas.free()
+	state.finish_edit_slot()
 	return true
 
