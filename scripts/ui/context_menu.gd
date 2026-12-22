@@ -38,13 +38,13 @@ func _ready() -> void:
 
 	_panel = PanelContainer.new()
 	_panel.visible = false
-	_panel.custom_minimum_size = Vector2(236, 0)
+	_panel.custom_minimum_size = Vector2(0, 0)
 	ThemeFactory.style_panel(_panel, Color("#101725"), ThemeFactory.BORDER_BRIGHT, 12, 8, 8)
 	add_child(_panel)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(220, 0)
+	scroll.custom_minimum_size = Vector2(0, 0)
 	_panel.add_child(scroll)
 
 	_list = VBoxContainer.new()
@@ -182,12 +182,16 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 	_panel.visible = true
 	_panel.reset_size()
 	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var max_h: float = vp.y - 40.0
+	# Keep the menu inside the visible viewport even on very narrow screens.
+	var safe_width: float = maxf(1.0, vp.x - 20.0)
+	var menu_width: float = minf(236.0, safe_width)
+	var max_h: float = maxf(1.0, vp.y - 40.0)
 	var desired_h: float = minf(max_h, maxf(120.0, float(entries.size()) * 44.0 + 24.0))
-	(_panel.get_child(0) as ScrollContainer).custom_minimum_size = Vector2(236, desired_h)
+	_panel.custom_minimum_size = Vector2(menu_width, 0)
+	(_panel.get_child(0) as ScrollContainer).custom_minimum_size = Vector2(maxf(0.0, menu_width - 16.0), desired_h)
 	_panel.reset_size()
-	var px: float = clampf(global_pos.x - _panel.size.x * 0.5, 10.0, vp.x - _panel.size.x - 10.0)
-	var py: float = clampf(global_pos.y + 6.0, 12.0, vp.y - _panel.size.y - 12.0)
+	var px: float = clampf(global_pos.x - _panel.size.x * 0.5, 10.0, maxf(10.0, vp.x - _panel.size.x - 10.0))
+	var py: float = clampf(global_pos.y + 6.0, 12.0, maxf(12.0, vp.y - _panel.size.y - 12.0))
 	_panel.position = Vector2(px, py)
 
 func _run_and_close(cb: Callable, keep_open: bool) -> void:
