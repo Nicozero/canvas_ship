@@ -1,0 +1,549 @@
+{
+  "format": "dankyanz.bundle.v2",
+  "version": 3,
+  "active_profile_id": "ship",
+  "profile_order": [
+    "ship"
+  ],
+  "profiles": {
+    "ship": {
+      "format": "dankyanz.asset.v2",
+      "id": "ship",
+      "name": "Reference Ship",
+      "width": 32,
+      "height": 32,
+      "fps": 8,
+      "frame_idx": 0,
+      "layers": [
+        {
+          "id": "layer_hull",
+          "name": "Hull",
+          "visible": true,
+          "locked": false,
+          "opacity": 1,
+          "blend_mode": "normal"
+        },
+        {
+          "id": "layer_detail",
+          "name": "Hull Details",
+          "visible": true,
+          "locked": false,
+          "opacity": 0.95,
+          "blend_mode": "normal"
+        },
+        {
+          "id": "layer_fx",
+          "name": "Engine Glow",
+          "visible": true,
+          "locked": false,
+          "opacity": 0.85,
+          "blend_mode": "normal"
+        }
+      ],
+      "frames": [
+        {
+          "id": "ship_frame_1",
+          "duration_ticks": 2,
+          "cels": {
+            "layer_hull": "cel_hull_shared",
+            "layer_detail": "cel_detail_a",
+            "layer_fx": "cel_fx_a"
+          }
+        },
+        {
+          "id": "ship_frame_2",
+          "duration_ticks": 1,
+          "cels": {
+            "layer_hull": "cel_hull_shared",
+            "layer_detail": "cel_detail_b",
+            "layer_fx": "cel_fx_b"
+          }
+        },
+        {
+          "id": "ship_frame_3",
+          "duration_ticks": 3,
+          "cels": {
+            "layer_hull": "cel_hull_shared",
+            "layer_detail": "cel_detail_a",
+            "layer_fx": "cel_fx_a"
+          }
+        }
+      ],
+      "cel_contents": {
+        "cel_hull_shared": {
+          "13,8": "#1d4ed8",
+          "14,8": "#1d4ed8",
+          "15,8": "#1d4ed8",
+          "16,8": "#1d4ed8",
+          "17,8": "#1d4ed8",
+          "18,8": "#1d4ed8",
+          "12,9": "#2563eb",
+          "13,9": "#2563eb",
+          "14,9": "#2563eb",
+          "15,9": "#2563eb",
+          "16,9": "#2563eb",
+          "17,9": "#2563eb",
+          "18,9": "#2563eb",
+          "19,9": "#2563eb",
+          "11,10": "#1e40af",
+          "12,10": "#1e40af",
+          "13,10": "#1e40af",
+          "14,10": "#1e40af",
+          "15,10": "#1e40af",
+          "16,10": "#1e40af",
+          "17,10": "#1e40af",
+          "18,10": "#1e40af",
+          "19,10": "#1e40af",
+          "20,10": "#1e40af",
+          "12,11": "#1d4ed8",
+          "13,11": "#1d4ed8",
+          "14,11": "#1d4ed8",
+          "15,11": "#1d4ed8",
+          "16,11": "#1d4ed8",
+          "17,11": "#1d4ed8",
+          "18,11": "#1d4ed8",
+          "19,11": "#1d4ed8",
+          "13,12": "#1e3a8a",
+          "14,12": "#1e3a8a",
+          "15,12": "#1e3a8a",
+          "16,12": "#1e3a8a",
+          "17,12": "#1e3a8a",
+          "18,12": "#1e3a8a"
+        },
+        "cel_detail_a": {
+          "15,8": "#ffffff",
+          "16,8": "#ffffff",
+          "14,10": "#22d3ee",
+          "17,10": "#22d3ee",
+          "15,12": "#fbbf24",
+          "16,12": "#fbbf24"
+        },
+        "cel_detail_b": {
+          "14,8": "#fef08a",
+          "17,8": "#fef08a",
+          "13,10": "#38bdf8",
+          "18,10": "#38bdf8",
+          "15,12": "#fb923c",
+          "16,12": "#fb923c"
+        },
+        "cel_fx_a": {
+          "15,14": "#22d3ee",
+          "16,14": "#22d3ee",
+          "14,15": "#0ea5e9",
+          "17,15": "#0ea5e9"
+        },
+        "cel_fx_b": {
+          "15,14": "#f97316",
+          "16,14": "#f97316",
+          "14,15": "#fb923c",
+          "17,15": "#fb923c"
+        }
+      },
+      "placed_slots": [
+        {
+          "id": "mount_gun_left",
+          "slot_type": "gun",
+          "item_id": "gun_primary",
+          "name": "Pulse Cannon Left",
+          "x": 9,
+          "y": 12,
+          "rotation": 1,
+          "mirror_x": true,
+          "z_order": "front",
+          "visible": true,
+          "animation_mode": "sync",
+          "frame_offset": 0,
+          "bullet_override_id": "bullet_fast",
+          "asset_override": {
+            "format": "dankyanz.asset.v2",
+            "id": "gun_left_override",
+            "name": "Pulse Cannon Variant",
+            "width": 8,
+            "height": 8,
+            "fps": 8,
+            "frame_idx": 0,
+            "layers": [
+              {
+                "id": "layer_gun",
+                "name": "Cannon",
+                "visible": true,
+                "locked": false,
+                "opacity": 1,
+                "blend_mode": "normal"
+              }
+            ],
+            "frames": [
+              {
+                "id": "gun_override_frame_1",
+                "duration_ticks": 1,
+                "cels": {
+                  "layer_gun": "cel_gun_override_a"
+                }
+              },
+              {
+                "id": "gun_override_frame_2",
+                "duration_ticks": 1,
+                "cels": {
+                  "layer_gun": "cel_gun_override_b"
+                }
+              }
+            ],
+            "cel_contents": {
+              "cel_gun_override_a": {
+                "3,3": "#e879f9",
+                "4,3": "#e879f9",
+                "3,4": "#c084fc"
+              },
+              "cel_gun_override_b": {
+                "3,3": "#f0abfc",
+                "4,3": "#f0abfc",
+                "3,4": "#a78bfa"
+              }
+            },
+            "placed_slots": [],
+            "sym_x": false,
+            "sym_y": false,
+            "bullet_id": "bullet_fast"
+          }
+        },
+        {
+          "id": "mount_gun_right",
+          "slot_type": "gun",
+          "item_id": "gun_primary",
+          "name": "Pulse Cannon Right",
+          "x": 23,
+          "y": 12,
+          "rotation": 3,
+          "mirror_x": false,
+          "z_order": "front",
+          "visible": true,
+          "animation_mode": "reverse",
+          "frame_offset": 1,
+          "bullet_override_id": ""
+        },
+        {
+          "id": "mount_thruster",
+          "slot_type": "thruster",
+          "item_id": "thruster_main",
+          "name": "Vector Thruster",
+          "x": 16,
+          "y": 25,
+          "rotation": 0,
+          "mirror_x": false,
+          "z_order": "back",
+          "visible": true,
+          "animation_mode": "hold",
+          "frame_offset": 1,
+          "bullet_override_id": ""
+        },
+        {
+          "id": "mount_core",
+          "slot_type": "accessory",
+          "item_id": "core_module",
+          "name": "Reactor Core",
+          "x": 16,
+          "y": 17,
+          "rotation": 2,
+          "mirror_x": false,
+          "z_order": "back",
+          "visible": true,
+          "animation_mode": "sync",
+          "frame_offset": 0,
+          "bullet_override_id": ""
+        }
+      ],
+      "sym_x": false,
+      "sym_y": false
+    }
+  },
+  "libraries": {
+    "gun": [
+      {
+        "format": "dankyanz.asset.v2",
+        "id": "gun_primary",
+        "name": "Pulse Cannon",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "frame_idx": 0,
+        "layers": [
+          {
+            "id": "layer_gun",
+            "name": "Cannon",
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "blend_mode": "normal"
+          }
+        ],
+        "frames": [
+          {
+            "id": "gun_frame_1",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_gun": "cel_gun_a"
+            }
+          },
+          {
+            "id": "gun_frame_2",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_gun": "cel_gun_b"
+            }
+          }
+        ],
+        "cel_contents": {
+          "cel_gun_a": {
+            "3,3": "#f97316",
+            "4,3": "#f97316",
+            "3,4": "#fbbf24"
+          },
+          "cel_gun_b": {
+            "3,3": "#22d3ee",
+            "4,3": "#22d3ee",
+            "3,4": "#38bdf8"
+          }
+        },
+        "placed_slots": [],
+        "sym_x": false,
+        "sym_y": false,
+        "bullet_id": "bullet_pulse"
+      }
+    ],
+    "thruster": [
+      {
+        "format": "dankyanz.asset.v2",
+        "id": "thruster_main",
+        "name": "Vector Thruster",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "frame_idx": 0,
+        "layers": [
+          {
+            "id": "layer_thruster",
+            "name": "Flame",
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "blend_mode": "normal"
+          }
+        ],
+        "frames": [
+          {
+            "id": "thruster_frame_1",
+            "duration_ticks": 2,
+            "cels": {
+              "layer_thruster": "cel_thruster_a"
+            }
+          },
+          {
+            "id": "thruster_frame_2",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_thruster": "cel_thruster_b"
+            }
+          }
+        ],
+        "cel_contents": {
+          "cel_thruster_a": {
+            "3,1": "#f97316",
+            "2,2": "#fb923c",
+            "3,2": "#fbbf24",
+            "4,2": "#fb923c",
+            "3,3": "#f97316"
+          },
+          "cel_thruster_b": {
+            "3,1": "#22d3ee",
+            "2,2": "#38bdf8",
+            "3,2": "#7dd3fc",
+            "4,2": "#38bdf8",
+            "3,3": "#0ea5e9"
+          }
+        },
+        "placed_slots": [],
+        "sym_x": false,
+        "sym_y": false
+      }
+    ],
+    "accessory": [
+      {
+        "format": "dankyanz.asset.v2",
+        "id": "core_module",
+        "name": "Reactor Core",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "frame_idx": 0,
+        "layers": [
+          {
+            "id": "layer_core",
+            "name": "Core",
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "blend_mode": "normal"
+          }
+        ],
+        "frames": [
+          {
+            "id": "core_frame_1",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_core": "cel_core"
+            }
+          }
+        ],
+        "cel_contents": {
+          "cel_core": {
+            "2,2": "#a3e635",
+            "3,2": "#a3e635",
+            "4,2": "#a3e635",
+            "2,3": "#84cc16",
+            "3,3": "#ecfccb",
+            "4,3": "#84cc16"
+          }
+        },
+        "placed_slots": [],
+        "sym_x": false,
+        "sym_y": false
+      }
+    ],
+    "bullet": [
+      {
+        "format": "dankyanz.asset.v2",
+        "id": "bullet_pulse",
+        "name": "Pulse Bolt",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "frame_idx": 0,
+        "layers": [
+          {
+            "id": "layer_bullet",
+            "name": "Projectile",
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "blend_mode": "normal"
+          }
+        ],
+        "frames": [
+          {
+            "id": "bullet_frame_1",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_bullet": "cel_bullet_a"
+            }
+          },
+          {
+            "id": "bullet_frame_2",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_bullet": "cel_bullet_b"
+            }
+          }
+        ],
+        "cel_contents": {
+          "cel_bullet_a": {
+            "3,2": "#fbbf24",
+            "2,3": "#f97316",
+            "3,3": "#fef3c7",
+            "4,3": "#f97316",
+            "3,4": "#fbbf24"
+          },
+          "cel_bullet_b": {
+            "3,2": "#22d3ee",
+            "2,3": "#0ea5e9",
+            "3,3": "#e0f2fe",
+            "4,3": "#0ea5e9",
+            "3,4": "#22d3ee"
+          }
+        },
+        "placed_slots": [],
+        "sym_x": false,
+        "sym_y": false,
+        "speed": 360,
+        "damage": 2
+      },
+      {
+        "format": "dankyanz.asset.v2",
+        "id": "bullet_fast",
+        "name": "Fast Bolt",
+        "width": 8,
+        "height": 8,
+        "fps": 8,
+        "frame_idx": 0,
+        "layers": [
+          {
+            "id": "layer_bullet_fast",
+            "name": "Projectile",
+            "visible": true,
+            "locked": false,
+            "opacity": 1,
+            "blend_mode": "normal"
+          }
+        ],
+        "frames": [
+          {
+            "id": "bullet_fast_frame_1",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_bullet_fast": "cel_bullet_fast_a"
+            }
+          },
+          {
+            "id": "bullet_fast_frame_2",
+            "duration_ticks": 1,
+            "cels": {
+              "layer_bullet_fast": "cel_bullet_fast_b"
+            }
+          }
+        ],
+        "cel_contents": {
+          "cel_bullet_fast_a": {
+            "3,2": "#e879f9",
+            "2,3": "#c084fc",
+            "3,3": "#fdf4ff",
+            "4,3": "#c084fc",
+            "3,4": "#e879f9"
+          },
+          "cel_bullet_fast_b": {
+            "3,2": "#f0abfc",
+            "2,3": "#d8b4fe",
+            "3,3": "#ffffff",
+            "4,3": "#d8b4fe",
+            "3,4": "#f0abfc"
+          }
+        },
+        "placed_slots": [],
+        "sym_x": false,
+        "sym_y": false,
+        "speed": 520,
+        "damage": 1
+      }
+    ]
+  },
+  "custom_templates": [],
+  "palette": [
+    "#000000",
+    "#ffffff",
+    "#1d4ed8",
+    "#22d3ee",
+    "#f97316",
+    "#fbbf24",
+    "#e879f9",
+    "#a3e635"
+  ],
+  "active_color": "#ffffff",
+  "sym_x": false,
+  "sym_y": false,
+  "show_grid": true,
+  "onion_skin": false,
+  "onion_skin_prev_frames": 1,
+  "onion_skin_next_frames": 1,
+  "onion_skin_opacity": 0.22,
+  "animation_playback_mode": "loop",
+  "layout_override": "",
+  "radial_config": {}
+}
