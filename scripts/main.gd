@@ -69,6 +69,8 @@ var _edit_mode_lbl: Label
 var _pixel_canvas: PixelCanvas
 var _radial_tools: RadialButton
 var _radial_pal: RadialButton
+var _radial_tools_signature: String = ""
+var _radial_palette_signature: String = ""
 var _preview_card: PanelContainer
 var _preview_toggle_btn: Button
 var _preview_tex: TextureRect
@@ -728,14 +730,23 @@ func _sync_all() -> void:
 	_apply_layout_orientation()
 
 func _sync_radials() -> void:
-	var pal_items: Array = []
-	for hex in state.palette:
-		var h: String = str(hex)
-		pal_items.append({"id": h, "label": h, "color": Color(h)})
 	var dist: float = float(state.radial_config.get("swipe_distance", 38.0))
 	var show_l: bool = bool(state.radial_config.get("show_labels", true))
-	_radial_tools.configure("tools", "left", TOOL_ITEMS, state.radial_config.get("tools", {}), state.active_tool, dist, show_l)
-	_radial_pal.configure("palette", "right", pal_items, state.radial_config.get("palette", {}), state.active_color, dist, show_l)
+	var tool_shortcuts: Dictionary = state.radial_config.get("tools", {})
+	var tool_signature: String = str(hash([tool_shortcuts, state.active_tool, dist, show_l]))
+	if tool_signature != _radial_tools_signature:
+		_radial_tools_signature = tool_signature
+		_radial_tools.configure("tools", "left", TOOL_ITEMS, tool_shortcuts, state.active_tool, dist, show_l)
+
+	var palette_shortcuts: Dictionary = state.radial_config.get("palette", {})
+	var palette_signature: String = str(hash([state.palette, palette_shortcuts, state.active_color, dist, show_l]))
+	if palette_signature != _radial_palette_signature:
+		_radial_palette_signature = palette_signature
+		var pal_items: Array = []
+		for hex in state.palette:
+			var h: String = str(hex)
+			pal_items.append({"id": h, "label": h, "color": Color(h)})
+		_radial_pal.configure("palette", "right", pal_items, palette_shortcuts, state.active_color, dist, show_l)
 
 func _get_frame_strip_structure_signature(asset: Dictionary) -> String:
 	var frame_signature: Array = []
@@ -1664,8 +1675,6 @@ func _invalidate_frame_strip_render_cache() -> void:
 	_frame_strip_structure_signature = ""
 	_frame_thumbnail_cache.clear()
 	_asset_thumbnail_cache.clear()
-	if _pixel_canvas != null:
-		_pixel_canvas.invalidate_texture_signature()
 	if _pixel_canvas != null:
 		_pixel_canvas.invalidate_texture_signature()
 
