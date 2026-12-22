@@ -18,12 +18,12 @@ The state object is long-lived for the editor session. Avoid creating multiple i
 
 | Method | Purpose |
 |---|---|
-| `get_active_asset()` | Returns the asset currently being edited. Resolves shared-library editing or instance override editing when a mounted component is active. |
+| `get_active_asset()` | Read-only lookup of the asset currently being edited. Resolves shared-library editing or instance override editing without normalizing data or changing the active profile/edit context. |
 | `get_canvas_display_asset()` | Returns the assembled parent ship while editing a mounted component; otherwise returns the active asset. |
 | `get_editing_slot_context()` | Resolves the parent ship, mounted slot, and active component for in-context editing. |
 | `is_editing_slot()` | Indicates whether component-edit context is active. |
-| `get_active_layer_dict(asset)` | Returns the selected layer, clamping the layer index to valid bounds. |
-| `get_active_frame_dict(asset)` | Returns the selected frame and synchronizes the asset's frame index. |
+| `get_active_layer_dict(asset)` | Read-only lookup of the selected layer using a locally clamped index; does not rewrite `active_layer_idx`. |
+| `get_active_frame_dict(asset)` | Read-only lookup of the selected frame using a locally clamped index; does not rewrite `active_frame_idx` or the asset's `frame_idx`. |
 | `activate_profile(profile_id)` | Changes the active asset profile and records the outgoing editor context for Undo. Selecting the already-active profile outside component editing is a no-op; selecting the parent profile while editing a component exits that context and remains undoable. |
 | `set_active_frame(index, persist)` | Changes the playhead frame and optionally persists immediately. |
 | `set_active_color(hex_color)` | Changes the active drawing color and tracks the previous color. |
@@ -177,3 +177,10 @@ Before changing state behavior:
 4. Preserve cel content references and mounted-instance identity.
 5. Add a regression test for the behavior, including a save/reload round trip when serialization is involved.
 6. Run the Godot 4.8 CI workflow; do not treat a queued run as a passing run.
+
+
+## Read and mutation boundaries
+
+UI-facing `get_*` methods are read-only. They may return a safe fallback or a locally clamped selection, but they must not normalize the source asset, rewrite selection indices, clear an unresolved edit context, or change the active profile. Normalize project/profile/library/component data at `init_defaults()`, `_apply_bundle()`, and explicit asset-creation/import boundaries. Use mutation methods such as `set_active_frame()` to commit selection changes.
+
+Undo snapshot creation copies the current asset without writing the playhead into the live asset. Snapshot restoration validates the data dictionary and its profile/component reference before applying it; malformed or stale history entries are ignored.
