@@ -1236,6 +1236,7 @@ func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
 	var item: Dictionary = find_library_item(str((placed[s_idx] as Dictionary).get("slot_type", "")), new_item_id)
 	(placed[s_idx] as Dictionary)["item_id"] = new_item_id
 	(placed[s_idx] as Dictionary)["name"] = str(item.get("name", "Part"))
+	(placed[s_idx] as Dictionary).erase("asset_override")
 	save_to_disk()
 	state_changed.emit()
 
