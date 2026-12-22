@@ -76,9 +76,17 @@ The Editor v2 DTO stores frame-to-cel IDs and one cel payload dictionary. It omi
 
 The component fixture carries its migrated custom library into the restored state so mounted-instance rendering is compared with the same source asset.
 
+## Project persistence and session ownership
+
+The repository now supports both standalone asset documents and complete version-3 project bundles. Project saves use the same temporary-file/backup replacement path as asset saves; project loads convert the bundle into a validated ProjectDocument and can recover from a valid backup.
+
+`editor_v2/application/editor_session.gd` owns transient interaction state: active profile/frame/layer, selected mounted instance, tool, zoom, pan, playback, and pointer-gesture ownership. It does not mutate the persistent project's active-profile field when the user switches profiles in the session, and none of its fields are written by ProjectDtoAdapter.
+
+`tests/editor_v2_session_smoke.gd` verifies session selection and gesture arbitration, confirms session state does not change the serialized project, and saves/reloads a project containing both shared library references and an independent instance override.
+
 ## Next architecture gate
 
-The DTO adapter must pass all six fixtures with exact document-field/reference parity and identical rendered frame bytes. After that, implement a command/history layer and a repository service around the typed graph. Only then begin the create/draw/undo/save/reload vertical slice; no production UI cutover yet.
+The domain, command, project, compositor, and persistence foundations are now CI-tested. The next phase is to build the first editor workspace view against EditorSession and commands, then validate actual touch/desktop event delivery and responsiveness at multiple viewport sizes. Do not replace the production editor until the new workspace passes workflow and platform acceptance tests.
 
 
 ## Command and history prototype

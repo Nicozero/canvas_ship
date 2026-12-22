@@ -1,7 +1,6 @@
 extends RefCounted
-## JSON persistence boundary for Editor v2 asset documents.
-## Saves through a temporary file and backup rename; loads fall back to the backup
-## if the primary file is missing, malformed, or fails domain validation.
+## JSON persistence boundary for Editor v2 asset and project documents.
+## Writes use a flushed temporary file and backup rename. Loads can recover from a valid backup.
 
 const AssetDocumentScript = preload("res://editor_v2/domain/asset_document.gd")
 
@@ -11,9 +10,75 @@ func save_document(path: String, document: RefCounted) -> Dictionary:
 	var validation_errors: Array = document.call("validate")
 	if not validation_errors.is_empty():
 		return {"ok": false, "error": "Document validation failed: %s" % str(validation_errors)}
+	return _save_json_payload(path, document.call("to_dto"), str(document.get("id")))
 
-	var dto: Dictionary = document.call("to_dto")
-	var json_text: String = JSON.stringify(dto)
+
+func load_document(path: String) -> Dictionary:
+	if path.is_empty():
+		return {"ok": false, "error": "A source path is required."}
+	var candidates: Array[String] = _existing_candidates(path)
+	if candidates.is_empty():
+		return {"ok": false, "error": "Document file does not exist."}
+	var last_error: String = "Document could not be loaded."
+	for candidate in candidates:
+		var read_result: Dictionary = _read_json_payload(candidate)
+		if not bool(read_result.get("ok", false)):
+			last_error = str(read_result.get("error", last_error))
+			continue
+		var document: RefCounted = AssetDocumentScript.new()
+		if not bool(document.call("load_dto", read_result["payload"] as Dictionary)):
+			last_error = "Document graph or DTO version is invalid."
+			continue
+		return {
+			"ok": true,
+			"document": document,
+			"recovered_from_backup": candidate == path + ".bak",
+		}
+	return {"ok": false, "error": last_error}
+
+
+func save_project(path: String, project: RefCounted, adapter: RefCounted) -> Dictionary:
+	if path.is_empty() or project == null or adapter == null:
+		return {"ok": false, "error": "A destination path, project, and DTO adapter are required."}
+	var validation_errors: Array = project.call("validate")
+	if not validation_errors.is_empty():
+		return {"ok": false, "error": "Project validation failed: %s" % str(validation_errors)}
+	var bundle: Dictionary = adapter.call("to_current_bundle", project)
+	if bundle.is_empty():
+		return {"ok": false, "error": "Project could not be converted to the current bundle format."}
+	return _save_json_payload(path, bundle, "project")
+
+
+func load_project(path: String, adapter: RefCounted, normalize_asset: Callable) -> Dictionary:
+	if path.is_empty() or adapter == null or not normalize_asset.is_valid():
+		return {"ok": false, "error": "A source path, project adapter, and asset normalizer are required."}
+	var candidates: Array[String] = _existing_candidates(path)
+	if candidates.is_empty():
+		return {"ok": false, "error": "Project file does not exist."}
+	var last_error: String = "Project could not be loaded."
+	for candidate in candidates:
+		var read_result: Dictionary = _read_json_payload(candidate)
+		if not bool(read_result.get("ok", false)):
+			last_error = str(read_result.get("error", last_error))
+			continue
+		var project: RefCounted = adapter.call(
+			"from_current_bundle",
+			read_result["payload"] as Dictionary,
+			normalize_asset
+		) as RefCounted
+		if project == null:
+			last_error = "Project bundle, profile graph, or mounted references are invalid."
+			continue
+		return {
+			"ok": true,
+			"project": project,
+			"recovered_from_backup": candidate == path + ".bak",
+		}
+	return {"ok": false, "error": last_error}
+
+
+func _save_json_payload(path: String, payload: Dictionary, document_id: String) -> Dictionary:
+	var json_text: String = JSON.stringify(payload)
 	var temp_path: String = path + ".tmp"
 	var backup_path: String = path + ".bak"
 	var directory_path: String = path.get_base_dir()
@@ -56,39 +121,16 @@ func save_document(path: String, document: RefCounted) -> Dictionary:
 	return {
 		"ok": true,
 		"bytes": json_text.to_utf8_buffer().size(),
-		"document_id": str(document.get("id")),
+		"document_id": document_id,
 	}
 
 
-func load_document(path: String) -> Dictionary:
-	if path.is_empty():
-		return {"ok": false, "error": "A source path is required."}
-	var backup_path: String = path + ".bak"
-	var candidates: Array[String] = []
-	if FileAccess.file_exists(path):
-		candidates.append(path)
-	if FileAccess.file_exists(backup_path):
-		candidates.append(backup_path)
-	if candidates.is_empty():
-		return {"ok": false, "error": "Document file does not exist."}
-
-	var last_error: String = "Document could not be loaded."
-	for candidate in candidates:
-		var result: Dictionary = _load_from_path(candidate)
-		if bool(result.get("ok", false)):
-			result["recovered_from_backup"] = candidate == backup_path
-			return result
-		last_error = str(result.get("error", last_error))
-	return {"ok": false, "error": last_error}
-
-
-func _load_from_path(path: String) -> Dictionary:
+func _read_json_payload(path: String) -> Dictionary:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {"ok": false, "error": "Could not open document (%d)." % FileAccess.get_open_error()}
 	var json_text: String = file.get_as_text()
 	file.close()
-
 	var parser: JSON = JSON.new()
 	var parse_error: Error = parser.parse(json_text)
 	if parse_error != OK:
@@ -98,11 +140,16 @@ func _load_from_path(path: String) -> Dictionary:
 		}
 	if typeof(parser.data) != TYPE_DICTIONARY:
 		return {"ok": false, "error": "Document root must be a JSON object."}
+	return {"ok": true, "payload": parser.data as Dictionary}
 
-	var document: RefCounted = AssetDocumentScript.new()
-	if not bool(document.call("load_dto", parser.data as Dictionary)):
-		return {"ok": false, "error": "Document graph or DTO version is invalid."}
-	return {"ok": true, "document": document}
+
+func _existing_candidates(path: String) -> Array[String]:
+	var candidates: Array[String] = []
+	if FileAccess.file_exists(path):
+		candidates.append(path)
+	if FileAccess.file_exists(path + ".bak"):
+		candidates.append(path + ".bak")
+	return candidates
 
 
 func _remove_file_if_present(path: String) -> bool:
