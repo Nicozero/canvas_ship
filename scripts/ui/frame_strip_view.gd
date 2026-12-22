@@ -122,7 +122,6 @@ func rebuild() -> void:
 	var shared_frame_indices: Array[int] = _get_shared_frame_indices(asset)
 	for frame_index in range(frames.size()):
 		var frame_data: Dictionary = frames[frame_index]
-		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var is_active: bool = frame_index == state.active_frame_idx
 		var is_shared: bool = shared_frame_indices.has(frame_index)
 
@@ -145,8 +144,6 @@ func rebuild() -> void:
 		frame_button.text = ""
 		frame_button.custom_minimum_size = Vector2(76, 76)
 		frame_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
-		if exposure_ticks > 1:
 		ThemeFactory.style_button(frame_button, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 		frame_button.pressed.connect(func() -> void:
 			if on_frame_selected.is_valid():
