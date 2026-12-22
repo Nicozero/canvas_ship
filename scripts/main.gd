@@ -85,6 +85,7 @@ var _timeline_frame_buttons: Array[Button] = []
 var _timeline_layer_buttons: Array[Button] = []
 var _timeline_cell_buttons: Array[Dictionary] = []
 var _timeline_component_buttons: Array[Dictionary] = []
+var _timeline_structure_signature: String = ""
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -797,9 +798,47 @@ func _update_frame_strip_selection() -> void:
 		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 	_update_timeline_selection()
 
+func _get_timeline_structure_signature(asset: Dictionary) -> String:
+	var frame_signature: Array = []
+	for frame_variant in asset.get("frames", []):
+		var frame: Dictionary = frame_variant
+		frame_signature.append([
+			str(frame.get("id", "")),
+			hash(frame.get("cels", {}))
+		])
+	var layer_signature: Array = []
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		layer_signature.append([
+			str(layer.get("id", "")),
+			str(layer.get("name", ""))
+		])
+	var component_signature: Array = []
+	for slot_variant in asset.get("placed_slots", []):
+		var slot: Dictionary = slot_variant
+		var component_asset: Dictionary = state.get_placed_slot_asset(asset, slot)
+		component_signature.append([
+			str(slot.get("id", "")),
+			str(component_asset.get("name", slot.get("name", "Component"))),
+			str(slot.get("animation_mode", "sync")),
+			int(slot.get("frame_offset", 0))
+		])
+	return "%s:%d:%d:%d" % [
+		str(asset.get("id", "")),
+		hash(frame_signature),
+		hash(layer_signature),
+		hash(component_signature)
+	]
+
 func _rebuild_timeline() -> void:
 	if _timeline_rows == null:
 		return
+	var asset: Dictionary = state.get_active_asset()
+	var signature: String = _get_timeline_structure_signature(asset)
+	if signature == _timeline_structure_signature:
+		_update_timeline_selection()
+		return
+	_timeline_structure_signature = signature
 	for child in _timeline_rows.get_children():
 		child.queue_free()
 	_timeline_frame_buttons.clear()
@@ -1649,8 +1688,10 @@ func _on_redo() -> void:
 
 func _on_pixels_modified() -> void:
 	# Cel dictionaries are edited in place, so their content IDs do not change
-	# while drawing. Invalidate thumbnails here, after the committed stroke.
+	# while drawing. Invalidate the cached views after the committed stroke.
 	_frame_thumbnail_cache.clear()
+	_timeline_structure_signature = ""
+	_rebuild_timeline()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
 	_refresh_preview_texture()
