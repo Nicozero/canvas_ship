@@ -87,6 +87,16 @@ jobs:
           grep -Fq 'Editor v2 workspace smoke: ' editor-v2-workspace.log
           grep -Fq ', 0 failed' editor-v2-workspace.log
 
+      - name: Verify Editor v2 canvas mouse and touch drawing
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_canvas_input_smoke.gd 2>&1 | tee editor-v2-canvas-input.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-canvas-input.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 canvas input smoke: ' editor-v2-canvas-input.log
+          grep -Fq ', 0 failed' editor-v2-canvas-input.log
+
       - name: Verify Editor v2 session and project persistence
         run: |
           set -euo pipefail
