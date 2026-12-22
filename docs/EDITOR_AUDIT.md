@@ -1,7 +1,7 @@
 # Editor Architecture Audit
 
 **Date:** 2026-12-22  
-**Branch inspected:** `main` after PR #48  
+**Branch inspected:** `main` after PR #70  
 **Scope:** Runtime ownership, timeline/cel model, editor refresh paths, component tracks, persistence boundaries, and current rework specification.
 
 This is a source inspection, not a device-performance benchmark. Findings below distinguish implemented behavior from proposed work.
@@ -30,13 +30,13 @@ The next phase should be a **targeted editor rework**: reduce UI/state coupling,
 
 `_sync_all()` updates undo/redo and profile controls, then synchronizes radials, object bar, frame strip, timeline, inspector, canvas textures, preview texture and layout in one pass. Requests are coalesced to one deferred call, which prevents duplicate work within a frame, but it does not prevent unrelated subsystems from being rebuilt for a narrow change.
 
-The frame strip is especially notable: `_rebuild_frame_strip()` queues every child for deletion and recreates all frame controls on every full sync. Thumbnail textures are cached, but the control tree is not reused. This is a clear next optimization/rework target.
+The frame strip has since been extracted into `scripts/ui/frame_strip_view.gd`. It reuses controls when its structural signature is unchanged, updates selection/shared-cel styling in place, and has a pixel-only thumbnail refresh path.
 
-**Recommendation:** introduce explicit invalidation domains (for example selection, frame structure, cel pixels, layer properties, component structure, preview, and layout). Keep a safe full-refresh path for startup, profile changes and recovery. Do not replace the current coalescing mechanism; refine what the flush updates.
+**Status:** common layer, cel, frame, slot, symmetry, and naming mutations now emit coalesced invalidation masks. The main orchestrator dispatches only affected views, while `state_changed` remains the full-refresh fallback for undo/redo, project/context replacement, imports, and unclassified operations. Pixel-only layer shifts/flips refresh cached thumbnails without rebuilding frame controls.
 
 ### P1 — The main orchestrator and state model have too many responsibilities
 
-`main.gd` is approximately 1,972 lines and `state.gd` approximately 2,404 lines. The state model combines canonical data operations with compositing, import/export, schema migration, undo snapshots and persistence. The orchestrator combines dynamic UI construction, menus, timeline rendering, playback, preview and event routing.
+`main.gd` is approximately 1,972 lines and `state.gd` approximately 2,404 lines. The state model coordinates canonical data operations, undo snapshots, and bundle application while delegating compositing, cel storage, legacy migration, and disk persistence to focused services. The orchestrator combines dynamic UI construction, menus, timeline rendering, playback, preview and event routing.
 
 This is not proof that either file must be split immediately. It does increase the cost of safe changes and makes ownership boundaries harder to enforce.
 
@@ -46,7 +46,7 @@ This is not proof that either file must be split immediately. It does increase t
 
 The timeline builds populated/empty cel indicators by calling `state._resolve_cel_map(...)` directly from `main.gd`. This couples the view to an internal state implementation detail.
 
-**Recommendation:** expose a narrow public query such as `has_cel_content(asset, frame_idx, layer_id)` or a cel summary API. Keep the actual dictionary and content-store ownership inside the state model.
+**Status:** resolved. `main.gd` and `timeline_view.gd` use `has_cel_pixels` and `get_cel_pixels_copy`; low-level cel storage is isolated behind `CelStore`.
 
 ### P2 — Mounted-component timeline cells are selection affordances, not exposure visualization
 
@@ -54,7 +54,7 @@ The timeline creates one component row per mounted slot and one cell per ship fr
 
 Therefore, these rows should not be mistaken for editable component keyframe/exposure tracks. The current display does not communicate which component frame is being shown at each ship frame.
 
-**Recommendation:** make the distinction explicit in the UI. Either show the resolved component frame index in each cell, or label the row as a synchronized component track and defer independent component keyframes until their timing model is specified. Do not imply independent clocks or keyframes that the data model does not store.
+**Status:** resolved for the current timing model. Component timeline cells display the resolved component-frame number and tooltips distinguish ship frame, component frame, animation mode, and offset. Independent component keyframes remain deferred.
 
 ### P2 — Cel sharing and frame duplication semantics must stay explicit
 
@@ -100,11 +100,11 @@ The cel model distinguishes frame, layer, cel reference and pixel-content payloa
 
 ### Batch 1 — Refresh ownership and frame-strip stability
 
-Selection and playback no longer recreate frame-strip controls. Frame-strip structure signatures skip unrelated rebuilds; active-layer and inspector-tab changes update selection/shared-exposure styling in place rather than invalidating frame controls. Common model edits now emit scoped UI invalidation masks, coalesced by the main orchestrator; uncommon/unknown edits retain the full-sync fallback. Committed pixel edits refresh the active frame and every frame sharing the edited cel. The inspector skips rebuilds when its visible data is unchanged. Canvas composite/onion textures use render signatures to skip unrelated refreshes, with explicit invalidation for in-place pixel mutations and undo/redo. Brush interpolation and committed shape stamping stream directly into the cel. A broader dirty-domain refresh system is now in place for common layer, cel, frame, slot, and naming operations. Continue migrating remaining state mutations only after their exact view dependencies are audited; preserve the full-sync fallback.
+Selection and playback no longer recreate frame-strip controls. Frame-strip structure signatures skip unrelated rebuilds; active-layer and inspector-tab changes update selection/shared-exposure styling in place rather than invalidating frame controls. Common model edits now emit scoped UI invalidation masks, coalesced by the main orchestrator; uncommon/unknown edits retain the full-sync fallback. Committed pixel edits refresh the active frame and every frame sharing the edited cel. The inspector skips rebuilds when its visible data is unchanged. Canvas composite/onion textures use render signatures to skip unrelated refreshes, with explicit invalidation for in-place pixel mutations and undo/redo. Brush interpolation and committed shape stamping stream directly into the cel. Scoped invalidation is in place for common layer, cel, frame, slot, symmetry, and naming operations. The full-sync fallback remains intentionally for undo/redo, project-context transitions, library/template management, imports, and any operation whose affected views have not been explicitly classified.
 
 ### Batch 2 — Timeline API and visual semantics
 
-Completed: public cel query/copy APIs replace UI access to private cel helpers; component cells display resolved component-frame numbers and clarify ship-frame versus component-frame mapping. The timeline smoke test covers selection and shared-cel presentation; broader mapping and touch acceptance remain.
+Completed: public cel query/copy APIs replace UI access to private cel helpers; component cells display resolved component-frame numbers and clarify ship-frame versus component-frame mapping. Timeline smoke coverage verifies selection, shared-cel presentation, pixel-only frame-strip refresh, and control reuse.
 
 ### Batch 3 — Workflow acceptance pass
 
@@ -112,7 +112,15 @@ Exercise the complete editor workflows in the specification on both mouse and to
 
 ### Batch 4 — Incremental module extraction
 
-Completed: timeline rendering, structure signatures, selection styling and auto-scroll are extracted into `scripts/ui/timeline_view.gd` with explicit callbacks. Frame-strip controls, thumbnail caching, selection styling and scrolling are extracted into `scripts/ui/frame_strip_view.gd`; the main orchestrator retains playback actions and supplies state callbacks/cache-key generation. State-service extraction remains future incremental work.
+Completed: timeline rendering is extracted into `scripts/ui/timeline_view.gd`; frame-strip controls and thumbnail management into `scripts/ui/frame_strip_view.gd`; Layers/Slots presentation into `scripts/ui/inspector_view.gd`. State services are split into `asset_renderer.gd`, `cel_store.gd`, `project_migrator.gd`, and `project_persistence.gd`, preserving StudioState compatibility APIs.
+
+
+## Input timing audit
+
+- Main toolbar buttons use direct Button.pressed callbacks through `_bind_btn`; there is no general click debounce or intentional wait before actions.
+- `TooltipManager` uses a 450 ms hold threshold to show help on Android and suppresses the release click after a tooltip was shown. This is long-press help behavior, not a tap delay.
+- The 450 ms save debounce applies only to disk serialization after edits settle; it does not delay UI updates or button callbacks.
+- Scoped invalidation removes much of the unnecessary full-workspace synchronization after common edits. Remaining full refreshes are intentional for undo/redo, project replacement, context changes, imports, and other broad operations.
 
 ## Validation limitations
 
