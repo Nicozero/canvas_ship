@@ -1803,8 +1803,8 @@ func _on_pixels_modified() -> void:
 	# the edited layer's cel content, without rebuilding the frame-strip controls.
 	_frame_thumbnail_cache.clear()
 	_asset_thumbnail_cache.clear()
-	_inspector_structure_signature = ""
 	if _inspector_tab == "slots":
+		_inspector_structure_signature = ""
 		_rebuild_inspector()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
