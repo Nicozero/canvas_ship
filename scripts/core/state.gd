@@ -1,7 +1,11 @@
 extends RefCounted
 ## Central data model, undo/redo stack, persistence, compositing, and migration.
 
-const SAVE_PATH := "user://dankyanz_studio_v1.json"
+const SAVE_PATH := "user://dankyanz_studio.json"
+const LEGACY_SAVE_PATHS := [
+	"user://dankyanz_studio_v1.json",
+	"user://starforge_studio_v1.json",
+]
 const SCHEMA_VERSION := 3
 const MAX_UNDO := 40
 
@@ -2068,9 +2072,15 @@ func save_to_disk() -> void:
 		f.close()
 
 func load_from_disk() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+	var source_path: String = SAVE_PATH
+	if not FileAccess.file_exists(source_path):
+		for legacy_path in LEGACY_SAVE_PATHS:
+			if FileAccess.file_exists(legacy_path):
+				source_path = legacy_path
+				break
+	if not FileAccess.file_exists(source_path):
 		return
-	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f: FileAccess = FileAccess.open(source_path, FileAccess.READ)
 	if f == null:
 		return
 	var txt: String = f.get_as_text()
@@ -2079,6 +2089,10 @@ func load_from_disk() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	_apply_bundle(parsed)
+	# Move older filenames forward after a successful load. The data schema
+	# version remains independent from the filename and is written by save_to_disk().
+	if source_path != SAVE_PATH:
+		save_to_disk()
 
 func _apply_bundle(d: Dictionary) -> void:
 	var replaces_profiles: bool = d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty()
