@@ -58,17 +58,6 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	await process_frame
 
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
-	if viewport_size == Vector2i(320, 568):
-		print("EDITOR_V2_MIN root=%s header=%s toolbar=%s workspace=%s timeline=%s profile_visible=%s timeline_heading=%s toolbar_row=%s" % [
-			(workspace.get("_root_vbox") as Control).get_combined_minimum_size(),
-			(workspace.call("get_header_panel") as Control).get_combined_minimum_size(),
-			(workspace.call("get_toolbar_panel") as Control).get_combined_minimum_size(),
-			(workspace.call("get_workspace") as Control).get_combined_minimum_size(),
-			(workspace.call("get_timeline_panel") as Control).get_combined_minimum_size(),
-			(workspace.get("_profile_label") as Control).visible,
-			(workspace.call("get_timeline_heading") as Control).get_combined_minimum_size(),
-			(workspace.call("get_toolbar_row") as Control).get_combined_minimum_size()
-		])
 	for control in [
 		workspace.call("get_header_panel"),
 		workspace.call("get_toolbar_panel"),
@@ -82,6 +71,8 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	_expect(axis_layout.vertical == portrait, "workspace switches to the correct orientation")
 	var compact_portrait: bool = portrait and viewport_size.x < 520
 	var compact_landscape: bool = not portrait and viewport_size.y < 400
+	if viewport_size.x < 340:
+		_expect(not (workspace.get("_profile_label") as Control).visible, "profile label hides below 340px to protect narrow header width")
 	var side_scroll: ScrollContainer = workspace.call("get_side_scroll") as ScrollContainer
 	_expect(side_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "side inspector can scroll when its content exceeds the viewport")
 	if compact_portrait or compact_landscape:
