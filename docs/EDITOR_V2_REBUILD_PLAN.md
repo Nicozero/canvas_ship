@@ -371,4 +371,17 @@ The layer visibility/lock batch passed the full Godot 4.8 workflow (run #924), i
 
 ## Immediate next task
 
-Add reversible frame/layer ordering and removal actions to the timeline. Preserve stable frame/layer IDs, clean up only orphaned cel payloads, and reconcile session selection after removal or reorder. Test command undo/redo and save/reload identity before exposing the controls. The production editor remains untouched; physical device validation remains separate.
+The frame/layer structure batch passed the complete Godot 4.8 workflow (run #957), including every Editor v2 smoke test, legacy regression, touch, responsive-layout, and main-scene gate.
+
+## Progress update — Timeline reorder and removal
+
+- Added stable-ID frame and layer index lookup plus move operations that preserve all cel references.
+- Added reversible MoveFrameCommand and MoveLayerCommand actions exposed through per-item timeline menus.
+- Added reversible RemoveFrameCommand and RemoveLayerCommand with snapshots of frame/layer DTOs and affected cel payloads.
+- Restore paths reuse existing shared payload objects and recreate only payloads pruned as orphans; empty cel payloads are supported.
+- Undo/redo reconciles the active frame/layer after removal and refreshes the compositor once.
+- Added smoke coverage for frame/layer reordering, removal, shared-cel preservation, orphan cleanup, restoration, and preventing removal of the final frame/layer.
+
+## Immediate next task
+
+Add frame duplication and editable frame duration to the timeline. Duplicate frames should initially share existing cel IDs (so Make Unique remains the explicit detach operation); duration changes must be reversible and constrained to the document's supported tick range. Test duplicate/Make Unique interaction, undo/redo, and project save/reload. The production editor remains untouched; physical device validation remains separate.
