@@ -397,6 +397,11 @@ func _apply_responsive_layout() -> void:
 	if _workspace == null:
 		return
 	var portrait: bool = size.y > size.x
+	var compact_header: bool = size.x < 520.0
+	_undo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
+	_redo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
+	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
+	_project_menu_button.custom_minimum_size = Vector2(50 if compact_header else 54, 44)
 	_workspace.vertical = portrait
 	if portrait:
 		_side_panel.custom_minimum_size = Vector2(0, 208)
@@ -422,7 +427,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null:
 		return
-	_profile_label.text = "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
+	_profile_label.text = "DANKYANZ" if size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection()
