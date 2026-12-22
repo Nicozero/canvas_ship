@@ -36,6 +36,7 @@ var _canvas_input: RefCounted = CanvasInputControllerScript.new()
 
 var _root_vbox: VBoxContainer
 var _header_panel: PanelContainer
+var _header_row: HBoxContainer
 var _toolbar_panel: PanelContainer
 var _toolbar_row: HBoxContainer
 var _workspace: BoxContainer
@@ -48,6 +49,7 @@ var _timeline_panel: PanelContainer
 var _timeline_heading: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _compact_controls_in_toolbar: bool = false
+var _compact_header_controls_in_toolbar: bool = false
 var _canvas_texture: TextureRect
 var _onion_previous_texture: TextureRect
 var _onion_next_texture: TextureRect
@@ -327,6 +329,9 @@ func get_timeline_panel() -> PanelContainer:
 func get_header_panel() -> PanelContainer:
 	return _header_panel
 
+func get_header_row() -> Control:
+	return _header_row
+
 
 func get_toolbar_panel() -> PanelContainer:
 	return _toolbar_panel
@@ -380,22 +385,22 @@ func _build_header() -> void:
 	ThemeFactory.style_panel(_header_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_header_panel)
 
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_header_panel.add_child(row)
+	_header_row = HBoxContainer.new()
+	_header_row.add_theme_constant_override("separation", 6)
+	_header_panel.add_child(_header_row)
 	_profile_label = ThemeFactory.make_label("DANKYANZ / EDITOR V2", 15, ThemeFactory.ACCENT)
 	_profile_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_profile_label)
+	_header_row.add_child(_profile_label)
 
 	_undo_button = _make_button("Undo", Vector2(68, 44))
 	_undo_button.pressed.connect(_on_undo_pressed)
-	row.add_child(_undo_button)
+	_header_row.add_child(_undo_button)
 	_redo_button = _make_button("Redo", Vector2(68, 44))
 	_redo_button.pressed.connect(_on_redo_pressed)
-	row.add_child(_redo_button)
+	_header_row.add_child(_redo_button)
 	_export_button = _make_button("Export", Vector2(82, 44))
 	_export_button.pressed.connect(_on_export_pressed)
-	row.add_child(_export_button)
+	_header_row.add_child(_export_button)
 	_project_menu_button = MenuButton.new()
 	_project_menu_button.text = "File"
 	_project_menu_button.custom_minimum_size = Vector2(54, 44)
@@ -405,7 +410,7 @@ func _build_header() -> void:
 	_project_menu_button.get_popup().add_item("Open Project", 2)
 	_project_menu_button.get_popup().id_pressed.connect(_on_project_menu_item_pressed)
 	ThemeFactory.style_button(_project_menu_button, false, ThemeFactory.ACCENT, 12, 8, 4)
-	row.add_child(_project_menu_button)
+	_header_row.add_child(_project_menu_button)
 
 
 func _build_toolbar() -> void:
@@ -686,7 +691,7 @@ func _apply_responsive_layout() -> void:
 	var compact_header: bool = viewport_size.x < 520.0
 	var compact_portrait: bool = portrait and viewport_size.x < 520.0
 	var compact_landscape: bool = not portrait and viewport_size.y < 400.0
-	_profile_label.visible = viewport_size.x >= 340.0
+	_profile_label.visible = viewport_size.x >= 340.0 and not compact_landscape
 	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
 	_status_label.visible = not compact_header
 	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
@@ -726,6 +731,22 @@ func _apply_responsive_layout() -> void:
 				target_parent.add_child(timeline_control)
 		_compact_controls_in_toolbar = compact_controls_in_toolbar
 	_timeline_heading.visible = not compact_controls_in_toolbar
+	if compact_landscape != _compact_header_controls_in_toolbar:
+		var header_controls: Array[Control] = [
+			_undo_button,
+			_redo_button,
+			_export_button,
+			_project_menu_button,
+		]
+		var header_target: Control = _toolbar_row if compact_landscape else _header_row
+		for header_control in header_controls:
+			if header_control.get_parent() != header_target:
+				var old_header_parent: Node = header_control.get_parent()
+				if old_header_parent != null:
+					old_header_parent.remove_child(header_control)
+				header_target.add_child(header_control)
+		_compact_header_controls_in_toolbar = compact_landscape
+	_header_panel.visible = not compact_landscape
 
 	if compact_landscape:
 		_frame_scroll.custom_minimum_size.y = 56.0
