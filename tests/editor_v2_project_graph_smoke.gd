@@ -32,6 +32,7 @@ func _test_project_graph_roundtrip_and_component_resolution() -> void:
 	var override_layer_id: String = str(override_layer.get("id", ""))
 	state.get_active_pixel_map(override_asset)["5,6"] = "#ff00ff"
 	state.finish_edit_slot()
+	var ship: Dictionary = state.get_active_asset()
 
 	var bundle: Dictionary = _bundle_from_state(state)
 	var adapter: RefCounted = ProjectDtoAdapterScript.new()
