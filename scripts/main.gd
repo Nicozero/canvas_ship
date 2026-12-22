@@ -7,7 +7,6 @@ const Presets = preload("res://scripts/core/presets.gd")
 const StudioState = preload("res://scripts/core/state.gd")
 const PixelCanvas = preload("res://scripts/ui/pixel_canvas.gd")
 const RadialButton = preload("res://scripts/ui/radial_button.gd")
-const TooltipManager = preload("res://scripts/ui/tooltip_manager.gd")
 const ContextMenu = preload("res://scripts/ui/context_menu.gd")
 const SlotPickerModal = preload("res://scripts/ui/slot_picker_modal.gd")
 const TemplateModal = preload("res://scripts/ui/template_modal.gd")
@@ -44,7 +43,6 @@ const TOOL_ITEMS: Array = [
 ]
 
 var state: StudioState
-var tooltips: TooltipManager
 var ctx_menu: ContextMenu
 var slot_picker: SlotPickerModal
 var tpl_modal: TemplateModal
@@ -241,9 +239,6 @@ func _notification(what: int) -> void:
 		_flush_project_save()
 
 func _init_overlays() -> void:
-	tooltips = TooltipManager.new()
-	add_child(tooltips)
-
 	ctx_menu = ContextMenu.new()
 	ctx_menu.action_timing_callback = Callable(self, "_record_button_action_duration")
 	ctx_menu.action_input_latency_callback = Callable(self, "_record_input_to_callback_latency")
@@ -307,13 +302,10 @@ func _build_ui() -> void:
 	_build_side_panel(_workspace)
 	_build_toast()
 
-func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -> void:
+func _bind_btn(btn: Button, cb: Callable) -> void:
 	# Toolbar actions should fire as soon as the finger touches the button.
 	btn.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	tooltips.register_tip(btn, tip_title, tip_desc)
 	btn.pressed.connect(func() -> void:
-		# Toolbar buttons fire on pointer-down. A tooltip is informational and must
-		# never consume this action or a later tap on the same control.
 		if _last_pointer_down_usec > 0:
 			_record_input_to_callback_latency(float(Time.get_ticks_usec() - _last_pointer_down_usec) / 1000.0)
 			_last_pointer_down_usec = 0
@@ -337,35 +329,35 @@ func _build_top_bar(parent: Control) -> void:
 	_profile_btn.custom_minimum_size = Vector2(106, 44)
 	_profile_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ThemeFactory.style_button(_profile_btn, false, ThemeFactory.ACCENT, 14)
-	_bind_btn(_profile_btn, "Asset Profile", "Switch between Ship, Bullet, Gun, FX, or create a custom profile.", _open_profile_menu)
+	_bind_btn(_profile_btn, _open_profile_menu)
 	hb.add_child(_profile_btn)
 
 	_undo_btn = Button.new()
 	_undo_btn.text = "↶"
 	_undo_btn.custom_minimum_size = Vector2(46, 44)
 	ThemeFactory.style_button(_undo_btn, false, ThemeFactory.ACCENT, 18)
-	_bind_btn(_undo_btn, "Undo", "Revert the last stroke, layer edit, frame edit, or slot placement.", _on_undo)
+	_bind_btn(_undo_btn, _on_undo)
 	hb.add_child(_undo_btn)
 
 	_redo_btn = Button.new()
 	_redo_btn.text = "↷"
 	_redo_btn.custom_minimum_size = Vector2(46, 44)
 	ThemeFactory.style_button(_redo_btn, false, ThemeFactory.ACCENT, 18)
-	_bind_btn(_redo_btn, "Redo", "Reapply the last undone edit.", _on_redo)
+	_bind_btn(_redo_btn, _on_redo)
 	hb.add_child(_redo_btn)
 
 	_play_btn = Button.new()
 	_play_btn.text = "▶ Play"
 	_play_btn.custom_minimum_size = Vector2(80, 44)
 	ThemeFactory.style_button(_play_btn, true, ThemeFactory.SUCCESS, 14)
-	_bind_btn(_play_btn, "Playtest Mode", "Launch the mini-shmup sandbox flying your animated ship and linked bullets.", func() -> void: playtest.open_playtest())
+	_bind_btn(_play_btn, func() -> void: playtest.open_playtest())
 	hb.add_child(_play_btn)
 
 	_top_more_btn = Button.new()
 	_top_more_btn.text = "⋯"
 	_top_more_btn.custom_minimum_size = Vector2(46, 44)
 	ThemeFactory.style_button(_top_more_btn, false, ThemeFactory.ACCENT, 18)
-	_bind_btn(_top_more_btn, "Studio Menu", "Templates, Symmetry, Grid, Canvas Size, Orientation, Radial Shortcuts, and Export/Import.", _open_top_menu)
+	_bind_btn(_top_more_btn, _open_top_menu)
 	hb.add_child(_top_more_btn)
 
 func _build_edit_banner(parent: Control) -> void:
@@ -382,7 +374,7 @@ func _build_edit_banner(parent: Control) -> void:
 	done_b.text = "← Back"
 	done_b.custom_minimum_size = Vector2(78, 40)
 	ThemeFactory.style_button(done_b, true, ThemeFactory.SUCCESS, 13)
-	_bind_btn(done_b, "Finish Editing Slot", "Save changes to this slot item and return to your ship.", func() -> void: state.finish_edit_slot())
+	_bind_btn(done_b, func() -> void: state.finish_edit_slot())
 	hb.add_child(done_b)
 
 	_edit_mode_lbl = ThemeFactory.make_label("SHARED", 10, ThemeFactory.WARN)
@@ -404,7 +396,7 @@ func _build_edit_banner(parent: Control) -> void:
 	_edit_bullet_chip.visible = false
 	_edit_bullet_chip.custom_minimum_size = Vector2(96, 40)
 	ThemeFactory.style_button(_edit_bullet_chip, true, ThemeFactory.WARN, 12, 6, 4)
-	_bind_btn(_edit_bullet_chip, "Linked Bullet", "Tap to choose which bullet sprite this gun fires in Playtest.", _on_pick_edit_gun_bullet)
+	_bind_btn(_edit_bullet_chip, _on_pick_edit_gun_bullet)
 	hb.add_child(_edit_bullet_chip)
 
 func _build_canvas_host(parent: Control) -> void:
@@ -462,7 +454,6 @@ func _build_canvas_host(parent: Control) -> void:
 	_preview_toggle_btn.text = "LIVE ▾"
 	_preview_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview_toggle_btn.custom_minimum_size = Vector2(58, 22)
-	_preview_toggle_btn.tooltip_text = "Collapse or expand the animated preview"
 	ThemeFactory.style_button(_preview_toggle_btn, false, ThemeFactory.ACCENT, 10, 4, 2)
 	_preview_toggle_btn.pressed.connect(func() -> void:
 		_preview_collapsed = not _preview_collapsed
@@ -475,7 +466,6 @@ func _build_canvas_host(parent: Control) -> void:
 	var preview_sync_btn: Button = Button.new()
 	preview_sync_btn.text = "↺"
 	preview_sync_btn.custom_minimum_size = Vector2(28, 22)
-	preview_sync_btn.tooltip_text = "Restart preview from the selected frame"
 	ThemeFactory.style_button(preview_sync_btn, false, ThemeFactory.ACCENT, 12, 2, 2)
 	preview_sync_btn.pressed.connect(func() -> void:
 		_preview_frame = state.active_frame_idx
@@ -523,7 +513,6 @@ func _build_canvas_host(parent: Control) -> void:
 	ob_edit.text = "Edit"
 	ob_edit.custom_minimum_size = Vector2(48, 34)
 	ThemeFactory.style_button(ob_edit, false, ThemeFactory.WARN, 11, 3, 2)
-	ob_edit.tooltip_text = "Edit the shared component or make an instance-specific variant"
 	ob_edit.pressed.connect(func() -> void: _open_selected_component_edit_menu(ob_edit))
 	ob_hb.add_child(ob_edit)
 
@@ -584,7 +573,7 @@ func _build_side_panel(parent: Control) -> void:
 	_frame_play_btn.text = "▶"
 	_frame_play_btn.custom_minimum_size = Vector2(44, 42)
 	ThemeFactory.style_button(_frame_play_btn, false, ThemeFactory.SUCCESS, 15)
-	_bind_btn(_frame_play_btn, "Play Frames", "Step through your real pixel frames at the selected FPS.", _toggle_anim_play)
+	_bind_btn(_frame_play_btn, _toggle_anim_play)
 	f_row.add_child(_frame_play_btn)
 
 	_frame_strip_view = FrameStripView.new()
@@ -601,14 +590,14 @@ func _build_side_panel(parent: Control) -> void:
 	_frame_add_btn.text = "+"
 	_frame_add_btn.custom_minimum_size = Vector2(42, 42)
 	ThemeFactory.style_button(_frame_add_btn, false, ThemeFactory.ACCENT, 18)
-	_bind_btn(_frame_add_btn, "Add Frame", "Append a blank frame right after the current frame.", func() -> void: state.add_frame(false))
+	_bind_btn(_frame_add_btn, func() -> void: state.add_frame(false))
 	f_row.add_child(_frame_add_btn)
 
 	_frame_more_btn = Button.new()
 	_frame_more_btn.text = "⋯"
 	_frame_more_btn.custom_minimum_size = Vector2(42, 42)
 	ThemeFactory.style_button(_frame_more_btn, false, ThemeFactory.ACCENT, 16)
-	_bind_btn(_frame_more_btn, "Frame Options", "FPS stepper, Onion Skin, Duplicate, Copy/Paste, Reorder, Delete frame.", _open_frame_menu)
+	_bind_btn(_frame_more_btn, _open_frame_menu)
 	f_row.add_child(_frame_more_btn)
 
 	# Layer-by-frame timeline: frame selection and cel selection are separate.
@@ -635,22 +624,20 @@ func _build_side_panel(parent: Control) -> void:
 	_tab_layers_btn.text = "Layers"
 	_tab_layers_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_layers_btn.custom_minimum_size = Vector2(0, 40)
-	_bind_btn(_tab_layers_btn, "Layers Tab", "Generic reorderable pixel layers (Layer 1, Layer 2, ...).", func() -> void:
+	_bind_btn(_tab_layers_btn, func() -> void:
 		_inspector_tab = "layers"
 		_update_frame_strip_selection()
-		_rebuild_inspector()
-	)
+		_rebuild_inspector())
 	tabs.add_child(_tab_layers_btn)
 
 	_tab_slots_btn = Button.new()
 	_tab_slots_btn.text = "Slots"
 	_tab_slots_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_slots_btn.custom_minimum_size = Vector2(0, 40)
-	_bind_btn(_tab_slots_btn, "Slots Tab", "Tap Thruster, Gun, or Accessory directly to browse and attach parts.", func() -> void:
+	_bind_btn(_tab_slots_btn, func() -> void:
 		_inspector_tab = "slots"
 		_update_frame_strip_selection()
-		_rebuild_inspector()
-	)
+		_rebuild_inspector())
 	tabs.add_child(_tab_slots_btn)
 
 	# A plain Control wrapper keeps the inspector's row minimum widths from

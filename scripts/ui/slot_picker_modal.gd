@@ -84,7 +84,6 @@ func _ready() -> void:
 	_tab_custom.pressed.connect(_set_tab.bind("custom"))
 	var new_btn: Button = Button.new()
 	new_btn.text = "+ BLANK"
-	new_btn.tooltip_text = "Create a new blank custom asset"
 	new_btn.custom_minimum_size = Vector2(88, 42)
 	ThemeFactory.style_button(new_btn, false, ThemeFactory.SUCCESS, 14)
 	new_btn.pressed.connect(_on_new_item)
@@ -353,7 +352,6 @@ func _add_item_card(item: Dictionary) -> void:
 
 	var clone_b: Button = Button.new()
 	clone_b.text = "Use Template" if is_pre else "Duplicate"
-	clone_b.tooltip_text = "Create an editable custom asset from this premade template" if is_pre else "Create a separate editable copy of this custom asset"
 	clone_b.custom_minimum_size = Vector2(68, 38)
 	ThemeFactory.style_button(clone_b, false, ThemeFactory.TEXT_DIM, 13)
 	clone_b.pressed.connect(func() -> void:
@@ -370,7 +368,6 @@ func _add_item_card(item: Dictionary) -> void:
 		del_b.text = "In Use" if in_use else ("Confirm?" if _confirm_del_id == iid else "Del")
 		del_b.custom_minimum_size = Vector2(72 if in_use or _confirm_del_id == iid else 52, 38)
 		del_b.disabled = in_use
-		del_b.tooltip_text = "Remove all placements or bullet references before deleting this asset." if in_use else "Delete this custom asset"
 		ThemeFactory.style_danger_button(del_b, _confirm_del_id == iid, 12)
 		del_b.pressed.connect(func() -> void:
 			if _confirm_del_id == iid:

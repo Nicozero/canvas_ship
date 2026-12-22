@@ -50,7 +50,6 @@ project.godot
 | scripts/ui/context_menu.gd | Reusable contextual popup controls. |
 | scripts/ui/radial_button.gd | Floating radial tool/palette control. |
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
-| scripts/ui/tooltip_manager.gd | Delayed hold-to-show control descriptions. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |

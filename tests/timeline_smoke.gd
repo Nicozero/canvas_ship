@@ -185,7 +185,7 @@ func _run() -> void:
 		if first_component_cell != null and not component_frames.is_empty():
 			var expected_component_frame: int = studio_state.get_placed_component_frame_index(placed_slot, 0, component_frames.size())
 			_expect(first_component_cell.text == str(expected_component_frame + 1), "component cell displays its resolved component frame")
-			_expect(first_component_cell.tooltip_text.contains("ship frame 1 → component frame %d" % (expected_component_frame + 1)), "component cell tooltip distinguishes ship and component frame")
+			_expect(first_component_cell.tooltip_text.is_empty(), "component timeline cell has no tooltip dependency")
 		if frames.size() > 1 and second_component_cell != null:
 			second_component_cell.emit_signal("pressed")
 			await process_frame

@@ -51,7 +51,7 @@ Keep separate commands and labels for duplicate artwork, link/share exposure, an
 
 ### P2 — Mounted-component timeline semantics
 
-**Status: resolved for the current timing model.** Component timeline cells display the resolved component-frame number. Tooltips distinguish ship frame, component frame, animation mode, and offset.
+**Status: resolved for the current timing model.** Component timeline cells display the resolved component-frame number directly in the timeline.
 
 Independent component keyframes or clocks remain deferred. Do not imply timing semantics that the data model does not store.
 
@@ -64,10 +64,15 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 ## Input timing audit
 
 - Main toolbar buttons use direct `Button.pressed` callbacks through `_bind_btn`; there is no general click debounce or intentional wait before actions.
-- `TooltipManager` uses a **450 ms hold threshold** to show help on Android. Tooltips are informational only: they do not suppress the current action or the next tap. Toolbar buttons use `ACTION_MODE_BUTTON_PRESS`, so their callback runs on pointer-down. A regression test covers tapping the same toolbar control after a completed long-press tooltip.
+- The custom hold-to-show tooltip manager and all built-in `tooltip_text` assignments have been removed. This eliminates tooltip-specific touch listeners, hold timers, popup creation, and hover popups from editor controls. Keep action meaning visible in button labels and nearby UI instead.
+- Toolbar buttons use `ACTION_MODE_BUTTON_PRESS`, so their callback runs on pointer-down. Regression coverage verifies the editor creates no tooltip manager or tooltip text and that the toolbar binder still invokes actions.
 - The **450 ms save debounce** applies only to disk serialization after edits settle. It does not delay UI updates or button callbacks.
 - Scoped invalidation removes much of the unnecessary full-workspace synchronization after common edits.
 - Remaining full refreshes are intentional for broad operations such as undo/redo, project replacement, context transitions, and imports.
+
+## Tooltip removal
+
+The editor intentionally has no transient tooltip system. Control descriptions must be expressed through visible labels, section headings, or contextual status text. Avoid reintroducing per-control tooltip listeners or `tooltip_text` unless a concrete accessibility requirement is designed and tested.
 
 ## Keep / rework / defer
 

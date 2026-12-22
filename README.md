@@ -45,7 +45,6 @@ canvas_ship/
     │   ├── presets.gd         # 5 Ships, 3 Thrusters, 3 Guns, 4 Accessories, 4 Bullets (2 frames each)
     │   └── state.gd           # Data model, Undo/Redo, user:// save/load, compositing, JSON I/O
     └── ui/
-        ├── tooltip_manager.gd     # 450ms Android Hold-to-Show button descriptions
         ├── pixel_canvas.gd        # Nearest-neighbor canvas, Bresenham brush, shapes, pinch-zoom
         ├── radial_button.gd       # Floating corner radial Tools & Palette buttons + swipe shortcuts
         ├── context_menu.gd        # Reusable ⋯ popup menu (toggles, steppers, D-pad, 2-tap confirm)
@@ -64,6 +63,5 @@ canvas_ship/
 - **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
 - **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts
 - **5 Animated Premade Ship Templates** + save custom templates
-- **Hold-to-Show Button Descriptions** (`450ms` long-press)
 - **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
 - **Export/Import** — project and asset JSON, PNG and horizontal Spritesheet PNG exports to `user://exports/`, plus clipboard copy/paste
