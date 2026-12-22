@@ -103,3 +103,13 @@ Godot 4.8 CI confirms headless import, script compilation, regression tests, and
 ## Decision
 
 Continue targeted editor rework. Preserve the data model, finish the inspector boundary, then prioritize workflow acceptance and real-device profiling over another broad architectural rewrite.
+
+
+## Responsive layout follow-up
+
+- Portrait inspector height is derived from viewport height and clamped, instead of always consuming 290 px.
+- Landscape inspector width scales with viewport width while retaining canvas room.
+- Compact portrait toolbars reduce fixed button widths to avoid crowding the profile/menu controls.
+- Canvas minimum dimensions adapt to compact screens so the canvas and inspector can both remain visible.
+- Floating context menus fit the visible viewport width and remain within its edges.
+- Verify on real devices in both orientations; screenshots alone cannot establish touch-safe areas or system-bar insets.
