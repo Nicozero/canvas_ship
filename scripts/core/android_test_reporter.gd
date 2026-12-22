@@ -101,7 +101,7 @@ func _on_scene_changed() -> void:
 
 func _on_editor_startup_completed(duration_ms: float) -> void:
 	_editor_startup_ms = duration_ms
-	_editor_startup_status = "PASS"
+	_editor_startup_status = "MEASURED"
 	_write_report()
 
 
@@ -240,7 +240,7 @@ func _write_report() -> void:
 		navigation_status, _scene_transition_count
 	]
 	var editor_startup_evidence: String = "Menu-to-usable-editor duration was not measured."
-	if _editor_startup_status == "PASS":
+	if _editor_startup_status == "MEASURED":
 		editor_startup_evidence = "%.1f ms from R&D tap through canvas, timeline and inspector initialization." % _editor_startup_ms
 	report += "| Editor transition | %s | %s |\n" % [
 		_editor_startup_status, editor_startup_evidence
