@@ -22,6 +22,7 @@ var _cell_size: float = 12.0
 var _drawing: bool = false
 var _panning: bool = false
 var _dragging_slot: bool = false
+var _slot_drag_refresh_pending: bool = false
 var _last_px: Vector2i = Vector2i(-1, -1)
 var _start_px: Vector2i = Vector2i(-1, -1)
 var _hover_px: Vector2i = Vector2i(-1, -1)
@@ -744,9 +745,13 @@ func _pointer_move(pos: Vector2) -> void:
 				var h: int = int(asset.get("height", 32))
 				var nx: int = clampi(_slot_orig_pos.x + (px.x - _slot_drag_start_px.x), 0, w - 1)
 				var ny: int = clampi(_slot_orig_pos.y + (px.y - _slot_drag_start_px.y), 0, h - 1)
+				var current_x: int = int(sd.get("x", 0))
+				var current_y: int = int(sd.get("y", 0))
+				if nx == current_x and ny == current_y:
+					return
 				sd["x"] = nx
 				sd["y"] = ny
-				refresh_textures()
+				_queue_slot_drag_preview_refresh()
 				slot_moved.emit(str(sd["id"]), nx, ny)
 		return
 
@@ -778,6 +783,20 @@ func _pointer_move(pos: Vector2) -> void:
 				_stamp_pixel(p, col)
 		_last_px = px
 		_refresh_active_layer_texture()
+
+func _queue_slot_drag_preview_refresh() -> void:
+	# Input can deliver several drag events in one frame. Coalesce their expensive
+	# composite renders into one deferred refresh while keeping slot coordinates
+	# and lightweight selection signals responsive to every actual pixel change.
+	if _slot_drag_refresh_pending:
+		return
+	_slot_drag_refresh_pending = true
+	call_deferred("_flush_slot_drag_preview_refresh")
+
+func _flush_slot_drag_preview_refresh() -> void:
+	_slot_drag_refresh_pending = false
+	if state != null:
+		refresh_textures()
 
 func _pointer_up(_pos: Vector2) -> void:
 	if _panning:
