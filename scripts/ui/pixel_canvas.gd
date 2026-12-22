@@ -805,9 +805,7 @@ func _pointer_move(pos: Vector2) -> void:
 		if _last_px.x < 0:
 			_stamp_pixel(px, col)
 		else:
-			var pts: Array = _bresenham(_last_px, px)
-			for p in pts:
-				_stamp_pixel(p, col)
+			_stamp_line(_last_px, px, col)
 		_last_px = px
 		_refresh_active_layer_texture()
 
@@ -839,9 +837,7 @@ func _pointer_up(_pos: Vector2) -> void:
 	var tool: String = str(state.active_tool)
 	if tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
 		state.push_undo()
-		var pts: Array = _compute_shape_points(tool, _start_px, _hover_px)
-		for pt in pts:
-			_stamp_pixel(pt, str(state.active_color))
+		_stamp_shape(tool, _start_px, _hover_px, str(state.active_color))
 		_refresh_active_layer_texture()
 		_flush_active_layer_texture_refresh()
 		state.save_to_disk()
@@ -963,6 +959,43 @@ func _flood_fill(start: Vector2i, hex_color: String) -> void:
 				queue.append(up)
 	for index in region:
 		_stamp_pixel(Vector2i(index % w, index / w), hex_color)
+
+## Streams a Bresenham segment directly into the cel without allocating a point array.
+func _stamp_line(a: Vector2i, b: Vector2i, hex_color: String) -> void:
+	var x0: int = a.x
+	var y0: int = a.y
+	var x1: int = b.x
+	var y1: int = b.y
+	var dx: int = absi(x1 - x0)
+	var dy: int = -absi(y1 - y0)
+	var sx: int = 1 if x0 < x1 else -1
+	var sy: int = 1 if y0 < y1 else -1
+	var err: int = dx + dy
+	while true:
+		_stamp_pixel(Vector2i(x0, y0), hex_color)
+		if x0 == x1 and y0 == y1:
+			break
+		var e2: int = 2 * err
+		if e2 >= dy:
+			err += dy
+			x0 += sx
+		if e2 <= dx:
+			err += dx
+			y0 += sy
+
+## Stamps line/rectangle geometry directly; point arrays are reserved for the live preview.
+func _stamp_shape(tool: String, a: Vector2i, b: Vector2i, hex_color: String) -> void:
+	if tool == "line":
+		_stamp_line(a, b, hex_color)
+		return
+	var min_x: int = mini(a.x, b.x)
+	var max_x: int = maxi(a.x, b.x)
+	var min_y: int = mini(a.y, b.y)
+	var max_y: int = maxi(a.y, b.y)
+	for y in range(min_y, max_y + 1):
+		for x in range(min_x, max_x + 1):
+			if tool == "rect_fill" or x == min_x or x == max_x or y == min_y or y == max_y:
+				_stamp_pixel(Vector2i(x, y), hex_color)
 
 func _bresenham(a: Vector2i, b: Vector2i) -> Array:
 	var pts: Array = []
