@@ -321,11 +321,15 @@ func _update_stage(dt: float, vp: Vector2) -> void:
 		_wave = _stage_event_index
 
 func _spawn_stage_formation(pattern: String, count: int, enemy_hp: int, vp: Vector2) -> void:
+	# A scheduled formation is a clean encounter boundary. Retire stragglers and
+	# their shots so a missed kill cannot turn the scripted stage into a pile-up.
+	_enemies.clear()
+	_enemy_bullets.clear()
 	if pattern == "boss":
 		_enemies.append({
 			"pos": Vector2(vp.x * 0.5, 142.0), "base_x": vp.x * 0.5,
 			"ph": 0.0, "hp": enemy_hp, "max_hp": enemy_hp,
-			"boss": true, "dummy": false, "move": "boss",
+			"boss": true, "boss_phase": 1, "dummy": false, "move": "boss",
 			"fl": 0.0, "cd": 1.0
 		})
 		return
@@ -549,12 +553,19 @@ func _process(raw_dt: float) -> void:
 			en["cd"] = float(en["cd"]) - dt
 			if float(en["cd"]) <= 0.0:
 				if bool(en.get("boss", false)):
-					en["cd"] = 1.05
-					for shot_angle in [-0.28, 0.0, 0.28]:
-						_enemy_bullets.append({"pos": ep + Vector2(0.0, 20.0), "vel": Vector2(sin(shot_angle), cos(shot_angle)) * 145.0})
+					var hp_ratio: float = float(en.get("hp", 1)) / float(maxi(1, int(en.get("max_hp", 1))))
+					var next_phase: int = 3 if hp_ratio <= 0.30 else (2 if hp_ratio <= 0.60 else 1)
+					if next_phase != int(en.get("boss_phase", 1)):
+						en["boss_phase"] = next_phase
+						en["fl"] = 0.22
+					var spread: Array = [-0.42, -0.21, 0.0, 0.21, 0.42] if next_phase >= 2 else [-0.28, 0.0, 0.28]
+					en["cd"] = 0.82 if next_phase == 3 else (0.95 if next_phase == 2 else 1.15)
+					for shot_angle in spread:
+						_enemy_bullets.append({"pos": ep + Vector2(0.0, 20.0), "vel": Vector2(sin(shot_angle), cos(shot_angle)) * (175.0 if next_phase == 3 else 145.0)})
 				else:
 					en["cd"] = randf_range(1.6, 2.6)
-					_enemy_bullets.append({"pos": ep + Vector2(0.0, 10.0), "vel": Vector2(0.0, 120.0 + float(_wave) * 10.0)})
+					var aim: Vector2 = (_ship_pos - ep).normalized()
+					_enemy_bullets.append({"pos": ep + Vector2(0.0, 10.0), "vel": aim * (120.0 + float(_wave) * 10.0)})
 
 	if _mode == "waves" and _enemies.is_empty():
 		_wave += 1
