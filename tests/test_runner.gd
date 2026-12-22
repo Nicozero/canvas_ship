@@ -34,6 +34,8 @@ func _initialize() -> void:
 		"test_duplicating_linked_frame_materializes_every_layer",
 		"test_link_chain_deletion_undo_redo_and_roundtrip",
 		"test_layer_reorder_preserves_linked_cels_and_selection_history",
+		"test_mounted_component_instance_edit_is_isolated_and_undoable",
+		"test_mounted_component_shared_source_edit_updates_library",
 	]
 	for test_name in test_names:
 		var result: Variant = call(test_name)
@@ -720,3 +722,57 @@ func test_duplicating_linked_frame_materializes_every_layer() -> bool:
 	_expect(str(state.get_active_pixel_map(duplicated_asset).get("1,1", "")) == "#111111", "duplicate retains original layer pixels")
 	state.init_defaults()
 	return true
+
+func test_mounted_component_instance_edit_is_isolated_and_undoable() -> bool:
+	state.init_defaults()
+	var ship: Dictionary = state.get_active_asset()
+	var source_gun: Dictionary = state.libraries["gun"][0]
+	var source_id: String = str(source_gun.get("id", ""))
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", source_id)
+	var placed_id: String = str(placed.get("id", ""))
+	var edited: Dictionary = state.begin_edit_placed_slot(placed_id, true)
+	_expect(not edited.is_empty(), "mounted component can enter instance editing")
+	_expect(str(state.editing_slot.get("edit_mode", "")) == "instance", "instance edit mode is explicit")
+	var component_layer: Dictionary = state.get_active_layer_dict(edited)
+	var component_layer_id: String = str(component_layer.get("id", ""))
+	state.get_active_pixel_map(edited)["3,3"] = "#12AB34"
+	state.finish_edit_slot()
+	ship = state.get_active_asset()
+	var restored_slot: Dictionary = state.get_placed_slot(ship, placed_id)
+	_expect(restored_slot.has("asset_override"), "unique edit stores artwork on the mounted instance")
+	var shared_source: Dictionary = state.find_library_item("gun", source_id)
+	_expect(not state._resolve_cel_map(shared_source, 0, component_layer_id).has("3,3"), "instance editing does not alter the shared library source")
+	var instance_asset: Dictionary = state.get_placed_slot_asset(ship, restored_slot)
+	var instance_layer_id: String = str(((instance_asset.get("layers", []) as Array)[0] as Dictionary).get("id", ""))
+	_expect(str(state._resolve_cel_map(instance_asset, 0, instance_layer_id).get("3,3", "")) == "#12AB34", "mounted instance retains its edited pixels")
+	_expect(state.selected_placed_id == placed_id, "returning from component edit reselects the mounted instance")
+	_expect(state.undo(), "making a mounted component unique can be undone")
+	ship = state.get_active_asset()
+	_expect(not state.get_placed_slot(ship, placed_id).has("asset_override"), "undo removes the instance override")
+	_expect(state.redo(), "making a mounted component unique can be redone")
+	ship = state.get_active_asset()
+	_expect(state.get_placed_slot(ship, placed_id).has("asset_override"), "redo restores the instance override")
+	return true
+
+func test_mounted_component_shared_source_edit_updates_library() -> bool:
+	state.init_defaults()
+	var custom_gun: Dictionary = state.create_new_library_item("gun", "Shared Test Gun")
+	var gun_id: String = str(custom_gun.get("id", ""))
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", gun_id)
+	var placed_id: String = str(placed.get("id", ""))
+	var edited: Dictionary = state.begin_edit_placed_slot(placed_id, false)
+	_expect(not edited.is_empty(), "mounted component can enter shared-source editing")
+	_expect(str(state.editing_slot.get("edit_mode", "")) == "library", "shared-source edit mode is explicit")
+	var layer: Dictionary = state.get_active_layer_dict(edited)
+	var layer_id: String = str(layer.get("id", ""))
+	state.get_active_pixel_map(edited)["5,6"] = "#C0FFEE"
+	state.finish_edit_slot()
+	var ship: Dictionary = state.get_active_asset()
+	var slot: Dictionary = state.get_placed_slot(ship, placed_id)
+	_expect(not slot.has("asset_override"), "shared-source editing does not create an instance override")
+	var library_gun: Dictionary = state.find_library_item("gun", gun_id)
+	_expect(str(state._resolve_cel_map(library_gun, 0, layer_id).get("5,6", "")) == "#C0FFEE", "shared-source edit updates the library component")
+	var rendered_component: Dictionary = state.get_placed_slot_asset(ship, slot)
+	_expect(str(state._resolve_cel_map(rendered_component, 0, layer_id).get("5,6", "")) == "#C0FFEE", "mounted ship resolves the updated shared component")
+	return true
+
