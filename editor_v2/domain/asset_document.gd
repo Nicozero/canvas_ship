@@ -381,7 +381,7 @@ func get_placed_slot_position(instance_id: String) -> Vector2i:
 	return Vector2i(int(slot.get("x", 0)), int(slot.get("y", 0)))
 
 
-## Updates only the placement origin; the referenced component asset and override remain untouched.
+## Updates only the ship-local anchor coordinates; the referenced component asset and override remain untouched.
 func set_placed_slot_position(instance_id: String, position: Vector2i) -> bool:
 	var slot: Dictionary = get_placed_slot(instance_id)
 	if slot.is_empty():
