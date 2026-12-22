@@ -270,6 +270,21 @@ Every batch must:
 - Godot 4.8 CI passed after the fix: all six fixtures, 432 regression assertions, compile checks, and configured smoke tests passed.
 - Updated the reference matrix with the actual compatibility coverage and its evidence limits.
 
+## Progress update — Editor v2 workspace shell
+
+- Added the isolated responsive workspace with stable frame/layer/tool selection, undo/redo controls, and a composited canvas preview.
+- Workspace smoke coverage exercises portrait and landscape layouts, action wiring, focus, and command availability.
+- The production editor remains the executable reference; no main-menu cutover has occurred.
+
+## Progress update — Canvas drawing input batch
+
+- Added a dedicated canvas input controller for left-mouse and single-touch drawing/erase gestures.
+- Canvas coordinates account for the TextureRect aspect-fit letterboxing; pointer movement is interpolated so fast drags do not leave gaps.
+- A completed gesture is one PixelStrokeCommand, preserving atomic undo/redo. The gesture snapshots its target document/frame/layer and respects locked layers and the session gesture owner.
+- Exposed input callback and command execution durations for diagnostics. These are software timings, not a measurement of photons-to-screen latency; actual device presentation latency still requires physical-device capture.
+- Added a headless smoke test that emits through the real canvas gui_input signal at portrait and landscape sizes, verifies mouse interpolation, touch erase, undo/redo, and timing fields.
+- CI now runs the canvas input smoke test after workspace validation.
+
 ## Immediate next task
 
-Phase 1 asset/project foundation and transient EditorSession are CI-verified. The current batch builds an isolated responsive Editor v2 workspace shell with frame/layer/tool selection, immediate undo/redo actions, and canvas preview. It is validated at 720×1280 and 1280×720 before any main-menu cutover. Next, add real pointer/touch drawing gestures and verify input-to-visible-frame latency; the production editor remains untouched.
+Run the complete Godot 4.8 CI suite for the canvas input batch and resolve any compile/runtime failures. Then add pointer cancellation/out-of-bounds coverage and measure rendered-frame completion separately from callback/command time. The production editor remains untouched; physical Android touch and presentation-latency validation is still required.
