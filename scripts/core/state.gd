@@ -1340,24 +1340,24 @@ func _blend_layer_image(target: Image, source: Image, opacity: float, blend_mode
 			var destination_alpha: float = destination_color.a
 			var blended_rgb: Color = source_color
 			match blend_mode:
-			"multiply":
-				blended_rgb = Color(destination_color.r * source_color.r, destination_color.g * source_color.g, destination_color.b * source_color.b, 1.0)
-			"screen":
-				blended_rgb = Color(
-					1.0 - (1.0 - destination_color.r) * (1.0 - source_color.r),
-					1.0 - (1.0 - destination_color.g) * (1.0 - source_color.g),
-					1.0 - (1.0 - destination_color.b) * (1.0 - source_color.b),
-					1.0
-				)
-			"add":
-				blended_rgb = Color(
-					minf(1.0, destination_color.r + source_color.r),
-					minf(1.0, destination_color.g + source_color.g),
-					minf(1.0, destination_color.b + source_color.b),
-					1.0
-				)
-			_:
-				blended_rgb = source_color
+				"multiply":
+					blended_rgb = Color(destination_color.r * source_color.r, destination_color.g * source_color.g, destination_color.b * source_color.b, 1.0)
+				"screen":
+					blended_rgb = Color(
+						1.0 - (1.0 - destination_color.r) * (1.0 - source_color.r),
+						1.0 - (1.0 - destination_color.g) * (1.0 - source_color.g),
+						1.0 - (1.0 - destination_color.b) * (1.0 - source_color.b),
+						1.0
+					)
+				"add":
+					blended_rgb = Color(
+						minf(1.0, destination_color.r + source_color.r),
+						minf(1.0, destination_color.g + source_color.g),
+						minf(1.0, destination_color.b + source_color.b),
+						1.0
+					)
+				_:
+					blended_rgb = source_color
 			var output_alpha: float = source_alpha + destination_alpha * (1.0 - source_alpha)
 			if output_alpha <= 0.0:
 				continue
