@@ -9,8 +9,12 @@ const EditorSessionScript = preload("res://editor_v2/application/editor_session.
 const CommandHistoryScript = preload("res://editor_v2/commands/command_history.gd")
 const SetLayerPropertyCommandScript = preload("res://editor_v2/commands/set_layer_property_command.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
+const ProjectDtoAdapterScript = preload("res://editor_v2/services/project_dto_adapter.gd")
+const ProjectRepositoryScript = preload("res://editor_v2/services/project_repository.gd")
+const StateScript = preload("res://scripts/core/state.gd")
 
 const EXPORT_PATH: String = "user://editor_v2_exports/layer_inspector_smoke.png"
+const PROJECT_PATH: String = "user://projects/editor_v2_layer_inspector_smoke.json"
 
 var passed: int = 0
 var failed: int = 0
@@ -82,6 +86,10 @@ func _verify_layer_inspector() -> void:
 	blend_option.select(1)
 	blend_option.item_selected.emit(1)
 	_expect(document.call("get_layer_property", "layer_top", "blend_mode") == "multiply", "Multiply blend mode commits through a command")
+	workspace.call("_on_undo_pressed")
+	_expect(document.call("get_layer_property", "layer_top", "blend_mode") == "normal", "blend mode undo restores the previous mode")
+	workspace.call("_on_redo_pressed")
+	_expect(document.call("get_layer_property", "layer_top", "blend_mode") == "multiply", "blend mode redo reapplies the selected mode")
 	var multiply_image: Image = compositor.call("render_frame", document, 0) as Image
 	_expect(multiply_image.get_pixel(1, 1).is_equal_approx(Color.BLACK), "Multiply blend mode changes composited pixels")
 	blend_option.select(2)
@@ -101,9 +109,16 @@ func _verify_layer_inspector() -> void:
 	_expect(session.call("select_layer", "layer_bottom"), "bottom layer can be selected")
 	_expect(name_edit.text == "Bottom" and is_equal_approx(opacity_spin.value, 100.0), "inspector follows stable layer selection")
 	_expect(blend_option.get_item_metadata(blend_option.selected) == "normal", "blend inspector updates after selection change")
+	name_edit.grab_focus()
+	await process_frame
+	_expect(str(workspace.get("_layer_name_edit_target_id")) == "layer_bottom", "name edit captures the stable ID when focus enters")
+	_expect(session.call("select_layer", "layer_top"), "selection can change while name edit retains focus")
 	name_edit.text_submitted.emit("Backdrop")
-	_expect(document.call("get_layer_property", "layer_bottom", "name") == "Backdrop", "rename targets the newly selected stable layer")
-	_expect(document.call("get_layer_property", "layer_top", "name") == "Hull", "renaming one layer leaves other layer metadata untouched")
+	_expect(document.call("get_layer_property", "layer_bottom", "name") == "Backdrop", "focused rename targets the originally focused stable layer")
+	_expect(document.call("get_layer_property", "layer_top", "name") == "Hull", "selection change does not redirect the pending rename")
+	name_edit.release_focus()
+	await process_frame
+	_expect(name_edit.text == "Hull", "inspector resynchronizes after name edit focus exits")
 
 	var clamped_command: RefCounted = SetLayerPropertyCommandScript.new()
 	_expect(bool(clamped_command.call("configure", "layer_top", "opacity", 1.5)), "opacity command accepts a finite out-of-range request")
@@ -125,6 +140,25 @@ func _verify_layer_inspector() -> void:
 	_expect(is_equal_approx(float(round_trip.call("get_layer_property", "layer_top", "opacity")), 0.0), "opacity persists in DTO")
 	_expect(round_trip.call("get_layer_property", "layer_bottom", "name") == "Backdrop", "renamed layer persists in DTO")
 	_expect(document.call("validate").is_empty(), "layer inspector changes preserve document invariants")
+
+	var state: Variant = StateScript.new()
+	state.set_save_scheduler(Callable(self, "_noop"))
+	state.init_defaults()
+	var repository: RefCounted = ProjectRepositoryScript.new()
+	var adapter: RefCounted = ProjectDtoAdapterScript.new()
+	var save_result: Dictionary = repository.call("save_project", PROJECT_PATH, project, adapter)
+	_expect(bool(save_result.get("ok", false)), "edited layer graph saves through the project repository")
+	var load_result: Dictionary = repository.call("load_project", PROJECT_PATH, adapter, Callable(state, "ensure_frame_layers"))
+	_expect(bool(load_result.get("ok", false)), "edited layer graph reloads through the project repository")
+	if bool(load_result.get("ok", false)):
+		var loaded_project: RefCounted = load_result.get("project") as RefCounted
+		var loaded_profiles: Dictionary = loaded_project.get("profiles")
+		var loaded_document: RefCounted = loaded_profiles.get("ship") as RefCounted
+		_expect(loaded_document.call("get_layer_property", "layer_top", "name") == "Hull", "project reload preserves the top layer name")
+		_expect(is_equal_approx(float(loaded_document.call("get_layer_property", "layer_top", "opacity")), 0.0), "project reload preserves the top layer opacity")
+		_expect(loaded_document.call("get_layer_property", "layer_top", "blend_mode") == "normal", "project reload preserves the top layer blend mode")
+		_expect(loaded_document.call("get_layer_property", "layer_bottom", "name") == "Backdrop", "project reload preserves the bottom layer name")
+		_expect(loaded_project.call("validate").is_empty(), "reloaded layer project graph validates")
 
 	var expected_export: Image = compositor.call("render_frame", document, 0) as Image
 	_expect(workspace.call("export_active_frame", EXPORT_PATH) == OK, "layer inspector state exports through the compositor")
@@ -171,8 +205,9 @@ func _make_document() -> RefCounted:
 
 
 func _cleanup() -> void:
-	if FileAccess.file_exists(EXPORT_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(EXPORT_PATH))
+	for path in [EXPORT_PATH, PROJECT_PATH, PROJECT_PATH + ".tmp", PROJECT_PATH + ".bak"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _expect(condition: bool, label: String) -> void:
