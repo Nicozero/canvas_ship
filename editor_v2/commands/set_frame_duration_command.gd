@@ -21,7 +21,8 @@ func apply(document: RefCounted) -> bool:
 	var frame_index: int = int(document.call("find_frame_index", frame_id))
 	if frame_index < 0:
 		return false
-	var exposure: RefCounted = document.get("frames")[frame_index] as RefCounted
+	var frames: Array = document.get("frames")
+	var exposure: RefCounted = frames[frame_index] as RefCounted
 	var current_duration: int = int(exposure.get("duration_ticks"))
 	if _before_duration < 0:
 		_before_duration = current_duration
@@ -39,7 +40,8 @@ func undo(document: RefCounted) -> bool:
 	var frame_index: int = int(document.call("find_frame_index", frame_id))
 	if frame_index < 0:
 		return false
-	var exposure: RefCounted = document.get("frames")[frame_index] as RefCounted
+	var frames: Array = document.get("frames")
+	var exposure: RefCounted = frames[frame_index] as RefCounted
 	if int(exposure.get("duration_ticks")) != duration_ticks:
 		return false
 	if not bool(document.call("set_frame_duration", frame_index, _before_duration)):
