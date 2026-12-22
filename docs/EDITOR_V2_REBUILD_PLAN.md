@@ -454,5 +454,5 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-The mounted-component inspector implementation is under validation in the current-main feature branch. Its acceptance gate covers stable-ID selection, placement coordinates, shared-library versus per-instance override context, mixed-target undo/redo, instance pixel isolation, and project save/reload. Keep component editing separate from gameplay balance/cost rules.
+Extend the mounted-component inspector with reversible rotation, mirror, z-order, and component animation-mapping controls. Preserve the project compositor's existing behavior and add rendering, undo/redo, and save/reload assertions before moving on to the full reference-ship fixture.
 
