@@ -424,4 +424,16 @@ The transformed canvas viewport batch passed the full Godot 4.8 workflow (run #1
 
 ## Immediate next task
 
-Add keyboard shortcuts and focused navigation: tool selection (B/E/F/I/H), undo/redo, frame stepping, playback toggle, zoom in/out/Fit, and grid toggle. Shortcuts must not intercept text entry or SpinBox editing, must stop playback when the action changes document state, and must route through existing session/command APIs. Add deterministic shortcut tests and keep touch controls fully usable. The production editor remains untouched; physical device validation remains separate.
+The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), including all Editor v2 tests, legacy regressions, touch gestures, responsive layout, and main-scene smoke.
+
+## Progress update — Keyboard shortcuts and focus
+
+- Added command/control undo and redo (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+Y`).
+- Added B/E/F/I/H tool selection, left/right frame stepping, Space playback toggle, equals/keypad-plus and minus/keypad-minus zoom, 0 Fit, G grid, and O onion-skin toggles.
+- Routed shortcuts through existing EditorSession, CommandHistory, and workspace actions; manual frame stepping stops playback.
+- Used Godot's shortcut input stage so GUI controls get first refusal, with an explicit LineEdit/TextEdit/SpinBox focus guard.
+- Made the duration SpinBox keyboard-focusable and added tests for command history, navigation, preview controls, focus protection, and key-repeat suppression.
+
+## Immediate next task
+
+Build a layer inspector for editable layer name, opacity, and blend mode. Each change must be a reversible command keyed by stable layer ID, must update the compositor only when a rendering property changes, and must survive project save/reload. Keep visibility/lock and layer reorder/remove behavior intact. Add tests for selection changes, undo/redo, opacity bounds, supported blend modes, and rendered pixel parity. The production editor remains untouched; physical device validation remains separate.
