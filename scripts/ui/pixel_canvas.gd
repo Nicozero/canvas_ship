@@ -29,6 +29,7 @@ var _last_pan_pos: Vector2 = Vector2.ZERO
 var _undo_pushed_for_stroke: bool = false
 var _slot_drag_start_px: Vector2i = Vector2i.ZERO
 var _slot_orig_pos: Vector2i = Vector2i.ZERO
+var _editing_mirror_copy: bool = false
 
 # Multi-touch pinch state
 var _touches: Dictionary = {}
@@ -43,6 +44,7 @@ var _checker_tex: ImageTexture = null
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
+var _mirrored_component_tex: ImageTexture = null
 var _onion_tex: ImageTexture = null
 var _onion_next_tex: ImageTexture = null
 
@@ -75,41 +77,140 @@ func set_zoom_factor(z: float) -> void:
 	zoom_changed.emit(zoom)
 	queue_redraw()
 
+func _component_edit_context() -> Dictionary:
+	if state == null:
+		return {}
+	return state.get_editing_slot_context()
+
+func _is_component_edit_context() -> bool:
+	return not _component_edit_context().is_empty()
+
+func _component_bounds(context: Dictionary, mirrored: bool = false) -> Rect2i:
+	var ship: Dictionary = context["ship"]
+	var slot: Dictionary = context["slot"]
+	var component: Dictionary = context["component"]
+	var component_w: int = int(component.get("width", 16))
+	var component_h: int = int(component.get("height", 16))
+	var anchor_x: int = int(slot.get("x", 0))
+	var anchor_y: int = int(slot.get("y", 0))
+	if mirrored:
+		anchor_x = int(ship.get("width", 32)) - 1 - anchor_x
+	return Rect2i(anchor_x - int(component_w / 2.0), anchor_y - int(component_h / 2.0), component_w, component_h)
+
+func _map_display_pixel_to_component(pixel: Vector2i) -> Dictionary:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return {"pixel": pixel, "mirrored": false}
+	var slot: Dictionary = context["slot"]
+	var component: Dictionary = context["component"]
+	var normal_bounds: Rect2i = _component_bounds(context, false)
+	var mirror_bounds: Rect2i = _component_bounds(context, true)
+	var normal_hit: bool = normal_bounds.has_point(pixel)
+	var mirror_hit: bool = bool(slot.get("mirror_x", false)) and mirror_bounds.has_point(pixel)
+	if not normal_hit and not mirror_hit:
+		return {}
+	var use_mirror: bool = mirror_hit and not normal_hit
+	if normal_hit and mirror_hit:
+		var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
+		var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
+		use_mirror = pixel.distance_squared_to(mirror_center) < pixel.distance_squared_to(normal_center)
+	var bounds: Rect2i = mirror_bounds if use_mirror else normal_bounds
+	var local: Vector2i = pixel - bounds.position
+	if use_mirror:
+		local.x = int(component.get("width", 16)) - 1 - local.x
+	return {"pixel": local, "mirrored": use_mirror}
+
+func _component_local_to_display(pixel: Vector2i, mirrored: bool) -> Vector2i:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return pixel
+	var component: Dictionary = context["component"]
+	var bounds: Rect2i = _component_bounds(context, mirrored)
+	var local_x: int = int(component.get("width", 16)) - 1 - pixel.x if mirrored else pixel.x
+	return bounds.position + Vector2i(local_x, pixel.y)
+
+func _component_display_rect(mirrored: bool = false) -> Rect2:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return _grid_rect
+	var bounds: Rect2i = _component_bounds(context, mirrored)
+	return Rect2(
+		_grid_rect.position + Vector2(bounds.position) * _cell_size,
+		Vector2(bounds.size) * _cell_size
+	)
+
+func _refresh_component_context_texture() -> void:
+	var context: Dictionary = _component_edit_context()
+	if context.is_empty():
+		return
+	var component: Dictionary = context["component"]
+	var component_image: Image = state.render_asset_frame_image(component, int(state.active_frame_idx), false)
+	_active_layers_tex = _update_cached_texture(_active_layers_tex, component_image)
+	if bool((context["slot"] as Dictionary).get("mirror_x", false)):
+		var mirrored_image: Image = component_image.duplicate()
+		mirrored_image.flip_x()
+		_mirrored_component_tex = _update_cached_texture(_mirrored_component_tex, mirrored_image)
+	else:
+		_mirrored_component_tex = null
+	queue_redraw()
+
 func refresh_textures() -> void:
 	if state == null:
 		return
+	var context: Dictionary = _component_edit_context()
+	if not context.is_empty():
+		var ship: Dictionary = context["ship"]
+		var slot: Dictionary = context["slot"]
+		var component: Dictionary = context["component"]
+		var ship_frame: int = int(ship.get("frame_idx", 0))
+		var background: Image = state.render_asset_frame_image(ship, ship_frame, true, "", str(slot.get("id", "")))
+		_back_slots_tex = _update_cached_texture(_back_slots_tex, background)
+		_front_slots_tex = null
+		var ship_w: int = int(ship.get("width", 32))
+		var ship_h: int = int(ship.get("height", 32))
+		if _checker_tex == null or _checker_tex.get_width() != ship_w or _checker_tex.get_height() != ship_h:
+			_build_checker_texture(ship_w, ship_h)
+		_refresh_component_context_texture()
+		var component_frames: Array = component.get("frames", [])
+		if state.onion_skin and component_frames.size() > 1:
+			if state.active_frame_idx > 0:
+				_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(component, state.active_frame_idx - 1, false))
+			else:
+				_onion_tex = null
+			if state.active_frame_idx < component_frames.size() - 1:
+				_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(component, state.active_frame_idx + 1, false))
+			else:
+				_onion_next_tex = null
+		else:
+			_onion_tex = null
+			_onion_next_tex = null
+		_update_grid_rect()
+		queue_redraw()
+		return
+
 	var asset: Dictionary = state.get_active_asset()
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var fi: int = int(state.active_frame_idx)
-
 	var back_img: Image = state.render_asset_frame_image(asset, fi, true, "back")
 	_back_slots_tex = _update_cached_texture(_back_slots_tex, back_img)
-
 	var mid_img: Image = state.render_asset_frame_image(asset, fi, false)
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
-
-	var front_img: Image = state.render_asset_frame_image(asset, fi, true, "front")
-	_front_slots_tex = _update_cached_texture(_front_slots_tex, front_img)
-
+	_front_slots_tex = _update_cached_texture(_front_slots_tex, state.render_asset_frame_image(asset, fi, true, "front"))
+	_mirrored_component_tex = null
 	var frames: Array = asset.get("frames", [])
 	if state.onion_skin and frames.size() > 1:
-		# Keep onion ghosts inside the animation range; do not wrap the first
-		# and last frames together, which can make unrelated poses overlap.
 		if fi > 0:
-			var prev_img: Image = state.render_asset_frame_image(asset, fi - 1, false)
-			_onion_tex = _update_cached_texture(_onion_tex, prev_img)
+			_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(asset, fi - 1, false))
 		else:
 			_onion_tex = null
 		if fi < frames.size() - 1:
-			var next_img: Image = state.render_asset_frame_image(asset, fi + 1, false)
-			_onion_next_tex = _update_cached_texture(_onion_next_tex, next_img)
+			_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(asset, fi + 1, false))
 		else:
 			_onion_next_tex = null
 	else:
 		_onion_tex = null
 		_onion_next_tex = null
-
 	if _checker_tex == null or _checker_tex.get_width() != w or _checker_tex.get_height() != h:
 		_build_checker_texture(w, h)
 	_update_grid_rect()
