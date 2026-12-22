@@ -114,11 +114,23 @@ func get_active_asset() -> Dictionary:
 		if not found.is_empty():
 			return found
 		editing_slot = {}
-	if not profiles.has(active_profile_id):
-		if profile_order.size() > 0:
-			active_profile_id = str(profile_order[0])
-		else:
+	if not profiles.has(active_profile_id) or typeof(profiles.get(active_profile_id)) != TYPE_DICTIONARY:
+		var fallback_id: String = ""
+		for candidate in profile_order:
+			var candidate_id: String = str(candidate)
+			if profiles.has(candidate_id) and typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+				fallback_id = candidate_id
+				break
+		if fallback_id.is_empty():
+			for candidate in profiles.keys():
+				var candidate_id: String = str(candidate)
+				if typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+					fallback_id = candidate_id
+					break
+		if fallback_id.is_empty():
 			init_defaults()
+		else:
+			active_profile_id = fallback_id
 	var p: Dictionary = profiles[active_profile_id]
 	ensure_frame_layers(p)
 	return p
@@ -152,6 +164,25 @@ func set_active_frame(index: int, persist: bool = true) -> void:
 	if persist:
 		save_to_disk()
 
+func get_frame_exposure_ticks(frame: Dictionary) -> int:
+	return clampi(int(frame.get("duration_ticks", 1)), 1, 24)
+
+func set_active_frame_exposure_ticks(value: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if active_frame_idx < 0 or active_frame_idx >= frames.size():
+		return false
+	var frame: Dictionary = frames[active_frame_idx]
+	var next_value: int = clampi(value, 1, 24)
+	if get_frame_exposure_ticks(frame) == next_value:
+		return false
+	push_undo()
+	frame["duration_ticks"] = next_value
+	save_to_disk()
+	state_changed.emit()
+	return true
+
 func activate_profile(profile_id: String) -> bool:
 	if not profiles.has(profile_id):
 		return false
@@ -178,12 +209,122 @@ func _restore_active_frame_index() -> void:
 
 func get_active_pixel_map(asset: Dictionary) -> Dictionary:
 	var ld: Dictionary = get_active_layer_dict(asset)
-	var fd: Dictionary = get_active_frame_dict(asset)
 	var lid: String = str(ld.get("id", "layer_1"))
-	var fl: Dictionary = fd["layers"]
-	if not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY:
-		fl[lid] = {}
-	return fl[lid]
+	return _resolve_cel_map(asset, active_frame_idx, lid)
+
+func _resolve_cel_map(asset: Dictionary, frame_idx: int, layer_id: String) -> Dictionary:
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return {}
+	var current_idx: int = clampi(frame_idx, 0, frames.size() - 1)
+	var visited: Dictionary = {}
+	var previous_idx: int = -1
+	for _step in range(frames.size() + 1):
+		var frame: Dictionary = frames[current_idx]
+		var frame_id: String = str(frame.get("id", ""))
+		if visited.has(frame_id):
+			# Imported projects can contain cycles even though the editor prevents
+			# creating them. Break the edge that closed the cycle and keep its
+			# local cel as a deterministic recovery point.
+			var recovery_idx: int = previous_idx if previous_idx >= 0 else current_idx
+			var recovery_frame: Dictionary = frames[recovery_idx]
+			var recovery_links: Dictionary = recovery_frame.get("links", {})
+			recovery_links.erase(layer_id)
+			recovery_frame["links"] = recovery_links
+			var recovery_layers: Dictionary = recovery_frame.get("layers", {})
+			if not recovery_layers.has(layer_id) or typeof(recovery_layers[layer_id]) != TYPE_DICTIONARY:
+				recovery_layers[layer_id] = {}
+				recovery_frame["layers"] = recovery_layers
+			return recovery_layers[layer_id]
+		visited[frame_id] = true
+		var links: Dictionary = frame.get("links", {})
+		if links.has(layer_id):
+			var target_id: String = str(links[layer_id])
+			var next_idx: int = _find_frame_index(asset, target_id)
+			if next_idx >= 0:
+				previous_idx = current_idx
+				current_idx = next_idx
+				continue
+			links.erase(layer_id)
+			frame["links"] = links
+		var frame_layers: Dictionary = frame.get("layers", {})
+		if not frame_layers.has(layer_id) or typeof(frame_layers[layer_id]) != TYPE_DICTIONARY:
+			frame_layers[layer_id] = {}
+			frame["layers"] = frame_layers
+		return frame_layers[layer_id]
+	return {}
+
+func _find_frame_index(asset: Dictionary, frame_id: String) -> int:
+	var frames: Array = asset.get("frames", [])
+	for i in range(frames.size()):
+		if str((frames[i] as Dictionary).get("id", "")) == frame_id:
+			return i
+	return -1
+
+func is_cel_linked(asset: Dictionary, frame_idx: int, layer_id: String) -> bool:
+	var frames: Array = asset.get("frames", [])
+	if frame_idx < 0 or frame_idx >= frames.size():
+		return false
+	var links: Dictionary = (frames[frame_idx] as Dictionary).get("links", {})
+	return links.has(layer_id) and _find_frame_index(asset, str(links[layer_id])) >= 0
+
+func link_active_cel_to_frame(source_idx: int) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset["frames"]
+	if source_idx < 0 or source_idx >= frames.size() or source_idx == active_frame_idx:
+		return false
+	var layer: Dictionary = get_active_layer_dict(asset)
+	if layer.is_empty():
+		return false
+	var layer_id: String = str(layer.get("id", ""))
+	var target: Dictionary = frames[active_frame_idx]
+	var source_id: String = str((frames[source_idx] as Dictionary).get("id", ""))
+	if source_id.is_empty():
+		return false
+	# Refuse links that would introduce a cycle in the exposure chain.
+	var cursor: int = source_idx
+	var visited: Dictionary = {}
+	while cursor >= 0 and cursor < frames.size():
+		var cursor_id: String = str((frames[cursor] as Dictionary).get("id", ""))
+		if cursor_id == str(target.get("id", "")) or visited.has(cursor_id):
+			return false
+		visited[cursor_id] = true
+		var cursor_links: Dictionary = (frames[cursor] as Dictionary).get("links", {})
+		if not cursor_links.has(layer_id):
+			break
+		cursor = _find_frame_index(asset, str(cursor_links[layer_id]))
+	push_undo()
+	var links: Dictionary = target.get("links", {})
+	links[layer_id] = source_id
+	target["links"] = links
+	var target_layers: Dictionary = target.get("layers", {})
+	target_layers[layer_id] = {}
+	target["layers"] = target_layers
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func unlink_active_cel() -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset["frames"]
+	var target: Dictionary = frames[active_frame_idx]
+	var links: Dictionary = target.get("links", {})
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	if not links.has(layer_id):
+		return false
+	var independent_copy: Dictionary = _resolve_cel_map(asset, active_frame_idx, layer_id).duplicate(true)
+	push_undo()
+	links.erase(layer_id)
+	target["links"] = links
+	var target_layers: Dictionary = target.get("layers", {})
+	target_layers[layer_id] = independent_copy
+	target["layers"] = target_layers
+	save_to_disk()
+	state_changed.emit()
+	return true
 
 func ensure_frame_layers(asset: Dictionary) -> void:
 	if not asset.has("width"):
@@ -194,26 +335,100 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		asset["fps"] = 8
 	if not asset.has("frame_idx"):
 		asset["frame_idx"] = 0
-	if not asset.has("layers") or (asset["layers"] as Array).is_empty():
-		asset["layers"] = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
-	if not asset.has("frames") or (asset["frames"] as Array).is_empty():
-		asset["frames"] = [{"layers": {}}]
-	if not asset.has("placed_slots"):
+
+	# Imported JSON can contain valid top-level dictionaries with malformed
+	# nested collections. Normalize containers before typed access below.
+	var raw_layers: Variant = asset.get("layers", [])
+	var layers: Array = []
+	if typeof(raw_layers) == TYPE_ARRAY:
+		layers = raw_layers
+		for index in range(layers.size() - 1, -1, -1):
+			if typeof(layers[index]) != TYPE_DICTIONARY:
+				layers.remove_at(index)
+	if layers.is_empty():
+		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
+	asset["layers"] = layers
+
+	# Layer IDs key every frame's pixel maps and link dictionaries. Repair
+	# missing/duplicate IDs while retaining the first occurrence unchanged.
+	var seen_layer_ids: Dictionary = {}
+	var layer_id_remaps: Array[Dictionary] = []
+	for layer_variant in layers:
+		var layer_data: Dictionary = layer_variant
+		var layer_id: String = str(layer_data.get("id", ""))
+		if layer_id.is_empty() or seen_layer_ids.has(layer_id):
+			var original_id: String = layer_id
+			layer_id = next_id("layer")
+			while seen_layer_ids.has(layer_id):
+				layer_id = next_id("layer")
+			layer_data["id"] = layer_id
+			if not original_id.is_empty():
+				layer_id_remaps.append({"source_id": original_id, "target_id": layer_id})
+		seen_layer_ids[layer_id] = true
+
+	var raw_frames: Variant = asset.get("frames", [])
+	var frames: Array = []
+	if typeof(raw_frames) == TYPE_ARRAY:
+		frames = raw_frames
+		for index in range(frames.size() - 1, -1, -1):
+			if typeof(frames[index]) != TYPE_DICTIONARY:
+				frames.remove_at(index)
+	if frames.is_empty():
+		frames = [{"layers": {}}]
+	asset["frames"] = frames
+
+	var raw_slots: Variant = asset.get("placed_slots", [])
+	if typeof(raw_slots) != TYPE_ARRAY or not asset.has("placed_slots"):
 		asset["placed_slots"] = []
-	for slot_variant in asset["placed_slots"]:
-		if typeof(slot_variant) != TYPE_DICTIONARY:
+	var placed_slots: Array = asset["placed_slots"]
+	# Slot consumers use typed Dictionaries, so discard malformed entries here
+	# while preserving the original Array instance for existing references.
+	for slot_index in range(placed_slots.size() - 1, -1, -1):
+		if typeof(placed_slots[slot_index]) != TYPE_DICTIONARY:
+			placed_slots.remove_at(slot_index)
 			continue
+	var seen_slot_ids: Dictionary = {}
+	for slot_variant in placed_slots:
 		var slot_data: Dictionary = slot_variant
+		var slot_id: String = str(slot_data.get("id", ""))
+		if slot_id.is_empty() or seen_slot_ids.has(slot_id):
+			slot_id = next_id("pl")
+			while seen_slot_ids.has(slot_id):
+				slot_id = next_id("pl")
+			slot_data["id"] = slot_id
+		seen_slot_ids[slot_id] = true
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
-	var layers: Array = asset["layers"]
-	var frames: Array = asset["frames"]
+	layers = asset["layers"]
+	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
-	for f in frames:
-		var fd: Dictionary = f
+	# Frame IDs are link targets, so imported duplicate IDs must be repaired.
+	# Keep the first occurrence stable; later duplicates receive fresh IDs.
+	var seen_frame_ids: Dictionary = {}
+	for frame_index in range(frames.size()):
+		var fd: Dictionary = frames[frame_index]
+		var frame_id: String = str(fd.get("id", ""))
+		if frame_id.is_empty() or seen_frame_ids.has(frame_id):
+			frame_id = next_id("frame")
+			while seen_frame_ids.has(frame_id):
+				frame_id = next_id("frame")
+			fd["id"] = frame_id
+		seen_frame_ids[frame_id] = true
+		if not fd.has("links") or typeof(fd["links"]) != TYPE_DICTIONARY:
+			fd["links"] = {}
+		fd["duration_ticks"] = clampi(int(fd.get("duration_ticks", 1)), 1, 24)
 		if not fd.has("layers") or typeof(fd["layers"]) != TYPE_DICTIONARY:
 			fd["layers"] = {}
 		var fl: Dictionary = fd["layers"]
+		var frame_links: Dictionary = fd["links"]
+		for remap in layer_id_remaps:
+			var source_id: String = str(remap["source_id"])
+			var target_id: String = str(remap["target_id"])
+			if fl.has(source_id) and not fl.has(target_id) and typeof(fl[source_id]) == TYPE_DICTIONARY:
+				fl[target_id] = (fl[source_id] as Dictionary).duplicate(true)
+			if frame_links.has(source_id) and not frame_links.has(target_id):
+				frame_links[target_id] = frame_links[source_id]
+		fd["links"] = frame_links
 		for l in layers:
 			var lid: String = str((l as Dictionary).get("id", ""))
 			if not lid.is_empty() and (not fl.has(lid) or typeof(fl[lid]) != TYPE_DICTIONARY):
@@ -289,9 +504,10 @@ func _apply_snapshot(snap: Dictionary) -> void:
 		profiles[pid] = data
 		active_profile_id = pid
 		editing_slot = {}
-	active_layer_idx = int(snap.get("layer_idx", 0))
 	var restored_asset: Dictionary = get_active_asset()
 	ensure_frame_layers(restored_asset)
+	var restored_layers: Array = restored_asset.get("layers", [])
+	active_layer_idx = clampi(int(snap.get("layer_idx", 0)), 0, maxi(0, restored_layers.size() - 1))
 	active_frame_idx = clampi(int(snap.get("frame_idx", restored_asset.get("frame_idx", 0))), 0, (restored_asset["frames"] as Array).size() - 1)
 	restored_asset["frame_idx"] = active_frame_idx
 
@@ -559,8 +775,7 @@ func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Im
 		return img
 	var fi: int = posmod(frame_idx, frames.size())
 	var fd: Dictionary = frames[fi]
-	var fl: Dictionary = fd.get("layers", {})
-	var px_map: Dictionary = fl.get(layer_id, {})
+	var px_map: Dictionary = _resolve_cel_map(asset, fi, layer_id)
 	for key in px_map.keys():
 		var parts: PackedStringArray = str(key).split(",")
 		if parts.size() != 2:
@@ -693,50 +908,69 @@ func add_layer() -> void:
 
 func move_layer(idx: int, delta: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	var target: int = idx + delta
-	if target < 0 or target >= layers.size():
+	if delta == 0 or idx < 0 or idx >= layers.size() or target < 0 or target >= layers.size():
 		return
 	push_undo()
-	var tmp: Dictionary = layers[idx]
-	layers[idx] = layers[target]
-	layers[target] = tmp
-	active_layer_idx = target
+	var moved_layer: Dictionary = layers[idx]
+	layers.remove_at(idx)
+	layers.insert(target, moved_layer)
+	if active_layer_idx == idx:
+		active_layer_idx = target
+	elif idx < active_layer_idx and target >= active_layer_idx:
+		active_layer_idx -= 1
+	elif idx > active_layer_idx and target <= active_layer_idx:
+		active_layer_idx += 1
 	save_to_disk()
 	state_changed.emit()
 
 func duplicate_layer(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	if idx < 0 or idx >= layers.size():
 		return
 	push_undo()
 	var src: Dictionary = layers[idx]
-	var src_id: String = str(src["id"])
+	var src_id: String = str(src.get("id", ""))
 	var new_id: String = next_id("layer")
-	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src["name"]), "visible": true})
-	for f in (asset["frames"] as Array):
-		var fl: Dictionary = (f as Dictionary)["layers"]
-		fl[new_id] = (fl.get(src_id, {}) as Dictionary).duplicate(true)
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true})
+	for frame_idx in range((asset.get("frames", []) as Array).size()):
+		var frame: Dictionary = asset["frames"][frame_idx]
+		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
+		var frame_layers: Dictionary = frame.get("layers", {})
+		frame_layers[new_id] = resolved_pixels
+		frame["layers"] = frame_layers
+		var frame_links: Dictionary = frame.get("links", {})
+		frame_links.erase(new_id)
+		frame["links"] = frame_links
 	active_layer_idx = idx
 	save_to_disk()
 	state_changed.emit()
 
 func merge_layer_down(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
-	var layers: Array = asset["layers"]
+	var layers: Array = asset.get("layers", [])
 	if idx < 0 or idx >= layers.size() - 1:
 		return
 	push_undo()
-	var top_id: String = str((layers[idx] as Dictionary)["id"])
-	var bot_id: String = str((layers[idx + 1] as Dictionary)["id"])
-	for f in (asset["frames"] as Array):
-		var fl: Dictionary = (f as Dictionary)["layers"]
-		var top_map: Dictionary = fl.get(top_id, {})
-		var bot_map: Dictionary = fl.get(bot_id, {})
-		for k in top_map.keys():
-			bot_map[k] = top_map[k]
-		fl.erase(top_id)
+	var top_id: String = str((layers[idx] as Dictionary).get("id", ""))
+	var bot_id: String = str((layers[idx + 1] as Dictionary).get("id", ""))
+	var frames: Array = asset.get("frames", [])
+	for frame_idx in range(frames.size()):
+		var frame: Dictionary = frames[frame_idx]
+		var frame_layers: Dictionary = frame.get("layers", {})
+		var bottom_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, bot_id).duplicate(true)
+		var top_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, top_id)
+		for pixel_key in top_pixels.keys():
+			bottom_pixels[pixel_key] = top_pixels[pixel_key]
+		frame_layers[bot_id] = bottom_pixels
+		frame_layers.erase(top_id)
+		frame["layers"] = frame_layers
+		var frame_links: Dictionary = frame.get("links", {})
+		frame_links.erase(top_id)
+		frame_links.erase(bot_id)
+		frame["links"] = frame_links
 	layers.remove_at(idx)
 	active_layer_idx = clampi(idx, 0, layers.size() - 1)
 	save_to_disk()
@@ -750,8 +984,15 @@ func delete_layer(idx: int) -> bool:
 	push_undo()
 	var lid: String = str((layers[idx] as Dictionary)["id"])
 	for f in (asset["frames"] as Array):
-		((f as Dictionary)["layers"] as Dictionary).erase(lid)
+		var frame: Dictionary = f
+		(frame["layers"] as Dictionary).erase(lid)
+		(frame.get("links", {}) as Dictionary).erase(lid)
+	var previous_active_idx: int = active_layer_idx
 	layers.remove_at(idx)
+	if idx < previous_active_idx:
+		active_layer_idx = previous_active_idx - 1
+	elif idx == previous_active_idx:
+		active_layer_idx = mini(idx, layers.size() - 1)
 	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
 	save_to_disk()
 	state_changed.emit()
@@ -763,8 +1004,7 @@ func shift_active_layer(dx: int, dy: int) -> void:
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
 	var lid: String = str(ld["id"])
-	var fd: Dictionary = get_active_frame_dict(asset)
-	var src: Dictionary = fd["layers"][lid]
+	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
 	var moved: Dictionary = {}
 	for k in src.keys():
@@ -775,7 +1015,9 @@ func shift_active_layer(dx: int, dy: int) -> void:
 		var ny: int = int(parts[1]) + dy
 		if nx >= 0 and nx < w and ny >= 0 and ny < h:
 			moved["%d,%d" % [nx, ny]] = src[k]
-	fd["layers"][lid] = moved
+	src.clear()
+	for key in moved.keys():
+		src[key] = moved[key]
 	save_to_disk()
 	state_changed.emit()
 
@@ -785,8 +1027,7 @@ func flip_active_layer(horizontal: bool) -> void:
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
 	var lid: String = str(ld["id"])
-	var fd: Dictionary = get_active_frame_dict(asset)
-	var src: Dictionary = fd["layers"][lid]
+	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
 	var flipped: Dictionary = {}
 	for k in src.keys():
@@ -798,7 +1039,9 @@ func flip_active_layer(horizontal: bool) -> void:
 		var nx: int = (w - 1 - x) if horizontal else x
 		var ny: int = y if horizontal else (h - 1 - y)
 		flipped["%d,%d" % [nx, ny]] = src[k]
-	fd["layers"][lid] = flipped
+	src.clear()
+	for key in flipped.keys():
+		src[key] = flipped[key]
 	save_to_disk()
 	state_changed.emit()
 
@@ -806,9 +1049,19 @@ func add_frame(duplicate_current: bool = false) -> void:
 	var asset: Dictionary = get_active_asset()
 	push_undo()
 	var frames: Array = asset["frames"]
-	var new_f: Dictionary = {"layers": {}}
+	var new_f: Dictionary = {"id": next_id("frame"), "layers": {}, "links": {}}
 	if duplicate_current and active_frame_idx < frames.size():
-		new_f = (frames[active_frame_idx] as Dictionary).duplicate(true)
+		var source_frame_idx: int = active_frame_idx
+		new_f = (frames[source_frame_idx] as Dictionary).duplicate(true)
+		new_f["id"] = next_id("frame")
+		# A duplicated frame is an independent copy, not another linked exposure.
+		var copied_layers: Dictionary = {}
+		for layer_variant in (asset.get("layers", []) as Array):
+			var layer_id: String = str((layer_variant as Dictionary).get("id", ""))
+			if not layer_id.is_empty():
+				copied_layers[layer_id] = _resolve_cel_map(asset, source_frame_idx, layer_id).duplicate(true)
+		new_f["layers"] = copied_layers
+		new_f["links"] = {}
 	frames.insert(active_frame_idx + 1, new_f)
 	ensure_frame_layers(asset)
 	set_active_frame(active_frame_idx + 1, false)
@@ -821,25 +1074,53 @@ func delete_frame(idx: int) -> bool:
 	if frames.size() <= 1 or idx < 0 or idx >= frames.size():
 		return false
 	push_undo()
+	var removed_frame: Dictionary = frames[idx]
+	var removed_id: String = str(removed_frame.get("id", ""))
+	for other_idx in range(frames.size()):
+		if other_idx == idx:
+			continue
+		var other_frame: Dictionary = frames[other_idx]
+		var links: Dictionary = other_frame.get("links", {})
+		for layer_id_variant in links.keys():
+			if str(links[layer_id_variant]) == removed_id:
+				var materialized: Dictionary = _resolve_cel_map(asset, other_idx, str(layer_id_variant)).duplicate(true)
+				links.erase(layer_id_variant)
+				var other_layers: Dictionary = other_frame.get("layers", {})
+				other_layers[str(layer_id_variant)] = materialized
+				other_frame["layers"] = other_layers
+			other_frame["links"] = links
+	var previous_active_idx: int = active_frame_idx
 	frames.remove_at(idx)
+	if idx < previous_active_idx:
+		active_frame_idx = previous_active_idx - 1
+	elif idx == previous_active_idx:
+		active_frame_idx = mini(idx, frames.size() - 1)
 	set_active_frame(active_frame_idx, false)
 	save_to_disk()
 	state_changed.emit()
 	return true
 
-func move_frame(idx: int, delta: int) -> void:
+func move_frame(idx: int, delta: int) -> bool:
 	var asset: Dictionary = get_active_asset()
-	var frames: Array = asset["frames"]
+	var frames: Array = asset.get("frames", [])
 	var target: int = idx + delta
-	if target < 0 or target >= frames.size():
-		return
+	if delta == 0 or idx < 0 or idx >= frames.size() or target < 0 or target >= frames.size():
+		return false
 	push_undo()
-	var tmp: Dictionary = frames[idx]
-	frames[idx] = frames[target]
-	frames[target] = tmp
-	set_active_frame(target, false)
+	var moved_frame: Dictionary = frames[idx]
+	frames.remove_at(idx)
+	frames.insert(target, moved_frame)
+	# Keep the same frame selected, even when another frame is moved across it.
+	if active_frame_idx == idx:
+		active_frame_idx = target
+	elif idx < active_frame_idx and target >= active_frame_idx:
+		active_frame_idx -= 1
+	elif idx > active_frame_idx and target <= active_frame_idx:
+		active_frame_idx += 1
+	asset["frame_idx"] = active_frame_idx
 	save_to_disk()
 	state_changed.emit()
+	return true
 
 func rename_layer(idx: int, new_name: String) -> void:
 	var asset: Dictionary = get_active_asset()

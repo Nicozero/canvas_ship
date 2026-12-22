@@ -72,6 +72,9 @@ var _obj_bar_lbl: Label
 # Frame strip
 var _frame_play_btn: Button
 var _frame_scroll_box: HBoxContainer
+var _frame_scroll: ScrollContainer
+var _frame_buttons: Array[Button] = []
+var _frame_button_labels: Array[String] = []
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -303,9 +306,15 @@ func _build_canvas_host(parent: Control) -> void:
 	p_vb.add_theme_constant_override("separation", 3)
 	_preview_card.add_child(p_vb)
 
+	var preview_controls: HBoxContainer = HBoxContainer.new()
+	preview_controls.add_theme_constant_override("separation", 3)
+	p_vb.add_child(preview_controls)
+
 	_preview_toggle_btn = Button.new()
 	_preview_toggle_btn.text = "LIVE ▾"
-	_preview_toggle_btn.custom_minimum_size = Vector2(78, 22)
+	_preview_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_toggle_btn.custom_minimum_size = Vector2(58, 22)
+	_preview_toggle_btn.tooltip_text = "Collapse or expand the animated preview"
 	ThemeFactory.style_button(_preview_toggle_btn, false, ThemeFactory.ACCENT, 10, 4, 2)
 	_preview_toggle_btn.pressed.connect(func() -> void:
 		_preview_collapsed = not _preview_collapsed
@@ -313,7 +322,19 @@ func _build_canvas_host(parent: Control) -> void:
 		_preview_card.offset_bottom = 44 if _preview_collapsed else 112
 		_refresh_preview_texture()
 	)
-	p_vb.add_child(_preview_toggle_btn)
+	preview_controls.add_child(_preview_toggle_btn)
+
+	var preview_sync_btn: Button = Button.new()
+	preview_sync_btn.text = "↺"
+	preview_sync_btn.custom_minimum_size = Vector2(28, 22)
+	preview_sync_btn.tooltip_text = "Restart preview from the selected frame"
+	ThemeFactory.style_button(preview_sync_btn, false, ThemeFactory.ACCENT, 12, 2, 2)
+	preview_sync_btn.pressed.connect(func() -> void:
+		_preview_frame = state.active_frame_idx
+		_preview_accum = 0.0
+		_refresh_preview_texture()
+	)
+	preview_controls.add_child(preview_sync_btn)
 
 	_preview_tex = TextureRect.new()
 	_preview_tex.custom_minimum_size = Vector2(68, 68)
@@ -408,15 +429,15 @@ func _build_side_panel(parent: Control) -> void:
 	_bind_btn(_frame_play_btn, "Play Frames", "Step through your real pixel frames at the selected FPS.", _toggle_anim_play)
 	f_row.add_child(_frame_play_btn)
 
-	var f_scroll: ScrollContainer = ScrollContainer.new()
-	f_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	f_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	f_scroll.custom_minimum_size = Vector2(0, 44)
-	f_row.add_child(f_scroll)
+	_frame_scroll = ScrollContainer.new()
+	_frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_frame_scroll.custom_minimum_size = Vector2(0, 82)
+	f_row.add_child(_frame_scroll)
 
 	_frame_scroll_box = HBoxContainer.new()
 	_frame_scroll_box.add_theme_constant_override("separation", 4)
-	f_scroll.add_child(_frame_scroll_box)
+	_frame_scroll.add_child(_frame_scroll_box)
 
 	_frame_add_btn = Button.new()
 	_frame_add_btn.text = "+"
@@ -536,20 +557,35 @@ func _process(delta: float) -> void:
 	var fps: float = maxf(1.0, float(asset.get("fps", 8)))
 	var step_s: float = 1.0 / fps
 
+	if frames.is_empty():
+		_preview_frame = 0
+	else:
+		_preview_frame = posmod(_preview_frame, frames.size())
+
 	if _preview_open and frames.size() > 1:
 		_preview_accum += delta
-		if _preview_accum >= step_s:
-			_preview_accum = 0.0
-			_preview_frame = (_preview_frame + 1) % frames.size()
+		var preview_advanced: bool = false
+		var preview_guard: int = 0
+		while _preview_accum >= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame])) and preview_guard < 512:
+			_preview_accum -= step_s * float(state.get_frame_exposure_ticks(frames[_preview_frame]))
+			_preview_frame = posmod(_preview_frame + 1, frames.size())
+			preview_advanced = true
+			preview_guard += 1
+		if preview_advanced:
 			_refresh_preview_texture()
 
 	if _anim_playing and frames.size() > 1:
 		_anim_accum += delta
-		if _anim_accum >= step_s:
-			_anim_accum = 0.0
+		var animation_advanced: bool = false
+		var animation_guard: int = 0
+		while _anim_accum >= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx])) and animation_guard < 512:
+			_anim_accum -= step_s * float(state.get_frame_exposure_ticks(frames[state.active_frame_idx]))
 			state.set_active_frame((state.active_frame_idx + 1) % frames.size(), false)
+			animation_advanced = true
+			animation_guard += 1
+		if animation_advanced:
 			_pixel_canvas.refresh_textures()
-			_rebuild_frame_strip()
+			_update_frame_strip_selection()
 
 func _sync_all() -> void:
 	var asset: Dictionary = state.get_active_asset()
@@ -592,23 +628,72 @@ func _sync_radials() -> void:
 func _rebuild_frame_strip() -> void:
 	for c in _frame_scroll_box.get_children():
 		c.queue_free()
+	_frame_buttons.clear()
+	_frame_button_labels.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	_frame_play_btn.text = "⏸" if _anim_playing else "▶"
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
+	var active_layer: Dictionary = state.get_active_layer_dict(asset)
+	var active_layer_id: String = str(active_layer.get("id", ""))
+	var active_layer_name: String = str(active_layer.get("name", "Layer"))
 	for i in range(frames.size()):
-		var fb: Button = Button.new()
-		fb.text = "F%d" % (i + 1)
-		fb.custom_minimum_size = Vector2(46, 40)
+		var frame_data: Dictionary = frames[i]
+		var frame_links: Dictionary = frame_data.get("links", {})
+		var source_id: String = str(frame_links.get(active_layer_id, ""))
+		var source_idx: int = state._find_frame_index(asset, source_id) if not source_id.is_empty() else -1
+		var linked_mark: String = " ↗%d" % (source_idx + 1) if source_idx >= 0 else (" ↗?" if not source_id.is_empty() else "")
+		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
+		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
-		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 13, 6, 4)
+
+		# Show the actual composite frame so artists can identify poses at a glance.
+		var frame_item: VBoxContainer = VBoxContainer.new()
+		frame_item.custom_minimum_size = Vector2(76, 0)
+		frame_item.add_theme_constant_override("separation", 2)
+		_frame_scroll_box.add_child(frame_item)
+
+		var thumbnail: TextureRect = TextureRect.new()
+		thumbnail.custom_minimum_size = Vector2(68, 48)
+		thumbnail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		thumbnail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var frame_image: Image = state.render_asset_frame_image(asset, i)
+		if frame_image != null and not frame_image.is_empty():
+			thumbnail.texture = ImageTexture.create_from_image(frame_image)
+		frame_item.add_child(thumbnail)
+
+		var fb: Button = Button.new()
+		var frame_label: String = "F%d%s%s" % [i + 1, exposure_mark, linked_mark]
+		fb.text = "%s%s" % ["▶ " if is_act else "", frame_label]
+		_frame_buttons.append(fb)
+		_frame_button_labels.append(frame_label)
+		var cel_description: String = "linked to Frame %d" % (source_idx + 1) if source_idx >= 0 else ("has an unresolved link" if not source_id.is_empty() else "independent")
+		fb.tooltip_text = "Frame %d · %s · %s" % [i + 1, active_layer_name, cel_description]
+		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
+		fb.tooltip_text += " · %.3fs" % frame_seconds
+		if exposure_ticks > 1:
+			fb.tooltip_text += " (%d exposure ticks)" % exposure_ticks
+		fb.custom_minimum_size = Vector2(76, 28)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
 		fb.pressed.connect(func() -> void:
-			_anim_playing = false
-			state.set_active_frame(i)
-			_pixel_canvas.refresh_textures()
-			_rebuild_frame_strip()
+			_select_frame_for_edit(i)
 		)
-		_frame_scroll_box.add_child(fb)
+		frame_item.add_child(fb)
+
+	# Keep the active frame visible after adding, switching, or reordering frames.
+	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
+		_frame_scroll.call_deferred("ensure_control_visible", _frame_buttons[state.active_frame_idx])
+
+func _update_frame_strip_selection() -> void:
+	for i in range(_frame_buttons.size()):
+		var fb: Button = _frame_buttons[i]
+		var is_active: bool = (i == state.active_frame_idx)
+		fb.text = "%s%s" % ["▶ " if is_active else "", _frame_button_labels[i]]
+		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
 
 func _rebuild_inspector() -> void:
 	ThemeFactory.style_button(_tab_layers_btn, _inspector_tab == "layers", ThemeFactory.ACCENT, 14)
@@ -648,11 +733,10 @@ func _build_layers_list() -> void:
 		eye_b.custom_minimum_size = Vector2(40, 38)
 		ThemeFactory.style_button(eye_b, vis, ThemeFactory.ACCENT, 13, 2, 2)
 		eye_b.pressed.connect(func() -> void:
+			state.push_undo()
 			ld["visible"] = not bool(ld.get("visible", true))
 			state.save_to_disk()
-			_pixel_canvas.refresh_textures()
-			_refresh_preview_texture()
-			_rebuild_inspector()
+			state.state_changed.emit()
 		)
 		hb.add_child(eye_b)
 
@@ -664,9 +748,21 @@ func _build_layers_list() -> void:
 		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		sel_b.pressed.connect(func() -> void:
 			state.active_layer_idx = i
+			_rebuild_frame_strip()
 			_rebuild_inspector()
 		)
 		hb.add_child(sel_b)
+
+		var link_b: Button = Button.new()
+		var active_frame: int = state.active_frame_idx
+		var layer_id: String = str(ld.get("id", ""))
+		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
+		link_b.text = "↗" if cel_linked else "⛓"
+		link_b.tooltip_text = "Choose the source frame for this layer cel"
+		link_b.custom_minimum_size = Vector2(36, 38)
+		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 13, 2, 2)
+		link_b.pressed.connect(func() -> void: _open_layer_cel_link_menu(link_b, i))
+		hb.add_child(link_b)
 
 		var up_b: Button = Button.new()
 		up_b.text = "▲"
@@ -690,6 +786,51 @@ func _build_layers_list() -> void:
 		ThemeFactory.style_button(more_b, false, ThemeFactory.ACCENT, 15, 2, 2)
 		more_b.pressed.connect(func() -> void: _open_layer_menu(more_b, i))
 		hb.add_child(more_b)
+
+func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	var frames: Array = asset.get("frames", [])
+	if layer_idx < 0 or layer_idx >= layers.size() or state.active_frame_idx < 0 or state.active_frame_idx >= frames.size():
+		return
+	state.active_layer_idx = layer_idx
+	var layer_id: String = str((layers[layer_idx] as Dictionary).get("id", ""))
+	var active_frame: int = state.active_frame_idx
+	var active_data: Dictionary = frames[active_frame]
+	var active_links: Dictionary = active_data.get("links", {})
+	var linked_source_id: String = str(active_links.get(layer_id, ""))
+	var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if not linked_source_id.is_empty() else -1
+	var entries: Array = [
+		{"type": "header", "label": "Layer Cel · Frame %d" % (active_frame + 1)},
+	]
+	for source_idx in range(frames.size()):
+		if source_idx == active_frame:
+			continue
+		var source_frame: Dictionary = frames[source_idx]
+		var source_label: String = "Frame %d" % (source_idx + 1)
+		if source_idx == linked_source_idx:
+			source_label += "  ✓ LINKED"
+		entries.append({
+			"label": source_label,
+			"active": source_idx == linked_source_idx,
+			"disabled": source_idx == linked_source_idx,
+			"callback": func() -> void:
+				state.active_layer_idx = layer_idx
+				if state.link_active_cel_to_frame(source_idx):
+					_show_toast("Layer cel linked to frame %d." % (source_idx + 1))
+				else:
+					_show_toast("Could not link this cel.")
+		})
+	entries.append({"type": "divider"})
+	entries.append({
+		"label": "Unlink Cel · Keep Pixels",
+		"disabled": linked_source_idx < 0,
+		"callback": func() -> void:
+			state.active_layer_idx = layer_idx
+			if state.unlink_active_cel():
+				_show_toast("Layer cel is now independent.")
+	})
+	ctx_menu.open_menu(anchor.get_global_rect().position, entries)
 
 func _build_slots_list() -> void:
 	# Rich single-tap Slot cards: thumbnail + label + placed count, opens Slot Browser directly!
@@ -831,6 +972,9 @@ func _open_profile_menu() -> void:
 		var cb_select_profile: Callable = func() -> void:
 			if state.activate_profile(p_id_str):
 				_anim_playing = false
+				_anim_accum = 0.0
+				_preview_frame = state.active_frame_idx
+				_preview_accum = 0.0
 				_sync_all()
 		entries.append({
 			"label": "%s  (%dx%d)" % [str(p.get("name", p_id_str)), int(p.get("width", 32)), int(p.get("height", 32))],
@@ -923,7 +1067,10 @@ func _open_top_menu() -> void:
 func _open_frame_menu() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
-	var fi: int = state.active_frame_idx
+	if frames.is_empty():
+		return
+	var fi: int = clampi(state.active_frame_idx, 0, frames.size() - 1)
+	state.active_frame_idx = fi
 	var cb_fps: Callable = func(d: int) -> void:
 		asset["fps"] = clampi(int(asset.get("fps", 8)) + d, 1, 24)
 		state.save_to_disk()
@@ -932,23 +1079,51 @@ func _open_frame_menu() -> void:
 		state.onion_skin = not state.onion_skin
 		state.save_to_disk()
 		_sync_all()
+	var cb_exposure: Callable = func(d: int) -> void:
+		var current_ticks: int = state.get_frame_exposure_ticks(frames[fi])
+		if state.set_active_frame_exposure_ticks(current_ticks + d):
+			_show_toast("Frame %d exposure: %d ticks" % [fi + 1, state.get_frame_exposure_ticks(frames[fi])])
 	var cb_copy: Callable = func() -> void:
-		var source_frame: Dictionary = state.get_active_frame_dict(asset)
-		state.clipboard_frame = {"layers": (source_frame.get("layers", {}) as Dictionary).duplicate(true)}
+		var copied_layers: Dictionary = {}
+		for layer_variant in asset.get("layers", []):
+			var layer: Dictionary = layer_variant
+			var layer_id: String = str(layer.get("id", ""))
+			copied_layers[layer_id] = state._resolve_cel_map(asset, fi, layer_id).duplicate(true)
+		state.clipboard_frame = {
+			"layers": copied_layers,
+			"duration_ticks": state.get_frame_exposure_ticks(frames[fi])
+		}
 		_show_toast("Frame copied.")
 	var cb_paste: Callable = func() -> void:
+		var current_frames: Array = asset.get("frames", [])
+		if current_frames.is_empty():
+			return
+		var target_index: int = clampi(fi, 0, current_frames.size() - 1)
 		state.push_undo()
-		var target_frame: Dictionary = asset["frames"][fi]
+		var target_frame: Dictionary = current_frames[target_index]
 		target_frame["layers"] = (state.clipboard_frame.get("layers", {}) as Dictionary).duplicate(true)
+		target_frame["links"] = {}
+		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
 		state.ensure_frame_layers(asset)
 		state.save_to_disk()
 		state.state_changed.emit()
+	var cb_link_previous: Callable = func() -> void:
+		if state.link_active_cel_to_frame(fi - 1):
+			_show_toast("Layer cel linked to previous frame.")
+		else:
+			_show_toast("Could not link this cel.")
+	var cb_unlink: Callable = func() -> void:
+		if state.unlink_active_cel():
+			_show_toast("Cel is now independent.")
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
+		{"type": "stepper", "label": "Exposure (ticks)", "display": str(state.get_frame_exposure_ticks(frames[fi])), "callback": cb_exposure},
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
+		{"label": "Link Active Layer to Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
+		{"label": "Unlink Active Layer Cel", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},
@@ -1117,11 +1292,8 @@ func _on_radial_tool_action(tool_id: String) -> void:
 		"prev_frame", "next_frame":
 			var frames: Array = state.get_active_asset().get("frames", [])
 			if frames.size() > 1:
-				_anim_playing = false
 				var step: int = -1 if tool_id == "prev_frame" else 1
-				state.set_active_frame(posmod(state.active_frame_idx + step, frames.size()))
-				_pixel_canvas.refresh_textures()
-				_rebuild_frame_strip()
+				_select_frame_for_edit(posmod(state.active_frame_idx + step, frames.size()))
 			return
 		"play_pause":
 			_toggle_anim_play()
@@ -1186,8 +1358,26 @@ func _on_template_loaded() -> void:
 	_show_toast("Ship template loaded.")
 	_sync_all()
 
+func _select_frame_for_edit(frame_index: int) -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return
+	var selected_index: int = clampi(frame_index, 0, frames.size() - 1)
+	_anim_playing = false
+	_anim_accum = 0.0
+	_preview_frame = selected_index
+	_preview_accum = 0.0
+	state.set_active_frame(selected_index)
+	_pixel_canvas.refresh_textures()
+	_refresh_preview_texture()
+	_rebuild_frame_strip()
+
 func _toggle_anim_play() -> void:
 	_anim_playing = not _anim_playing
+	# Start each playback session on a clean frame boundary; a leftover
+	# accumulator can otherwise skip the first frame after resuming.
+	_anim_accum = 0.0
 	if not _anim_playing:
 		state.save_to_disk()
 	_rebuild_frame_strip()
