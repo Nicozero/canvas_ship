@@ -454,15 +454,44 @@ func _render_active_frame(asset: RefCounted) -> void:
 func _on_undo_pressed() -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("undo", asset)):
-		_refresh_ui(true)
+		if not _reconcile_session_selection(asset):
+			_refresh_ui(true)
 		document_changed.emit()
 
 
 func _on_redo_pressed() -> void:
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if history != null and asset != null and bool(history.call("redo", asset)):
-		_refresh_ui(true)
+		if not _reconcile_session_selection(asset):
+			_refresh_ui(true)
 		document_changed.emit()
+
+
+## Timeline undo can remove the selected frame/layer; restore a valid selection before drawing.
+func _reconcile_session_selection(asset: RefCounted) -> bool:
+	var selection_changed: bool = false
+	var frames: Array = asset.get("frames")
+	var active_frame_id: String = str(session.get("active_frame_id"))
+	var frame_exists: bool = false
+	for frame in frames:
+		if str((frame as Object).get("id")) == active_frame_id:
+			frame_exists = true
+			break
+	if not frame_exists and not frames.is_empty():
+		session.call("select_frame", str((frames[0] as Object).get("id")))
+		selection_changed = true
+
+	var layers: Array = asset.get("layers")
+	var active_layer_id: String = str(session.get("active_layer_id"))
+	var layer_exists: bool = false
+	for layer in layers:
+		if str((layer as Object).get("id")) == active_layer_id:
+			layer_exists = true
+			break
+	if not layer_exists and not layers.is_empty():
+		session.call("select_layer", str((layers[0] as Object).get("id")))
+		selection_changed = true
+	return selection_changed
 
 
 func _on_tool_pressed(tool_id: String) -> void:
