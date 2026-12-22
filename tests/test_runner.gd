@@ -1738,13 +1738,13 @@ func test_incremental_frame_pixel_composite_matches_full_render() -> bool:
 	var top: Dictionary = state.get_active_layer_dict(asset)
 	var top_id: String = str(top.get("id", ""))
 	var top_pixels: Dictionary = state._resolve_cel_map(asset, 0, top_id)
-	top_pixels["3,3"] = "#80ff0000"
+	top_pixels["3,3"] = "#ff000080"
 	top_pixels["4,4"] = "#ffffffff"
 	state.set_layer_opacity(top_id, 0.65)
 	for blend_mode in ["normal", "multiply", "screen", "add"]:
 		state.set_layer_blend_mode(top_id, blend_mode)
 		var incremental: Image = state.render_asset_frame_image(asset, 0, false)
-		top_pixels["3,3"] = "#40ff00ff"
+		top_pixels["3,3"] = "#ff00ff40"
 		top_pixels.erase("4,4")
 		var changed_points: Array[Vector2i] = [Vector2i(3, 3), Vector2i(4, 4), Vector2i(-1, 0)]
 		state.update_asset_frame_pixels(asset, 0, incremental, changed_points)
