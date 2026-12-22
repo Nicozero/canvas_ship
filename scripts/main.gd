@@ -305,9 +305,10 @@ func _record_button_action_duration(elapsed_ms: float) -> void:
 	_perf_max_button_action_ms = maxf(_perf_max_button_action_ms, elapsed_ms)
 
 func _record_perf_domain(domain_name: String, started_usec: int) -> void:
+	var elapsed_ms: float = float(Time.get_ticks_usec() - started_usec) / 1000.0
+	_startup_phase_timings[domain_name] = elapsed_ms
 	if _performance_overlay == null:
 		return
-	var elapsed_ms: float = float(Time.get_ticks_usec() - started_usec) / 1000.0
 	_perf_domain_counts[domain_name] = int(_perf_domain_counts.get(domain_name, 0)) + 1
 	_perf_domain_last_ms[domain_name] = elapsed_ms
 	_perf_domain_max_ms[domain_name] = maxf(float(_perf_domain_max_ms.get(domain_name, 0.0)), elapsed_ms)
