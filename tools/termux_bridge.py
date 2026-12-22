@@ -112,21 +112,13 @@ def run_process(args: list[str], cwd: Path | None = None, timeout: int = 180) ->
 
 
 def command_device_info(_: dict[str, Any]) -> tuple[int, str]:
-    model = subprocess.run(["getprop", "ro.product.model"], text=True, capture_output=True).stdout.strip() if shutil.which("getprop") else platform.machine()
-    android = subprocess.run(["getprop", "ro.build.version.release"], text=True, capture_output=True).stdout.strip() if shutil.which("getprop") else "unknown"
-    return 0, "\n".join([
-        f"Device model: {model or 'unknown'}",
-        f"Android release: {android or 'unknown'}",
+    return 0, "\\n".join([
+        f"Platform: {platform.platform()}",
+        f"System: {platform.system()} {platform.release()}",
         f"Architecture: {platform.machine()}",
         f"Python: {platform.python_version()}",
         f"Termux prefix: {os.environ.get('PREFIX', 'unknown')}",
     ])
-
-
-def command_battery(_: dict[str, Any]) -> tuple[int, str]:
-    if not shutil.which("termux-battery-status"):
-        return 127, "termux-battery-status is unavailable. Install the Termux:API app and run: pkg install termux-api"
-    return run_process(["termux-battery-status"], timeout=20)
 
 
 def command_repo_status(config: dict[str, Any]) -> tuple[int, str]:
@@ -166,7 +158,6 @@ def command_test_suite(config: dict[str, Any]) -> tuple[int, str]:
 
 COMMANDS = {
     "device_info": command_device_info,
-    "battery": command_battery,
     "repo_status": command_repo_status,
     "godot_version": command_godot_version,
     "test_suite": command_test_suite,
