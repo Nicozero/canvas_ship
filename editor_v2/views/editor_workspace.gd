@@ -630,6 +630,8 @@ func _build_workspace() -> void:
 	_mounted_component_override_button.pressed.connect(_on_mounted_component_override_pressed)
 	_mounted_component_inspector.add_child(_mounted_component_override_button)
 
+	var mounted_separator: HSeparator = HSeparator.new()
+	side_column.add_child(mounted_separator)
 	var layer_heading: HBoxContainer = HBoxContainer.new()
 	layer_heading.add_theme_constant_override("separation", 4)
 	side_column.add_child(layer_heading)
