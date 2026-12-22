@@ -145,3 +145,10 @@ The vertical slice is a headless foundation test, not a replacement editor UI or
 `editor_v2/services/project_compositor.gd` renders mounted instances in two passes: back components, the profile's pixel layers, then front components. It resolves instance overrides before shared library assets, maps component frames using sync/hold/reverse modes, and applies the production rotation, horizontal mirror, anchor, clipping, and alpha-blend behavior.
 
 Nested component attachments are not recursive in this first pass. The compositor's parity test uses the production renderer as an oracle for mounted components, including an edited instance override and multiple transforms/z-orders.
+
+
+## First workspace view
+
+`editor_v2/views/editor_workspace.tscn` is an isolated Control-based workspace shell. It binds an EditorSession and CommandHistory, presents the canvas preview, tool buttons, layer list, frame strip, and immediate undo/redo actions. It does not yet replace `scenes/main.tscn` or implement canvas pointer drawing.
+
+The view rebuilds frame/layer controls only when their stable-ID structure changes and rerenders pixels only when the active profile/frame changes or a command completes. UI controls use touch-sized buttons and keyboard/gamepad focus. `tests/editor_v2_workspace_smoke.gd` checks portrait and landscape geometry plus action routing.

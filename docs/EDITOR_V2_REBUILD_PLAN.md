@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 asset and project foundation is CI-verified: typed asset graph, six-fixture DTO adapter, transactional draw/timeline commands, bounded undo/redo, backup recovery, pixel and mounted-component compositor parity, and a create/draw/timeline/undo/redo/save/reload/PNG vertical slice. Project profiles, libraries, shared component sources, and instance overrides are modeled. The current batch adds transient EditorSession ownership and complete project save/reload. Next, build the first workspace view against the new session and commands, then validate real pointer delivery, layout, and latency before cutover. The production UI and state model remain untouched.
+Phase 1 asset/project foundation and transient EditorSession are CI-verified. The current batch builds an isolated responsive Editor v2 workspace shell with frame/layer/tool selection, immediate undo/redo actions, and canvas preview. It is validated at 720×1280 and 1280×720 before any main-menu cutover. Next, add real pointer/touch drawing gestures and verify input-to-visible-frame latency; the production editor remains untouched.

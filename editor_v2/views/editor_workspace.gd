@@ -1,0 +1,427 @@
+extends Control
+## First Editor v2 workspace shell. Controls are created once; only timeline structure
+## rebuilds when stable frame/layer IDs change. Document pixels rerender only on frame changes
+## or explicit command completion, not on zoom, pan, or tool selection.
+
+signal document_changed
+
+const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
+
+const TOOL_DEFINITIONS: Array[Dictionary] = [
+	{"id": "brush", "label": "Draw"},
+	{"id": "erase", "label": "Erase"},
+	{"id": "fill", "label": "Fill"},
+	{"id": "pick", "label": "Pick"},
+]
+
+var session: RefCounted
+var history: RefCounted
+var _compositor: RefCounted = AssetCompositorScript.new()
+
+var _root_vbox: VBoxContainer
+var _header_panel: PanelContainer
+var _toolbar_panel: PanelContainer
+var _workspace: BoxContainer
+var _canvas_panel: PanelContainer
+var _side_panel: PanelContainer
+var _timeline_panel: PanelContainer
+var _canvas_texture: TextureRect
+var _canvas_placeholder: Label
+var _status_label: Label
+var _frame_row: HBoxContainer
+var _layer_list: VBoxContainer
+var _undo_button: Button
+var _redo_button: Button
+var _profile_label: Label
+
+var _tool_buttons: Dictionary = {}
+var _frame_buttons: Dictionary = {}
+var _layer_buttons: Dictionary = {}
+var _frame_signature: String = ""
+var _layer_signature: String = ""
+var _last_render_key: String = ""
+var _session_changed_callable: Callable
+
+
+func _ready() -> void:
+	theme = ThemeFactory.make_app_theme()
+	_build_ui()
+	resized.connect(_apply_responsive_layout)
+	_apply_responsive_layout()
+
+
+func bind(editor_session: RefCounted, command_history: RefCounted) -> bool:
+	if editor_session == null or editor_session.call("get_active_asset") == null:
+		return false
+	if session != null and _session_changed_callable.is_valid() and session.is_connected("changed", _session_changed_callable):
+		session.disconnect("changed", _session_changed_callable)
+	session = editor_session
+	history = command_history
+	_session_changed_callable = Callable(self, "_on_session_changed")
+	session.connect("changed", _session_changed_callable)
+	_refresh_ui(true)
+	var brush_button: Button = get_tool_button("brush")
+	if brush_button != null:
+		brush_button.grab_focus()
+	return true
+
+
+func refresh_document() -> void:
+	_refresh_ui(true)
+
+
+func get_undo_button() -> Button:
+	return _undo_button
+
+
+func get_redo_button() -> Button:
+	return _redo_button
+
+
+func get_tool_button(tool_id: String) -> Button:
+	return _tool_buttons.get(tool_id) as Button
+
+
+func get_frame_button(frame_id: String) -> Button:
+	return _frame_buttons.get(frame_id) as Button
+
+
+func get_layer_button(layer_id: String) -> Button:
+	return _layer_buttons.get(layer_id) as Button
+
+
+func get_workspace() -> BoxContainer:
+	return _workspace
+
+
+func get_canvas_panel() -> PanelContainer:
+	return _canvas_panel
+
+
+func get_side_panel() -> PanelContainer:
+	return _side_panel
+
+
+func get_timeline_panel() -> PanelContainer:
+	return _timeline_panel
+
+
+func get_header_panel() -> PanelContainer:
+	return _header_panel
+
+
+func get_toolbar_panel() -> PanelContainer:
+	return _toolbar_panel
+
+
+func _build_ui() -> void:
+	var background: ColorRect = ColorRect.new()
+	background.color = ThemeFactory.BG_ROOT
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	add_child(margin)
+
+	_root_vbox = VBoxContainer.new()
+	_root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root_vbox.add_theme_constant_override("separation", 6)
+	margin.add_child(_root_vbox)
+
+	_build_header()
+	_build_toolbar()
+	_build_workspace()
+	_build_timeline()
+
+
+func _build_header() -> void:
+	_header_panel = PanelContainer.new()
+	_header_panel.custom_minimum_size = Vector2(0, 54)
+	ThemeFactory.style_panel(_header_panel, ThemeFactory.BG_PANEL)
+	_root_vbox.add_child(_header_panel)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	_header_panel.add_child(row)
+	_profile_label = ThemeFactory.make_label("DANKYANZ / EDITOR V2", 15, ThemeFactory.ACCENT)
+	_profile_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_profile_label)
+
+	_undo_button = _make_button("Undo", Vector2(68, 44))
+	_undo_button.pressed.connect(_on_undo_pressed)
+	row.add_child(_undo_button)
+	_redo_button = _make_button("Redo", Vector2(68, 44))
+	_redo_button.pressed.connect(_on_redo_pressed)
+	row.add_child(_redo_button)
+
+
+func _build_toolbar() -> void:
+	_toolbar_panel = PanelContainer.new()
+	_toolbar_panel.custom_minimum_size = Vector2(0, 50)
+	ThemeFactory.style_panel(_toolbar_panel, ThemeFactory.BG_PANEL)
+	_root_vbox.add_child(_toolbar_panel)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	_toolbar_panel.add_child(row)
+	for definition in TOOL_DEFINITIONS:
+		var tool_id: String = str(definition["id"])
+		var button: Button = _make_button(str(definition["label"]), Vector2(76, 44))
+		button.toggle_mode = true
+		button.pressed.connect(_on_tool_pressed.bind(tool_id))
+		row.add_child(button)
+		_tool_buttons[tool_id] = button
+
+
+func _build_workspace() -> void:
+	_workspace = BoxContainer.new()
+	_workspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_workspace.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_workspace.add_theme_constant_override("separation", 6)
+	_root_vbox.add_child(_workspace)
+
+	_canvas_panel = PanelContainer.new()
+	_canvas_panel.custom_minimum_size = Vector2(180, 180)
+	_canvas_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ThemeFactory.style_panel(_canvas_panel, ThemeFactory.BG_INPUT, ThemeFactory.BORDER_BRIGHT)
+	_workspace.add_child(_canvas_panel)
+
+	var canvas_center: CenterContainer = CenterContainer.new()
+	canvas_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_panel.add_child(canvas_center)
+	_canvas_texture = TextureRect.new()
+	_canvas_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_canvas_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_canvas_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_canvas_texture.custom_minimum_size = Vector2(128, 128)
+	_canvas_texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas_center.add_child(_canvas_texture)
+	_canvas_placeholder = ThemeFactory.make_label("CREATE OR OPEN A SHIP", 14, ThemeFactory.TEXT_MUTED)
+	_canvas_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_canvas_placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	canvas_center.add_child(_canvas_placeholder)
+
+	_side_panel = PanelContainer.new()
+	_side_panel.custom_minimum_size = Vector2(224, 180)
+	_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	ThemeFactory.style_panel(_side_panel, ThemeFactory.BG_PANEL)
+	_workspace.add_child(_side_panel)
+
+	var side_column: VBoxContainer = VBoxContainer.new()
+	side_column.add_theme_constant_override("separation", 6)
+	_side_panel.add_child(side_column)
+	var side_title: Label = ThemeFactory.make_label("LAYERS", 12, ThemeFactory.TEXT_DIM)
+	side_column.add_child(side_title)
+	var layer_scroll: ScrollContainer = ScrollContainer.new()
+	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	layer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side_column.add_child(layer_scroll)
+	_layer_list = VBoxContainer.new()
+	_layer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_list.add_theme_constant_override("separation", 4)
+	layer_scroll.add_child(_layer_list)
+
+
+func _build_timeline() -> void:
+	_timeline_panel = PanelContainer.new()
+	_timeline_panel.custom_minimum_size = Vector2(0, 164)
+	ThemeFactory.style_panel(_timeline_panel, ThemeFactory.BG_PANEL)
+	_root_vbox.add_child(_timeline_panel)
+
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	_timeline_panel.add_child(column)
+	var heading: HBoxContainer = HBoxContainer.new()
+	column.add_child(heading)
+	heading.add_child(ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM))
+	_status_label = ThemeFactory.make_label("No project", 11, ThemeFactory.TEXT_MUTED)
+	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	heading.add_child(_status_label)
+
+	var frame_scroll: ScrollContainer = ScrollContainer.new()
+	frame_scroll.custom_minimum_size = Vector2(0, 92)
+	frame_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	frame_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(frame_scroll)
+	_frame_row = HBoxContainer.new()
+	_frame_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_frame_row.add_theme_constant_override("separation", 5)
+	frame_scroll.add_child(_frame_row)
+
+
+func _make_button(label: String, minimum_size: Vector2) -> Button:
+	var button: Button = Button.new()
+	button.text = label
+	button.custom_minimum_size = minimum_size
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	button.focus_mode = Control.FOCUS_ALL
+	ThemeFactory.style_button(button, false, ThemeFactory.ACCENT, 12, 8, 4)
+	button.focus_mode = Control.FOCUS_ALL
+	return button
+
+
+func _apply_responsive_layout() -> void:
+	if _workspace == null:
+		return
+	var portrait: bool = size.y > size.x
+	_workspace.vertical = portrait
+	if portrait:
+		_side_panel.custom_minimum_size = Vector2(0, 208)
+	else:
+		_side_panel.custom_minimum_size = Vector2(224, 0)
+
+
+func _on_session_changed() -> void:
+	_refresh_ui(false)
+
+
+func _refresh_ui(force_canvas: bool) -> void:
+	if session == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	_profile_label.text = "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
+	_ensure_frame_buttons(asset)
+	_ensure_layer_buttons(asset)
+	_update_button_selection()
+	_undo_button.disabled = history == null or not bool(history.call("can_undo"))
+	_redo_button.disabled = history == null or not bool(history.call("can_redo"))
+	_status_label.text = "%d × %d  ·  %d FPS" % [
+		int(asset.get("width")),
+		int(asset.get("height")),
+		int(asset.get("fps"))
+	]
+	var render_key: String = "%s|%s" % [
+		str(session.get("active_profile_id")),
+		str(session.get("active_frame_id"))
+	]
+	if force_canvas or render_key != _last_render_key:
+		_last_render_key = render_key
+		_render_active_frame(asset)
+	queue_redraw()
+
+
+func _ensure_frame_buttons(asset: RefCounted) -> void:
+	var frames: Array = asset.get("frames")
+	var ids: Array[String] = []
+	for frame in frames:
+		ids.append(str((frame as Object).get("id")))
+	var signature: String = ",".join(ids)
+	if signature == _frame_signature:
+		return
+	_frame_signature = signature
+	for child in _frame_row.get_children():
+		child.queue_free()
+	_frame_buttons.clear()
+	for index in range(frames.size()):
+		var frame_id: String = ids[index]
+		var button: Button = _make_button("F%d" % (index + 1), Vector2(58, 44))
+		button.toggle_mode = true
+		button.tooltip_text = "Select frame %d" % (index + 1)
+		button.pressed.connect(_on_frame_pressed.bind(frame_id))
+		_frame_row.add_child(button)
+		_frame_buttons[frame_id] = button
+
+
+func _ensure_layer_buttons(asset: RefCounted) -> void:
+	var layers: Array = asset.get("layers")
+	var ids: Array[String] = []
+	for layer in layers:
+		ids.append(str((layer as Object).get("id")))
+	var signature: String = ",".join(ids)
+	if signature == _layer_signature:
+		return
+	_layer_signature = signature
+	for child in _layer_list.get_children():
+		child.queue_free()
+	_layer_buttons.clear()
+	for layer in layers:
+		var layer_id: String = str((layer as Object).get("id"))
+		var button: Button = _make_button(str((layer as Object).get("name")), Vector2(0, 44))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.toggle_mode = true
+		button.pressed.connect(_on_layer_pressed.bind(layer_id))
+		_layer_list.add_child(button)
+		_layer_buttons[layer_id] = button
+
+
+func _update_button_selection() -> void:
+	for frame_id in _frame_buttons.keys():
+		var button: Button = _frame_buttons[frame_id] as Button
+		var selected: bool = str(session.get("active_frame_id")) == str(frame_id)
+		if button.button_pressed != selected:
+			button.button_pressed = selected
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
+			button.focus_mode = Control.FOCUS_ALL
+	for layer_id in _layer_buttons.keys():
+		var button: Button = _layer_buttons[layer_id] as Button
+		var selected: bool = str(session.get("active_layer_id")) == str(layer_id)
+		if button.button_pressed != selected:
+			button.button_pressed = selected
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
+			button.focus_mode = Control.FOCUS_ALL
+	for tool_id in _tool_buttons.keys():
+		var button: Button = _tool_buttons[tool_id] as Button
+		var selected: bool = str(session.get("active_tool")) == str(tool_id)
+		if button.button_pressed != selected:
+			button.button_pressed = selected
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
+			button.focus_mode = Control.FOCUS_ALL
+
+
+func _render_active_frame(asset: RefCounted) -> void:
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	if frame_index < 0:
+		_canvas_texture.texture = null
+		_canvas_placeholder.visible = true
+		return
+	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
+	if image == null:
+		_canvas_texture.texture = null
+		_canvas_placeholder.visible = true
+		return
+	_canvas_texture.texture = ImageTexture.create_from_image(image)
+	_canvas_placeholder.visible = false
+
+
+func _on_undo_pressed() -> void:
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if history != null and asset != null and bool(history.call("undo", asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+
+
+func _on_redo_pressed() -> void:
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if history != null and asset != null and bool(history.call("redo", asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+
+
+func _on_tool_pressed(tool_id: String) -> void:
+	session.call("set_tool", tool_id)
+
+
+func _on_frame_pressed(frame_id: String) -> void:
+	session.call("select_frame", frame_id)
+
+
+func _on_layer_pressed(layer_id: String) -> void:
+	session.call("select_layer", layer_id)
