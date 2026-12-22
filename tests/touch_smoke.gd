@@ -23,18 +23,19 @@ func _initialize() -> void:
 	var touch_pos: Vector2 = grid_rect.position + Vector2(cell_size * 4.5, cell_size * 4.5)
 	canvas.call("_pointer_down", touch_pos)
 
+	var failed: bool = false
 	var pixels_after_touch: Dictionary = state.get_active_pixel_map(state.get_active_asset()).duplicate(true)
 	var stroke_context: Dictionary = canvas.get("_stroke_pixel_map")
 	var expected_mirror_key: String = "%d,%d" % [int(asset.get("width", 32)) - 5, 4]
 	if pixels_after_touch.is_empty():
 		push_error("Touch smoke: first finger did not begin a brush stroke.")
+		failed = true
 	elif not pixels_after_touch.has(expected_mirror_key):
 		push_error("Touch smoke: cached stroke context did not apply horizontal symmetry.")
+		failed = true
 	if stroke_context != state.get_active_pixel_map(state.get_active_asset()):
 		push_error("Touch smoke: stroke context does not reference the active cel.")
-		canvas.queue_free()
-		quit(1)
-		return
+		failed = true
 
 	var touches: Dictionary = canvas.get("_touches")
 	touches[0] = touch_pos
@@ -43,7 +44,6 @@ func _initialize() -> void:
 
 	var pixels_after_pinch: Dictionary = state.get_active_pixel_map(state.get_active_asset())
 	var undo_stack: Array = state.get("undo_stack")
-	var failed: bool = false
 	if not pixels_after_pinch.is_empty():
 		push_error("Touch smoke: pinch start left a stray brush mark on the canvas.")
 		failed = true
