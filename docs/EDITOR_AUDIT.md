@@ -112,7 +112,7 @@ Exercise the complete editor workflows in the specification on both mouse and to
 
 ### Batch 4 — Incremental module extraction
 
-Completed: timeline rendering, structure signatures, selection styling and auto-scroll are extracted into `scripts/ui/timeline_view.gd` with explicit callbacks. Frame-strip and state-service extraction remain future incremental steps.
+Completed: timeline rendering, structure signatures, selection styling and auto-scroll are extracted into `scripts/ui/timeline_view.gd` with explicit callbacks. Frame-strip controls, thumbnail caching, selection styling and scrolling are extracted into `scripts/ui/frame_strip_view.gd`; the main orchestrator retains playback actions and supplies state callbacks/cache-key generation. State-service extraction remains future incremental work.
 
 ## Validation limitations
 
