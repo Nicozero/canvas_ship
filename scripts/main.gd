@@ -636,10 +636,6 @@ func _rebuild_frame_strip() -> void:
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
 	for i in range(frames.size()):
 		var frame_data: Dictionary = frames[i]
-		var frame_links: Dictionary = frame_data.get("links", {})
-		var source_id: String = str(frame_links.get(active_layer_id, ""))
-		var source_idx: int = state._find_frame_index(asset, source_id) if not source_id.is_empty() else -1
-		var linked_mark: String = " ↗%d" % (source_idx + 1) if source_idx >= 0 else (" ↗?" if not source_id.is_empty() else "")
 		var exposure_ticks: int = state.get_frame_exposure_ticks(frame_data)
 		var exposure_mark: String = " ×%d" % exposure_ticks if exposure_ticks > 1 else ""
 		var is_act: bool = (i == state.active_frame_idx)
@@ -753,7 +749,9 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
-		var linked_source_id: String = str(((asset.get("frames", []) as Array)[active_frame] as Dictionary).get("links", {}).get(layer_id, "")) if cel_linked else ""
+		var active_frame_data: Dictionary = (asset.get("frames", []) as Array)[active_frame]
+		var active_frame_links: Dictionary = active_frame_data.get("links", {})
+		var linked_source_id: String = str(active_frame_links.get(layer_id, "")) if cel_linked else ""
 		var linked_source_idx: int = state._find_frame_index(asset, linked_source_id) if cel_linked else -1
 		link_b.text = "↗%d" % (linked_source_idx + 1) if linked_source_idx >= 0 else "⛓"
 		link_b.tooltip_text = "Linked to Frame %d · tap to change or unlink" % (linked_source_idx + 1) if linked_source_idx >= 0 else "Independent cel · tap to link to another frame"
@@ -804,7 +802,6 @@ func _open_layer_cel_link_menu(anchor: Control, layer_idx: int) -> void:
 	for source_idx in range(frames.size()):
 		if source_idx == active_frame:
 			continue
-		var source_frame: Dictionary = frames[source_idx]
 		var source_label: String = "Frame %d" % (source_idx + 1)
 		if source_idx == linked_source_idx:
 			source_label += "  ✓ LINKED"
