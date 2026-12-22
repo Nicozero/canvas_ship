@@ -862,7 +862,7 @@ func _build_layers_list() -> void:
 		sel_b.custom_minimum_size = Vector2(0, 38)
 		ThemeFactory.style_button(sel_b, is_act, ThemeFactory.ACCENT, 13, 6, 4)
 		sel_b.pressed.connect(func() -> void:
-				state.active_layer_idx = i
+			state.active_layer_idx = i
 			_rebuild_frame_strip()
 			_rebuild_timeline()
 			_rebuild_inspector()
