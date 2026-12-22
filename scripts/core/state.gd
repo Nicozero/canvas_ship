@@ -13,6 +13,7 @@ const Presets = preload("res://scripts/core/presets.gd")
 const AssetRenderer = preload("res://scripts/core/asset_renderer.gd")
 const CelStore = preload("res://scripts/core/cel_store.gd")
 const ProjectMigrator = preload("res://scripts/core/project_migrator.gd")
+const ProjectPersistence = preload("res://scripts/core/project_persistence.gd")
 
 signal state_changed
 signal status_message(text: String)
@@ -64,6 +65,7 @@ var _save_pending: bool = false
 var _asset_renderer: RefCounted
 var _cel_store: RefCounted
 var _project_migrator: RefCounted
+var _project_persistence: RefCounted
 
 func _init() -> void:
 	_asset_renderer = AssetRenderer.new()
@@ -72,6 +74,8 @@ func _init() -> void:
 	_cel_store.setup(self)
 	_project_migrator = ProjectMigrator.new()
 	_project_migrator.setup(self)
+	_project_persistence = ProjectPersistence.new()
+	_project_persistence.setup(self, SAVE_PATH, LEGACY_SAVE_PATHS, SCHEMA_VERSION)
 	init_defaults()
 	load_from_disk()
 
@@ -1838,74 +1842,18 @@ func import_json_text(raw: String) -> String:
 # ---------- DISK PERSISTENCE ----------
 ## Installs an optional scheduler owned by the scene tree.
 ## Standalone state instances retain synchronous persistence for safety and tests.
+## Persistence compatibility methods delegate disk operations to ProjectPersistence.
 func set_save_scheduler(scheduler: Callable) -> void:
-	_save_scheduler = scheduler
+	_project_persistence.set_save_scheduler(scheduler)
 
-## Marks the project dirty and asks the UI scheduler to restart its debounce timer.
-## A missing scheduler deliberately falls back to an immediate write.
 func save_to_disk() -> void:
-	_save_pending = true
-	if _save_scheduler.is_valid():
-		_save_scheduler.call()
-		return
-	flush_save_to_disk()
+	_project_persistence.save_to_disk()
 
-## Writes the latest canonical state, including every edit since the last save request.
-## Call on application pause and window close to flush a queued debounce.
 func flush_save_to_disk() -> void:
-	if not _save_pending:
-		return
-	var payload: Dictionary = {
-		"version": SCHEMA_VERSION,
-		"profiles": profiles,
-		"profile_order": profile_order,
-		"active_profile_id": active_profile_id,
-		"libraries": libraries,
-		"custom_templates": custom_templates,
-		"palette": palette,
-		"active_color": active_color,
-		"sym_x": sym_x,
-		"sym_y": sym_y,
-		"show_grid": show_grid,
-		"onion_skin": onion_skin,
-		"layout_override": layout_override,
-		"radial_config": radial_config,
-	}
-	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f == null:
-		push_warning("Unable to open project save file: %s" % SAVE_PATH)
-		return
-	f.store_string(JSON.stringify(payload))
-	f.flush()
-	var write_error: Error = f.get_error()
-	f.close()
-	if write_error == OK:
-		_save_pending = false
-	else:
-		push_warning("Project save did not complete (error %d)." % write_error)
+	_project_persistence.flush_save_to_disk()
 
 func load_from_disk() -> void:
-	var source_path: String = SAVE_PATH
-	if not FileAccess.file_exists(source_path):
-		for legacy_path in LEGACY_SAVE_PATHS:
-			if FileAccess.file_exists(legacy_path):
-				source_path = legacy_path
-				break
-	if not FileAccess.file_exists(source_path):
-		return
-	var f: FileAccess = FileAccess.open(source_path, FileAccess.READ)
-	if f == null:
-		return
-	var txt: String = f.get_as_text()
-	f.close()
-	var parsed: Variant = JSON.parse_string(txt)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	_apply_bundle(parsed)
-	# Move older filenames forward after a successful load. The data schema
-	# version remains independent from the filename and is written by save_to_disk().
-	if source_path != SAVE_PATH:
-		save_to_disk()
+	_project_persistence.load_from_disk()
 
 func _apply_bundle(d: Dictionary) -> void:
 	var replaces_profiles: bool = d.has("profiles") and typeof(d["profiles"]) == TYPE_DICTIONARY and not (d["profiles"] as Dictionary).is_empty()
