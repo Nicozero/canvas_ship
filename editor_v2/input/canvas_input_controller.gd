@@ -1,0 +1,194 @@
+extends RefCounted
+## Converts canvas pointer/touch input into atomic, undoable pixel-stroke commands.
+## Input coordinates are local to the canvas Control; rendering aspect-fit is accounted for
+## before converting positions to document pixels. A gesture snapshots its target frame/layer.
+
+signal stroke_committed(pixel_count: int, input_callback_usec: int, command_usec: int)
+
+const PixelStrokeCommandScript = preload("res://editor_v2/commands/pixel_stroke_command.gd")
+const CANVAS_GESTURE_OWNER: String = "canvas"
+const BRUSH_COLOR: String = "#ffffff"
+
+var session: RefCounted
+var history: RefCounted
+var last_input_callback_usec: int = 0
+var last_command_usec: int = 0
+
+var _pointer_kind: String = ""
+var _touch_index: int = -1
+var _frame_index: int = -1
+var _layer_id: String = ""
+var _tool_id: String = ""
+var _document_width: int = 0
+var _document_height: int = 0
+var _canvas_size: Vector2 = Vector2.ZERO
+var _last_pixel: Vector2i = Vector2i(-1, -1)
+var _pixel_changes: Array[Dictionary] = []
+
+
+func bind(editor_session: RefCounted, command_history: RefCounted) -> void:
+	session = editor_session
+	history = command_history
+	cancel_gesture()
+
+
+## Handles events delivered by the canvas Control. Returns true only when the event belongs
+## to a supported drawing gesture; callers should accept handled events to stop propagation.
+func handle_input(event: InputEvent, canvas_control: Control) -> bool:
+	var callback_start: int = Time.get_ticks_usec()
+	var handled: bool = false
+	if session == null or history == null or canvas_control == null:
+		last_input_callback_usec = Time.get_ticks_usec() - callback_start
+		return false
+
+	if event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			if mouse_button.pressed:
+				handled = _begin_gesture("mouse", -1, mouse_button.position, canvas_control)
+			elif _pointer_kind == "mouse":
+				handled = _finish_gesture()
+	elif event is InputEventMouseMotion and _pointer_kind == "mouse":
+		var mouse_motion: InputEventMouseMotion = event as InputEventMouseMotion
+		if (mouse_motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+			handled = _append_position(mouse_motion.position)
+	elif event is InputEventScreenTouch:
+		var screen_touch: InputEventScreenTouch = event as InputEventScreenTouch
+		if screen_touch.pressed:
+			handled = _begin_gesture("touch", screen_touch.index, screen_touch.position, canvas_control)
+		elif _pointer_kind == "touch" and screen_touch.index == _touch_index:
+			handled = _finish_gesture()
+	elif event is InputEventScreenDrag and _pointer_kind == "touch":
+		var screen_drag: InputEventScreenDrag = event as InputEventScreenDrag
+		if screen_drag.index == _touch_index:
+			handled = _append_position(screen_drag.position)
+
+	last_input_callback_usec = Time.get_ticks_usec() - callback_start
+	return handled
+
+
+## Cancels an unfinished gesture without changing the document or history.
+func cancel_gesture() -> void:
+	if session != null and _pointer_kind != "":
+		session.call("end_gesture", CANVAS_GESTURE_OWNER)
+	_reset_gesture()
+
+
+func is_gesture_active() -> bool:
+	return not _pointer_kind.is_empty()
+
+
+func get_metrics() -> Dictionary:
+	return {
+		"input_callback_usec": last_input_callback_usec,
+		"command_usec": last_command_usec,
+		"gesture_active": is_gesture_active(),
+	}
+
+
+func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, canvas_control: Control) -> bool:
+	if is_gesture_active() or session == null or history == null:
+		return false
+	var tool: String = str(session.get("active_tool"))
+	if tool != "brush" and tool != "erase":
+		return false
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null or bool(session.call("is_active_layer_locked")):
+		return false
+	if not bool(session.call("begin_gesture", CANVAS_GESTURE_OWNER)):
+		return false
+
+	_pointer_kind = pointer_kind
+	_touch_index = touch_index
+	_frame_index = int(session.call("get_active_frame_index"))
+	_layer_id = str(session.get("active_layer_id"))
+	_tool_id = tool
+	_document_width = int(asset.get("width"))
+	_document_height = int(asset.get("height"))
+	_canvas_size = canvas_control.size
+	_last_pixel = Vector2i(-1, -1)
+	_pixel_changes.clear()
+	if _frame_index < 0 or _document_width <= 0 or _document_height <= 0 or _canvas_size.x <= 0.0 or _canvas_size.y <= 0.0:
+		cancel_gesture()
+		return false
+	return _append_position(position)
+
+
+func _append_position(position: Vector2) -> bool:
+	var pixel: Vector2i = _position_to_pixel(position)
+	if pixel.x < 0 or pixel.y < 0:
+		return false
+	if _last_pixel.x < 0:
+		_append_pixel(pixel)
+	else:
+		var dx: int = pixel.x - _last_pixel.x
+		var dy: int = pixel.y - _last_pixel.y
+		var steps: int = maxi(absi(dx), absi(dy))
+		for step in range(1, steps + 1):
+			var amount: float = float(step) / float(steps)
+			var sample: Vector2i = Vector2i(
+				roundi(float(_last_pixel.x) + float(dx) * amount),
+				roundi(float(_last_pixel.y) + float(dy) * amount)
+			)
+			_append_pixel(sample)
+	_last_pixel = pixel
+	return true
+
+
+func _position_to_pixel(position: Vector2) -> Vector2i:
+	# TextureRect uses keep-aspect; ignore letterboxed margins around the artwork.
+	var scale_factor: float = minf(
+		_canvas_size.x / float(_document_width),
+		_canvas_size.y / float(_document_height)
+	)
+	var rendered_size: Vector2 = Vector2(_document_width, _document_height) * scale_factor
+	var image_origin: Vector2 = (_canvas_size - rendered_size) * 0.5
+	var local_position: Vector2 = position - image_origin
+	if local_position.x < 0.0 or local_position.y < 0.0 or local_position.x >= rendered_size.x or local_position.y >= rendered_size.y:
+		return Vector2i(-1, -1)
+	return Vector2i(
+		clampi(int(floor(local_position.x / scale_factor)), 0, _document_width - 1),
+		clampi(int(floor(local_position.y / scale_factor)), 0, _document_height - 1)
+	)
+
+
+func _append_pixel(pixel: Vector2i) -> void:
+	var color: String = "" if _tool_id == "erase" else BRUSH_COLOR
+	_pixel_changes.append({
+		"frame_index": _frame_index,
+		"layer_id": _layer_id,
+		"x": pixel.x,
+		"y": pixel.y,
+		"color": color,
+	})
+
+
+func _finish_gesture() -> bool:
+	var changes_count: int = _pixel_changes.size()
+	var committed: bool = false
+	last_command_usec = 0
+	if changes_count > 0:
+		var command: RefCounted = PixelStrokeCommandScript.new()
+		if bool(command.call("configure", _pixel_changes)):
+			var command_start: int = Time.get_ticks_usec()
+			committed = bool(history.call("execute", command, session.call("get_active_asset")))
+			last_command_usec = Time.get_ticks_usec() - command_start
+	if session != null:
+		session.call("end_gesture", CANVAS_GESTURE_OWNER)
+	_reset_gesture()
+	if committed:
+		stroke_committed.emit(changes_count, last_input_callback_usec, last_command_usec)
+	return true
+
+
+func _reset_gesture() -> void:
+	_pointer_kind = ""
+	_touch_index = -1
+	_frame_index = -1
+	_layer_id = ""
+	_tool_id = ""
+	_document_width = 0
+	_document_height = 0
+	_canvas_size = Vector2.ZERO
+	_last_pixel = Vector2i(-1, -1)
+	_pixel_changes.clear()
