@@ -14,6 +14,7 @@ const MIB := 1048576.0
 
 
 class RuntimeLogger extends Logger:
+	const CAPACITY := 50
 	var _mutex := Mutex.new()
 	var _errors: Array[Dictionary] = []
 	var _warnings: Array[Dictionary] = []
@@ -39,7 +40,7 @@ class RuntimeLogger extends Logger:
 		}
 		_mutex.lock()
 		if error_type == ERROR_TYPE_WARNING:
-			if _warnings.size() < LOG_CAPACITY:
+			if _warnings.size() < CAPACITY:
 				_warnings.append(entry)
 			else:
 				_dropped_warnings += 1
