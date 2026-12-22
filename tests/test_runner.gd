@@ -808,6 +808,7 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	var source_gun: Dictionary = state.libraries["gun"][0]
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(source_gun.get("id", "")))
 	var placed_id: String = str(placed.get("id", ""))
+	placed["mirror_x"] = true
 	var component: Dictionary = state.begin_edit_placed_slot(placed_id, true)
 	_expect(not component.is_empty(), "mounted component enters instance edit context")
 	var context: Dictionary = state.get_editing_slot_context()
@@ -833,8 +834,8 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	var component_layer: Dictionary = state.get_active_layer_dict(component)
 	var layer_id: String = str(component_layer.get("id", ""))
 	_expect(str(state._resolve_cel_map(component, 0, layer_id).get("2,3", "")) == "#12AB34", "canvas-mapped drawing changes component artwork")
-	var ship_preview: Image = state.render_asset_frame_image(ship, 0, true)
-	_expect(ship_preview.get_pixel(normal_display_pixel.x, normal_display_pixel.y).is_equal_approx(Color("#12AB34")), "assembled ship render shows the edited component pixel")
+	var ship_preview: Image = state.render_asset_frame_image(ship, 0, true, str(placed.get("z_order", "front")))
+	_expect(ship_preview.get_pixel(normal_display_pixel.x, normal_display_pixel.y).is_equal_approx(Color("#12AB34")), "assembled ship component render shows the edited pixel")
 	canvas.free()
 	state.finish_edit_slot()
 	return true
