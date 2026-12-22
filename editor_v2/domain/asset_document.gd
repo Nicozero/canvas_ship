@@ -188,6 +188,34 @@ func make_cel_unique(frame_index: int, layer_id: String, new_content_id: String)
 	frames[frame_index].call("set_cel_id", layer_id, new_content_id)
 	return true
 
+
+## Restores an exposure's cel reference and prunes the replaced payload only when it becomes orphaned.
+func set_cel_content_id(frame_index: int, layer_id: String, content_id: String) -> bool:
+	if frame_index < 0 or frame_index >= frames.size() or layer_id.is_empty():
+		return false
+	if not cel_contents.has(content_id):
+		return false
+	var old_content_id: String = get_cel_content_id(frame_index, layer_id)
+	if old_content_id.is_empty():
+		return false
+	if old_content_id == content_id:
+		return true
+	if not bool(frames[frame_index].call("set_cel_id", layer_id, content_id)):
+		return false
+	if _count_content_references(old_content_id) == 0:
+		cel_contents.erase(old_content_id)
+	return true
+
+
+## Counts frame/layer references, not object instances, so linked exposures are explicit.
+func get_cel_reference_count(frame_index: int, layer_id: String) -> int:
+	if frame_index < 0 or frame_index >= frames.size() or layer_id.is_empty():
+		return 0
+	var content_id: String = get_cel_content_id(frame_index, layer_id)
+	if content_id.is_empty():
+		return 0
+	return _count_content_references(content_id)
+
 ## Adds a blank exposure with one new, unique cel payload per layer.
 func add_empty_frame(frame_id: String, content_ids_by_layer: Dictionary, insert_index: int = -1, duration_ticks: int = 1) -> bool:
 	if frame_id.is_empty() or layers.is_empty() or content_ids_by_layer.size() != layers.size():
