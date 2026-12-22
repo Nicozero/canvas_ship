@@ -226,7 +226,7 @@ func _ready() -> void:
 	_apply_layout_orientation()
 
 	var startup_duration_ms: float = float(Time.get_ticks_usec() - transition_started_usec) / 1000.0
-	print("DANKYANZ_EDITOR_STARTUP: %.1f ms (menu tap to usable editor)" % startup_duration_ms)
+	print("DANKYANZ_EDITOR_STARTUP: %.1f ms (editor ready)" % startup_duration_ms)
 	startup_completed.emit(startup_duration_ms)
 
 ## Captures pointer input before Control GUI routing.
