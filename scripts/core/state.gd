@@ -1783,6 +1783,10 @@ func import_json_text(raw: String) -> String:
 		migrated_dest["fps"] = clampi(int(d.get("fps", 8)), 1, 24)
 		migrated_dest["layers"] = d.get("layers", [])
 		migrated_dest["frames"] = d.get("frames", [])
+		# A v3 asset has legacy frame-local pixel maps and link edges, not the
+		# current cel-content store. Do not reuse the destination asset's store:
+		# ensure_frame_layers() must rebuild shared content from the imported graph.
+		migrated_dest.erase("cel_contents")
 		migrated_dest["placed_slots"] = d.get("placed_slots", [])
 		migrated_dest["frame_idx"] = int(d.get("frame_idx", 0))
 		if d.has("bullet_id") and d["bullet_id"] != null:

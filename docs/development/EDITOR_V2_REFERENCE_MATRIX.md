@@ -100,3 +100,10 @@ The debug overlay is diagnostic UI, not a benchmark. Add repeatable benchmark sc
 ## Baseline evidence boundary
 
 The GitHub Actions run for reference commit `29d8ef53107a3d589f3514f3770ec961a897d29c` completed successfully. The current-format fixture verifier, full disk round-trip, regression suite, and other CI smoke checks passed on that commit. No physical Android device validation is implied by the headless CI result.
+
+
+## Legacy asset import regression found by the fixture corpus
+
+The forward-linked v3 asset fixture exposed a production import defect: the legacy asset import path replaced layers and frames but retained the destination asset's existing `cel_contents`. The cel-store normalizer therefore entered its "store already exists" branch while receiving legacy frames without cel IDs. Forward links could then resolve to a not-yet-created root content ID and lose their intended sharing/pixels.
+
+The v3 asset import path now clears the destination cel store before normalization. The legacy fixture verifier covers a three-frame forward-link chain, a cyclic-link recovery case, and a mounted component bundle. The expected chain invariant is that every exposure resolves to the final source cel and renders identical pixels.

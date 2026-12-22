@@ -50,14 +50,22 @@ func _test_legacy_linked_frames() -> void:
 	_expect(result == "Imported legacy HTML asset.", "legacy linked-frame asset imports")
 	var asset: Dictionary = state.get_active_asset()
 	var first_id: String = state._get_cel_content_id(asset, 0, "layer_1")
-	var second_id: String = state._get_cel_content_id(asset, 1, "layer_1")
-	_expect(not first_id.is_empty() and first_id == second_id, "legacy frame link becomes one shared cel-content ID")
+	var middle_id: String = state._get_cel_content_id(asset, 1, "layer_1")
+	var last_id: String = state._get_cel_content_id(asset, 2, "layer_1")
 	_expect(
-		str(state._resolve_cel_map(asset, 1, "layer_1").get("3,4", "")) == "#22d3ee",
-		"linked exposure resolves the source frame pixels"
+		not first_id.is_empty() and first_id == middle_id and first_id == last_id,
+		"forward-linked legacy frames become one shared cel-content group"
 	)
-	var image: Image = state.render_asset_frame_image(asset, 1, false)
-	_expect(image.get_pixel(3, 4).is_equal_approx(Color("#22d3ee")), "linked exposure renders the source pixels")
+	_expect(
+		str(state._resolve_cel_map(asset, 0, "layer_1").get("3,4", "")) == "#22d3ee",
+		"first exposure resolves pixels from the final source frame"
+	)
+	for frame_index in range(3):
+		var image: Image = state.render_asset_frame_image(asset, frame_index, false)
+		_expect(
+			image.get_pixel(3, 4).is_equal_approx(Color("#22d3ee")),
+			"legacy linked frame %d renders the source pixels" % (frame_index + 1)
+		)
 	fixture_count += 1
 
 
@@ -71,13 +79,6 @@ func _test_malformed_link_recovery() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var first_id: String = state._get_cel_content_id(asset, 0, "layer_1")
 	var second_id: String = state._get_cel_content_id(asset, 1, "layer_1")
-	print("Cycle recovery diagnostic: ids=%s/%s frame0=%s frame1=%s contents=%s" % [
-		first_id,
-		second_id,
-		state._resolve_cel_map(asset, 0, "layer_1"),
-		state._resolve_cel_map(asset, 1, "layer_1"),
-		asset.get("cel_contents", {}),
-	])
 	_expect(not first_id.is_empty() and first_id == second_id, "cyclic references recover to one deterministic cel")
 	_expect(
 		str(state._resolve_cel_map(asset, 0, "layer_1").get("8,8", "")) == "#00ff00",
