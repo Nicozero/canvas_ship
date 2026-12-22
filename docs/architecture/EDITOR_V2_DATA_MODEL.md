@@ -137,3 +137,18 @@ The vertical slice is a headless foundation test, not a replacement editor UI or
 `editor_v2/services/project_compositor.gd` renders mounted instances in two passes: back components, the profile's pixel layers, then front components. It resolves instance overrides before shared library assets, maps component frames using sync/hold/reverse modes, and applies the production rotation, horizontal mirror, anchor, clipping, and alpha-blend behavior.
 
 Nested component attachments are not recursive in this first pass. The compositor's parity test uses the production renderer as an oracle for mounted components, including an edited instance override and multiple transforms/z-orders.
+
+
+## Project persistence and EditorSession
+
+`ProjectDocument` now has a separate versioned graph DTO, `dankyanz.editor_v2.project.v1`. It serializes profile assets, library assets and ordering, project settings, custom templates, and mounted-instance override documents. Nested assets retain their own asset DTO format and stable cel-content IDs.
+
+`ProjectRepository` accepts both Editor v2 asset and project DTOs. It keeps the existing temporary-write/flush/backup-rename behavior and dispatches loads by the declared DTO format. The production bundle adapter remains the compatibility boundary for current v3 project data; it is not replaced by the new persistence format.
+
+`editor_v2/application/editor_session.gd` owns transient editing context: active document routing (profile, library asset, or mounted override), selected frame/layer IDs, active tool, viewport zoom/pan, and one bounded command history per document key. It emits typed change signals after successful commands, undo, and redo. Selection and viewport state are not written into the project DTO.
+
+Headless coverage is split into:
+- `tests/editor_v2_project_repository_smoke.gd`: nested graph save/reload, profile order, shared library source vs instance override ownership, deterministic DTO round-trip, atomic invalid-load rejection, and backup recovery.
+- `tests/editor_v2_session_smoke.gd`: active document routing, transient state, independent histories across profile/library documents, revision signals, and invalid selection/open handling.
+
+CI integration is included in this batch. The project graph and session are still headless foundations; no production UI or physical-device behavior is claimed.
