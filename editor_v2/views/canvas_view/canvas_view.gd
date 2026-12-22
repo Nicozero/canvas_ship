@@ -11,7 +11,7 @@ var _compositor: RefCounted = AssetCompositorScript.new()
 var _preview_texture: ImageTexture
 var _preview_key: String = ""
 var _last_zoom: float = -1.0
-var _last_pan: Vector2 = Vector2.INF
+var _last_pan: Vector2 = Vector2(1.0e20, 1.0e20)
 
 
 func _ready() -> void:
@@ -52,7 +52,7 @@ func refresh_preview(force: bool = false) -> void:
 	var next_key: String = "%s:%s" % [str(asset.get("id")), frame_id]
 	if not force and next_key == _preview_key:
 		var current_zoom: float = float(session.get("zoom"))
-		var current_pan: Vector2 = session.get("pan") as Vector2
+		var current_pan: Vector2 = session.get("pan")
 		if not is_equal_approx(current_zoom, _last_zoom) or not current_pan.is_equal_approx(_last_pan):
 			_last_zoom = current_zoom
 			_last_pan = current_pan
@@ -68,7 +68,7 @@ func refresh_preview(force: bool = false) -> void:
 		_preview_texture.update(image)
 	_preview_key = next_key
 	_last_zoom = float(session.get("zoom"))
-	_last_pan = session.get("pan") as Vector2
+	_last_pan = session.get("pan")
 	queue_redraw()
 
 
@@ -89,7 +89,7 @@ func _draw() -> void:
 	var session_zoom: float = float(session.get("zoom")) if session != null else 1.0
 	var display_scale: float = maxf(0.1, fit_scale * session_zoom)
 	var display_size: Vector2 = pixel_size * display_scale
-	var pan: Vector2 = session.get("pan") as Vector2 if session != null else Vector2.ZERO
+	var pan: Vector2 = session.get("pan") if session != null else Vector2.ZERO
 	var origin: Vector2 = (size - display_size) * 0.5 + pan
 	var image_rect: Rect2 = Rect2(origin, display_size)
 
