@@ -150,13 +150,27 @@ jobs:
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' button-visual.log; then
             exit 1
           fi
-          grep -Eq '^Button visual smoke: [1-9][0-9]* buttons checked, 0 failed        run: |
+          grep -Fq 'Button visual smoke:' button-visual.log
+          grep -Fq ' buttons checked, 0 failed' button-visual.log
+
+      - name: Upload button visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: button-visual-evidence
+          path: build/visual/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Smoke test responsive editor layout
+        run: |
           set -euo pipefail
           godot --headless --path . --script res://tests/editor_layout_smoke.gd 2>&1 | tee editor-layout.log
           if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-layout.log; then
             exit 1
           fi
           grep -Eq '^Editor layout smoke: 0 failed$' editor-layout.log
+
       - name: Smoke test main scene
         run: |
           set -euo pipefail
