@@ -20,11 +20,11 @@ func _initialize() -> void:
 	await process_frame
 
 	var found: Array[String] = []
-	for node in menu.find_children("*", "Button", true, false):
+	for node: Node in menu.find_children("*", "Button", true, false):
 		var button: Button = node as Button
 		if button != null:
 			found.append(button.text)
-	for required_label in ["PLAY", "R&D (EDITOR)", "SETTINGS", "QUIT"]:
+	for required_label: String in ["PLAY", "R&D (EDITOR)", "SETTINGS", "QUIT"]:
 		if found.has(required_label):
 			_pass("main menu contains %s" % required_label)
 		else:
