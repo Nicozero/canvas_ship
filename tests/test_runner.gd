@@ -26,6 +26,7 @@ func _initialize() -> void:
 		"test_frame_clipboard_state_api",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
+		"test_profile_switch_is_undoable",
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
@@ -1509,6 +1510,41 @@ func test_undo_restores_editor_selection_and_tool() -> bool:
 	_expect(state.redo(), "redo succeeds for editor selection snapshot")
 	_expect(str(state.selected_placed_id) == "", "redo restores cleared slot selection")
 	_expect(str(state.active_tool) == "erase", "redo restores changed active tool")
+	state.init_defaults()
+	return true
+
+
+
+func test_profile_switch_is_undoable() -> bool:
+	state.init_defaults()
+	state.active_tool = "rect"
+	state.selected_placed_id = "selection_before_switch"
+	var original_profile_id: String = state.active_profile_id
+	_expect(state.activate_profile("bullet"), "switching to another profile succeeds")
+	_expect(state.active_profile_id == "bullet", "profile switch activates the requested profile")
+	_expect(state.undo(), "profile switch can be undone")
+	_expect(state.active_profile_id == original_profile_id, "undo restores the previous profile")
+	_expect(state.active_tool == "rect", "undo restores the previous tool")
+	_expect(state.selected_placed_id == "selection_before_switch", "undo restores the previous selection")
+	var undo_count_before_noop: int = state.undo_stack.size()
+	_expect(not state.activate_profile(original_profile_id), "selecting the active profile is a no-op")
+	_expect(state.undo_stack.size() == undo_count_before_noop, "no-op profile selection does not add undo history")
+	_expect(state.can_redo(), "no-op profile selection preserves redo history")
+	_expect(state.redo(), "profile switch can be redone after a no-op selection")
+	_expect(state.active_profile_id == "bullet", "redo restores the destination profile")
+
+	# The same profile selection is not a no-op while editing a component:
+	# it exits component editing and must remain undoable.
+	state.init_defaults()
+	var gun_item: Dictionary = state.libraries["gun"][0]
+	var gun_id: String = str(gun_item.get("id", ""))
+	_expect(not gun_id.is_empty(), "starter gun library item exists")
+	_expect(not state.begin_edit_library_item("gun", gun_id).is_empty(), "component editing begins")
+	_expect(state.is_editing_slot(), "component edit context is active")
+	_expect(state.activate_profile(state.active_profile_id), "selecting the parent profile exits component editing")
+	_expect(not state.is_editing_slot(), "profile selection exits component edit context")
+	_expect(state.undo(), "leaving component editing can be undone")
+	_expect(state.is_editing_slot(), "undo restores component edit context")
 	state.init_defaults()
 	return true
 
