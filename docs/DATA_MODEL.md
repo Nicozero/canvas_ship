@@ -4,7 +4,7 @@ This document records the structures and invariants visible in the current state
 
 ## Ownership
 
-scripts/core/state.gd is the authoritative editor model. UI modules coordinate through this object and its signals. Its `scripts/core/cel_store.gd` helper owns low-level cel-content ID storage and legacy exposure migration, while `scripts/core/project_migrator.gd` converts legacy project formats. StudioState remains responsible for editor actions and lifecycle. The model uses Dictionaries and Arrays rather than defining a custom Resource class for each asset.
+scripts/core/state.gd is the authoritative editor model. UI modules coordinate through this object and its signals. Its `scripts/core/cel_store.gd` helper owns low-level cel-content ID storage and legacy exposure migration, while `scripts/core/project_migrator.gd` converts legacy project formats, and `scripts/core/project_persistence.gd` owns disk serialization/loading. StudioState remains responsible for editor actions, applying loaded bundles, and lifecycle. The model uses Dictionaries and Arrays rather than defining a custom Resource class for each asset.
 
 Top-level state includes:
 - profiles, profile_order and active_profile_id.
