@@ -20,13 +20,16 @@ var failed: int = 0
 
 func _initialize() -> void:
 	_cleanup()
-	await _verify_mounted_component_inspector()
+	var completed: Variant = await call("_verify_mounted_component_inspector")
+	if completed != true:
+		failed += 1
+		push_error("FAIL: mounted component inspector scenario did not complete")
 	_cleanup()
 	print("Editor v2 mounted component inspector smoke: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
 
-func _verify_mounted_component_inspector() -> void:
+func _verify_mounted_component_inspector() -> bool:
 	var ship: RefCounted = _make_asset("ship_asset", "Reference Ship", {
 		"id": "mount_gun",
 		"slot_type": "gun",
@@ -67,7 +70,7 @@ func _verify_mounted_component_inspector() -> void:
 		workspace.queue_free()
 		viewport.queue_free()
 		await process_frame
-		return
+		return false
 
 	instance_button.pressed.emit()
 	await process_frame
@@ -187,6 +190,7 @@ func _verify_mounted_component_inspector() -> void:
 	workspace.queue_free()
 	viewport.queue_free()
 	await process_frame
+	return true
 
 
 func _make_project(ship: RefCounted, component: RefCounted) -> RefCounted:
