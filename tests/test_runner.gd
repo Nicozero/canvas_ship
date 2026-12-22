@@ -278,7 +278,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 0, duplicate_id).get("2,3", "")) == "#abcdef", "duplicate layer migration preserves a copy of the source cel")
 	_expect(state._get_cel_content_id(asset, 0, original_id) != state._get_cel_content_id(asset, 0, duplicate_id), "repaired duplicate layer receives independent content identity")
 	state.init_defaults()
-	return truefunc test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
+	return true
+
+func test_duplicate_frame_ids_are_repaired_without_retargeting_links() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -297,7 +299,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	_expect(str(state._resolve_cel_map(asset, duplicate_index, layer_id).get("1,2", "")) == "#123456", "repaired duplicate frame resolves the intended shared pixels")
 	_expect(str(second.get("id", "")) == second_id, "repeated normalization keeps repaired frame ID stable")
 	state.init_defaults()
-	return truefunc test_malformed_link_cycles_recover_local_pixels() -> bool:
+	return true
+
+func test_malformed_link_cycles_recover_local_pixels() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -323,7 +327,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("3,4", "")) == "#abcdef", "cycle recovery preserves the local artwork at the repaired edge")
 	_expect(not first.has("links") and not second.has("links"), "legacy link chains are removed after migration")
 	state.init_defaults()
-	return truefunc test_linked_cels_share_pixels_and_make_unique_preserves_art() -> bool:
+	return true
+
+func test_linked_cels_share_pixels_and_make_unique_preserves_art() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -351,7 +357,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	_expect(state.redo(), "Make Unique can be redone")
 	_expect(not state.is_cel_linked(state.get_active_asset(), 1, layer_id), "redo restores independent content identity")
 	state.init_defaults()
-	return truefunc test_linked_cels_can_reference_any_frame_without_cycles() -> bool:
+	return true
+
+func test_linked_cels_can_reference_any_frame_without_cycles() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -372,7 +380,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	asset = state.get_active_asset()
 	_expect(state.is_cel_linked(asset, 0, layer_id) and state.is_cel_linked(asset, 1, layer_id), "one content resource can be referenced by multiple frames")
 	state.init_defaults()
-	return truefunc test_deleting_link_source_preserves_linked_cel() -> bool:
+	return true
+
+func test_deleting_link_source_preserves_linked_cel() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -386,7 +396,9 @@ func test_layer_ids_are_repaired_without_losing_cel_data() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("1,1", "")) == "#abcdef", "shared pixels survive deletion of the frame that first created them")
 	_expect(asset.get("cel_contents", {}).has(state._get_cel_content_id(asset, 0, layer_id)), "content resource remains while a cel references it")
 	state.init_defaults()
-	return truefunc test_snapshot_restore_clamps_selection_indices() -> bool:
+	return true
+
+func test_snapshot_restore_clamps_selection_indices() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	state.ensure_frame_layers(asset)
@@ -453,7 +465,9 @@ func test_layer_operations_materialize_linked_cels() -> bool:
 	_expect(state.undo(), "layer merge can be undone")
 	_expect(state.undo(), "layer duplication can be undone")
 	state.init_defaults()
-	return truefunc test_frame_reordering_preserves_selection_and_links() -> bool:
+	return true
+
+func test_frame_reordering_preserves_selection_and_links() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -472,7 +486,9 @@ func test_layer_operations_materialize_linked_cels() -> bool:
 	_expect(state.redo(), "frame reorder can be redone")
 	_expect(state.active_frame_idx == 0, "redo restores selected frame index")
 	state.init_defaults()
-	return truefunc test_frame_exposure_defaults_clamps_and_undoes() -> bool:
+	return true
+
+func test_frame_exposure_defaults_clamps_and_undoes() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	state.ensure_frame_layers(asset)
@@ -519,7 +535,9 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	state.set_active_frame(1, false)
 	_expect(str(state.get_active_pixel_map(restored).get("3,4", "")) == "#c0ffee", "shared pixel data resolves after JSON roundtrip")
 	state.init_defaults()
-	return truefunc test_duplicating_linked_frame_creates_independent_cels() -> bool:
+	return true
+
+func test_duplicating_linked_frame_creates_independent_cels() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -538,7 +556,9 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(asset).has("5,5"), "editing duplicate does not modify original shared content")
 	state.init_defaults()
-	return truefunc test_layer_reorder_preserves_linked_cels_and_selection_history() -> bool:
+	return true
+
+func test_layer_reorder_preserves_linked_cels_and_selection_history() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layers: Array = asset.get("layers", [])
@@ -571,7 +591,9 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	_expect(state.undo(), "layer reorder can be undone")
 	_expect(state.redo(), "layer reorder can be redone")
 	state.init_defaults()
-	return truefunc test_link_chain_deletion_undo_redo_and_roundtrip() -> bool:
+	return true
+
+func test_link_chain_deletion_undo_redo_and_roundtrip() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -608,7 +630,9 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	_expect(state._get_cel_content_id(asset, 1, layer_id) == shared_id, "roundtrip preserves shared cel identity")
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("7,9", "")) == "#abcdef", "roundtrip preserves shared pixels")
 	state.init_defaults()
-	return truefunc test_duplicating_linked_frame_materializes_every_layer() -> bool:
+	return true
+
+func test_duplicating_linked_frame_materializes_every_layer() -> bool:
 	state.init_defaults()
 	var asset: Dictionary = state.get_active_asset()
 	var original_layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
@@ -632,7 +656,9 @@ func test_animation_metadata_survives_asset_json_roundtrip() -> bool:
 	state.active_layer_idx = 1
 	_expect(str(state.get_active_pixel_map(asset).get("1,1", "")) == "#111111", "duplicate retains original layer pixels")
 	state.init_defaults()
-	return truefunc test_mounted_component_instance_edit_is_isolated_and_undoable() -> bool:
+	return true
+
+func test_mounted_component_instance_edit_is_isolated_and_undoable() -> bool:
 	state.init_defaults()
 	var ship: Dictionary = state.get_active_asset()
 	var source_gun: Dictionary = state.libraries["gun"][0]
