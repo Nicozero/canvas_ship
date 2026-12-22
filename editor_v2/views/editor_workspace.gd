@@ -1202,9 +1202,9 @@ func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
 
 
 func _on_frame_duration_changed(value: float) -> void:
-	_stop_playback()
 	if _updating_duration_spin or session == null or history == null:
 		return
+	_stop_playback()
 	var frame_id: String = str(session.get("active_frame_id"))
 	var command: RefCounted = SetFrameDurationCommandScript.new()
 	if not bool(command.call("configure", frame_id, int(value))):
