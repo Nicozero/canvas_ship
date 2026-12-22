@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
+signal exited
+
 const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
 const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
 const BOSS_HALF_HITBOX := Vector2(42.0, 29.5)
@@ -246,6 +248,7 @@ func close_playtest() -> void:
 	_running = false
 	_dragging = false
 	_root.visible = false
+	exited.emit()
 
 func _bake_assets() -> void:
 	_ship_frames.clear()
