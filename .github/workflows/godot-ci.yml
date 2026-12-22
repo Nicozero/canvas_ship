@@ -247,6 +247,16 @@ jobs:
           grep -Fq 'Editor v2 mounted component inspector smoke: ' editor-v2-mounted-component-inspector.log
           grep -Fq ', 0 failed' editor-v2-mounted-component-inspector.log
 
+      - name: Verify Editor v2 reference ship
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_reference_ship_smoke.gd 2>&1 | tee editor-v2-reference-ship.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-reference-ship.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 reference ship smoke: ' editor-v2-reference-ship.log
+          grep -Fq ', 0 failed' editor-v2-reference-ship.log
+
       - name: Verify Editor v2 project graph
         run: |
           set -euo pipefail
