@@ -305,25 +305,34 @@ func link_active_cel_to_frame(source_idx: int) -> bool:
 	state_changed.emit()
 	return true
 
-func unlink_active_cel() -> bool:
+func make_active_cel_unique() -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
 	var frames: Array = asset["frames"]
+	if active_frame_idx < 0 or active_frame_idx >= frames.size():
+		return false
 	var target: Dictionary = frames[active_frame_idx]
 	var links: Dictionary = target.get("links", {})
 	var layer: Dictionary = get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
 	if not links.has(layer_id):
 		return false
+	# Resolve before removing the link so the visible artwork is preserved.
+	var independent_pixels: Dictionary = _resolve_cel_map(asset, active_frame_idx, layer_id).duplicate(true)
 	push_undo()
 	links.erase(layer_id)
 	target["links"] = links
 	var target_layers: Dictionary = target.get("layers", {})
-	target_layers[layer_id] = {}
+	target_layers[layer_id] = independent_pixels
 	target["layers"] = target_layers
 	save_to_disk()
 	state_changed.emit()
 	return true
+
+# Backward-compatible name for callers from the previous link workflow.
+# Unlinking now means Make Unique: preserve the current image and detach it.
+func unlink_active_cel() -> bool:
+	return make_active_cel_unique()
 
 func ensure_frame_layers(asset: Dictionary) -> void:
 	if not asset.has("width"):
