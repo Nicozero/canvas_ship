@@ -32,7 +32,7 @@ func apply(document: RefCounted) -> bool:
 func undo(document: RefCounted) -> bool:
 	if document == null or not _is_applied:
 		return false
-	if not bool(document.call("remove_layer", str(layer_dto.get("id", ""))):
+	if not bool(document.call("remove_layer", str(layer_dto.get("id", "")))):
 		return false
 	_is_applied = false
 	return true
