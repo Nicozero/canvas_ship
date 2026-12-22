@@ -188,6 +188,32 @@ func get_active_layer_dict(asset: Dictionary) -> Dictionary:
 	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
 	return layers[active_layer_idx]
 
+func is_layer_locked(asset: Dictionary, layer_id: String) -> bool:
+	for layer_variant in (asset.get("layers", []) as Array):
+		var layer: Dictionary = layer_variant
+		if str(layer.get("id", "")) == layer_id:
+			return bool(layer.get("locked", false))
+	return false
+
+func is_active_layer_locked(asset: Dictionary) -> bool:
+	var active_layer: Dictionary = get_active_layer_dict(asset)
+	return not active_layer.is_empty() and bool(active_layer.get("locked", false))
+
+func set_layer_locked(layer_id: String, locked: bool) -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	for layer_variant in (asset.get("layers", []) as Array):
+		var layer: Dictionary = layer_variant
+		if str(layer.get("id", "")) == layer_id:
+			if bool(layer.get("locked", false)) == locked:
+				return false
+			push_undo()
+			layer["locked"] = locked
+			save_to_disk()
+			state_changed.emit()
+			return true
+	return false
+
 func get_active_frame_dict(asset: Dictionary) -> Dictionary:
 	ensure_frame_layers(asset)
 	var frames: Array = asset["frames"]
@@ -279,6 +305,9 @@ func paste_active_cel() -> bool:
 	var layer: Dictionary = get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
 	if layer_id.is_empty():
+		return false
+	if bool(layer.get("locked", false)):
+		status_message.emit("Unlock the active layer before pasting a cel.")
 		return false
 	var canvas_w: int = int(asset.get("width", 32))
 	var canvas_h: int = int(asset.get("height", 32))
@@ -582,6 +611,9 @@ func clear_active_cel() -> bool:
 	ensure_frame_layers(asset)
 	var layer: Dictionary = get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
+	if bool(layer.get("locked", false)):
+		status_message.emit("Unlock the active layer before clearing its cel.")
+		return false
 	if _resolve_cel_map(asset, active_frame_idx, layer_id).is_empty():
 		return false
 	push_undo()
@@ -631,7 +663,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			if typeof(layers[index]) != TYPE_DICTIONARY:
 				layers.remove_at(index)
 	if layers.is_empty():
-		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true}]
+		layers = [{"id": "layer_1", "name": "Layer 1", "visible": true, "locked": false}]
 	asset["layers"] = layers
 
 	# Layer IDs key every frame's pixel maps and link dictionaries. Repair
@@ -650,6 +682,8 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 			if not original_id.is_empty():
 				layer_id_remaps.append({"source_id": original_id, "target_id": layer_id})
 		seen_layer_ids[layer_id] = true
+		layer_data["visible"] = bool(layer_data.get("visible", true))
+		layer_data["locked"] = bool(layer_data.get("locked", false))
 
 	var raw_frames: Variant = asset.get("frames", [])
 	var frames: Array = []
@@ -1099,6 +1133,9 @@ func bake_placed_slot(placed_id: String) -> bool:
 	if target_layer.is_empty() or not bool(target_layer.get("visible", true)):
 		status_message.emit("Show the active layer before baking.")
 		return false
+	if bool(target_layer.get("locked", false)):
+		status_message.emit("Unlock the active layer before baking.")
+		return false
 
 	var slot_asset: Dictionary = get_placed_slot_asset(asset, slot)
 	if slot_asset.is_empty():
@@ -1350,7 +1387,7 @@ func add_layer() -> void:
 	while used.has("Layer %d" % n):
 		n += 1
 	var lid: String = next_id("layer")
-	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true})
+	layers.insert(0, {"id": lid, "name": "Layer %d" % n, "visible": true, "locked": false})
 	ensure_frame_layers(asset)
 	active_layer_idx = 0
 	save_to_disk()
@@ -1384,7 +1421,7 @@ func duplicate_layer(idx: int) -> void:
 	var src: Dictionary = layers[idx]
 	var src_id: String = str(src.get("id", ""))
 	var new_id: String = next_id("layer")
-	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true})
+	layers.insert(idx, {"id": new_id, "name": "%s Copy" % str(src.get("name", "Layer")), "visible": true, "locked": false})
 	for frame_idx in range((asset.get("frames", []) as Array).size()):
 		var resolved_pixels: Dictionary = _resolve_cel_map(asset, frame_idx, src_id).duplicate(true)
 		_set_cel_pixels(asset, frame_idx, new_id, resolved_pixels)
@@ -1396,6 +1433,9 @@ func merge_layer_down(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
 	var layers: Array = asset.get("layers", [])
 	if idx < 0 or idx >= layers.size() - 1:
+		return
+	if bool((layers[idx] as Dictionary).get("locked", false)) or bool((layers[idx + 1] as Dictionary).get("locked", false)):
+		status_message.emit("Unlock both layers before merging.")
 		return
 	push_undo()
 	var top_id: String = str((layers[idx] as Dictionary).get("id", ""))
