@@ -235,6 +235,24 @@ func test_pixel_stroke_uses_sparse_undo_history() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("4,4", "")) == "#fedcba", "redo restores shared pixel content")
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("4,4", "")) == "#fedcba", "redo keeps linked exposure content synchronized")
 
+	# Exercise the real canvas pixel writer: repeated identical dabs should
+	# record only the unique coordinates changed by symmetry.
+	state.undo_stack.clear()
+	state.redo_stack.clear()
+	asset = state.get_active_asset()
+	var canvas: Control = PixelCanvasScript.new()
+	canvas.set("state", state)
+	canvas.call("_begin_stroke_context", asset)
+	state.push_undo_cel()
+	canvas.call("_stamp_pixel", Vector2i(6, 6), "#cafe00")
+	canvas.call("_stamp_pixel", Vector2i(6, 6), "#cafe00")
+	state.commit_pixel_undo()
+	snapshot = state.undo_stack.back()
+	changes = snapshot.get("changes", {})
+	_expect(changes.size() == 2, "repeated dabs record each symmetry-mapped pixel only once")
+	_expect(state.undo(), "canvas-generated sparse stroke can be undone")
+	canvas.free()
+
 	# A tap that writes the same color must not retain an empty history entry.
 	state.undo_stack.clear()
 	state.redo_stack.clear()
