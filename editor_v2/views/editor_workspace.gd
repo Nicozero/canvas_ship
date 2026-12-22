@@ -1339,7 +1339,6 @@ func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
 			var button: Button = _make_button("%s · %s" % [source_name, slot_type.capitalize()], Vector2(0, 44))
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			button.toggle_mode = true
-			button.tooltip_text = "Select mounted instance %s" % instance_id
 			button.pressed.connect(_on_mounted_component_selected.bind(instance_id))
 			_mounted_component_list.add_child(button)
 			_mounted_component_buttons[instance_id] = button
@@ -1371,7 +1370,6 @@ func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
 			source_name
 		]
 		_mounted_component_override_button.text = "Use Shared" if has_override else "Make Unique"
-		_mounted_component_override_button.tooltip_text = "Discard the instance copy and use the shared library asset" if has_override else "Create an editable copy for this mounted instance only"
 	else:
 		_mounted_component_x_spinbox.set_value_no_signal(0.0)
 		_mounted_component_y_spinbox.set_value_no_signal(0.0)
