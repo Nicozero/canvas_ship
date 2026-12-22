@@ -1765,7 +1765,8 @@ func test_pixel_canvas_rapid_taps_keep_incremental_composite_current() -> bool:
 	var frames: Array = asset.get("frames", [])
 	if frames.size() > 1:
 		state.set_active_frame(0, false)
-		state.share_active_cel_with_frames([1])
+		var linked_frames: Array[int] = [1]
+		state.share_active_cel_with_frames(linked_frames)
 	asset = state.get_active_asset()
 	var canvas = PixelCanvasScript.new()
 	canvas.state = state
