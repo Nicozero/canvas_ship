@@ -1,7 +1,7 @@
 extends RefCounted
 ## Central data model, undo/redo stack, persistence, compositing, and migration.
 
-const SAVE_PATH := "user://starforge_studio_v1.json"
+const SAVE_PATH := "user://dankyanz_studio_v1.json"
 const SCHEMA_VERSION := 3
 const MAX_UNDO := 40
 
@@ -1723,7 +1723,7 @@ func load_template_into_active(tpl: Dictionary) -> void:
 # ---------- EXPORT / IMPORT JSON ----------
 func export_asset_json(asset: Dictionary) -> String:
 	var payload: Dictionary = {
-		"format": "starforge.asset.v2",
+		"format": "dankyanz.asset.v2",
 		"name": str(asset.get("name", "Asset")),
 		"width": int(asset.get("width", 32)),
 		"height": int(asset.get("height", 32)),
@@ -1742,7 +1742,7 @@ func export_asset_json(asset: Dictionary) -> String:
 
 func export_bundle_json() -> String:
 	var payload: Dictionary = {
-		"format": "starforge.bundle.v2",
+		"format": "dankyanz.bundle.v2",
 		"active_profile_id": active_profile_id,
 		"profiles": profiles,
 		"profile_order": profile_order,
@@ -1920,7 +1920,7 @@ func _migrate_v3_bundle(source: Dictionary) -> Dictionary:
 		active_id = "ship" if migrated_profiles.has("ship") else str(migrated_profiles.keys()[0])
 	var active_asset: Dictionary = migrated_profiles.get(active_id, {})
 	return {
-		"format": "starforge.bundle.v2",
+		"format": "dankyanz.bundle.v2",
 		"profiles": migrated_profiles,
 		"profile_order": migrated_profiles.keys(),
 		"active_profile_id": active_id,
@@ -1972,14 +1972,14 @@ func import_json_text(raw: String) -> String:
 		state_changed.emit()
 		return "Imported legacy HTML asset."
 	var fmt: String = str(d.get("format", ""))
-	if fmt == "starforge.bundle.v2":
+	if fmt in ["dankyanz.bundle.v2", "starforge.bundle.v2"]:
 		if not d.has("profiles") or typeof(d["profiles"]) != TYPE_DICTIONARY or (d["profiles"] as Dictionary).is_empty():
 			return "ERROR: Project bundle has no profiles."
 		_apply_bundle(d)
 		save_to_disk()
 		state_changed.emit()
 		return "Imported full project bundle."
-	if fmt == "starforge.asset.v2" or d.has("frames"):
+	if fmt in ["dankyanz.asset.v2", "starforge.asset.v2"] or d.has("frames"):
 		push_undo()
 		var dest: Dictionary = get_active_asset()
 		dest["name"] = str(d.get("name", dest.get("name", "Asset")))
@@ -2042,7 +2042,7 @@ func import_json_text(raw: String) -> String:
 		save_to_disk()
 		state_changed.emit()
 		return "Upgraded & imported legacy v1 asset."
-	return "ERROR: Unrecognized Starforge JSON schema."
+	return "ERROR: Unrecognized DANKYANZ JSON schema."
 
 # ---------- DISK PERSISTENCE ----------
 func save_to_disk() -> void:
