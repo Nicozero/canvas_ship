@@ -1750,8 +1750,8 @@ func _open_selected_component_edit_menu(anchor: Control) -> void:
 			_show_toast("Could not open this component for editing.")
 		else:
 			_show_toast("Editing %s in ship context." % str(edited.get("name", "component")))
-		menu.queue_free()
 	)
+	menu.popup_hide.connect(menu.queue_free)
 	menu.popup(Rect2i(Vector2i(anchor.get_global_rect().position), Vector2i.ZERO))
 
 func _sync_obj_bar() -> void:
