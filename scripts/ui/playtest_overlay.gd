@@ -6,6 +6,7 @@ const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
 const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
+const BOSS_HALF_HITBOX := Vector2(42.0, 34.0)
 
 class ArenaView extends Control:
 	var owner_overlay: CanvasLayer = null
@@ -30,10 +31,11 @@ var _gyro_calibrate_btn: Button
 var _hud_lbl: Label
 var _guns_hud: HBoxContainer
 var _game_over_panel: PanelContainer
+var _game_over_title: Label
 
 var _running: bool = false
 var _game_over: bool = false
-var _mode: String = "waves" # "waves", "dummies", "free"
+var _mode: String = "stage" # "stage", "waves", "dummies", "free"
 var _auto_fire: bool = true
 var _invincible: bool = true
 var _sprite_scale: int = 2
@@ -44,6 +46,9 @@ var _ship_pos: Vector2 = Vector2(360, 800)
 var _ship_hp: int = 3
 var _score: int = 0
 var _wave: int = 1
+var _stage_elapsed: float = 0.0
+var _stage_event_index: int = 0
+var _stage_cleared: bool = false
 var _fire_cd: float = 0.0
 var _anim_t: float = 0.0
 var _fps_frames: int = 0
@@ -165,9 +170,9 @@ func _ready() -> void:
 	go_vb.add_theme_constant_override("separation", 12)
 	_game_over_panel.add_child(go_vb)
 
-	var go_title: Label = ThemeFactory.make_label("GAME OVER", 22, ThemeFactory.DANGER)
-	go_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	go_vb.add_child(go_title)
+	_game_over_title = ThemeFactory.make_label("GAME OVER", 22, ThemeFactory.DANGER)
+	_game_over_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	go_vb.add_child(_game_over_title)
 
 	var go_row: HBoxContainer = HBoxContainer.new()
 	go_row.add_theme_constant_override("separation", 8)
@@ -216,6 +221,11 @@ func _reset_run() -> void:
 	_sparks.clear()
 	_score = 0
 	_wave = 1
+	_stage_elapsed = 0.0
+	_stage_event_index = 0
+	_stage_cleared = false
+	_game_over_title.text = "GAME OVER"
+	_game_over_title.add_theme_color_override("font_color", ThemeFactory.DANGER)
 	_ship_hp = 3
 	_fps_frames = 0
 	_fps_timer = 0.0
@@ -284,7 +294,7 @@ func _bake_assets() -> void:
 
 func _spawn_wave(vp: Vector2) -> void:
 	_enemies.clear()
-	if _mode == "free":
+	if _mode == "free" or _mode == "stage":
 		return
 	var count: int = 4 if _mode == "dummies" else mini(8, 3 + _wave)
 	var cols: int = mini(count, 4)
@@ -301,13 +311,71 @@ func _spawn_wave(vp: Vector2) -> void:
 			"cd": randf_range(1.4, 3.0),
 		})
 
+func _stage_events() -> Array:
+	return [
+		{"at": 0.8, "pattern": "line", "count": 4, "hp": 3},
+		{"at": 8.0, "pattern": "vee", "count": 5, "hp": 4},
+		{"at": 17.0, "pattern": "sweep", "count": 6, "hp": 4},
+		{"at": 28.0, "pattern": "line", "count": 7, "hp": 5},
+		{"at": 40.0, "pattern": "vee", "count": 7, "hp": 5},
+		{"at": 53.0, "pattern": "boss", "count": 1, "hp": 90}
+	]
+
+func _update_stage(dt: float, vp: Vector2) -> void:
+	_stage_elapsed += dt
+	var events: Array = _stage_events()
+	while _stage_event_index < events.size():
+		var event: Dictionary = events[_stage_event_index]
+		if _stage_elapsed < float(event["at"]):
+			break
+		_spawn_stage_formation(str(event["pattern"]), int(event["count"]), int(event["hp"]), vp)
+		_stage_event_index += 1
+		_wave = _stage_event_index
+
+func _spawn_stage_formation(pattern: String, count: int, enemy_hp: int, vp: Vector2) -> void:
+	_enemies.clear()
+	_enemy_bullets.clear()
+	if pattern == "boss":
+		_enemies.append({
+			"pos": Vector2(vp.x * 0.5, 142.0), "base_x": vp.x * 0.5,
+			"ph": 0.0, "hp": enemy_hp, "max_hp": enemy_hp,
+			"boss": true, "boss_phase": 1, "dummy": false, "move": "boss",
+			"fl": 0.0, "cd": 1.0
+		})
+		return
+	var spacing: float = minf(58.0, vp.x / float(count + 1))
+	for i in range(count):
+		var offset_x: float = (float(i) - float(count - 1) * 0.5) * spacing
+		var row_y: float = 112.0
+		if pattern == "vee":
+			row_y += absf(float(i) - float(count - 1) * 0.5) * 20.0
+		elif pattern == "sweep":
+			row_y += float(i % 2) * 34.0
+		var spawn_x: float = vp.x * 0.5 + offset_x
+		_enemies.append({
+			"pos": Vector2(spawn_x, row_y), "base_x": spawn_x,
+			"ph": float(i) * 0.72, "hp": enemy_hp,
+			"boss": false, "dummy": false,
+			"move": "wide" if pattern == "sweep" else "sine",
+			"fl": 0.0, "cd": randf_range(1.5, 2.8)
+		})
+
+func _finish_stage() -> void:
+	_stage_cleared = true
+	_game_over = true
+	_game_over_title.text = "STAGE CLEAR"
+	_game_over_title.add_theme_color_override("font_color", ThemeFactory.SUCCESS)
+	_game_over_panel.visible = true
+
 func _cycle_mode() -> void:
-	if _mode == "waves":
+	if _mode == "stage":
+		_mode = "waves"
+	elif _mode == "waves":
 		_mode = "dummies"
 	elif _mode == "dummies":
 		_mode = "free"
 	else:
-		_mode = "waves"
+		_mode = "stage"
 	_reset_run()
 
 func _on_toggle_auto() -> void:
