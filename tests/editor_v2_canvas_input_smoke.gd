@@ -23,6 +23,7 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	var viewport: SubViewport = SubViewport.new()
 	viewport.size = viewport_size
 	viewport.disable_3d = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var workspace: Control = WorkspaceScene.instantiate() as Control
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
