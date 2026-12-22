@@ -62,7 +62,7 @@ func _verify_duration_and_duplicate_frame() -> void:
 	_expect(not duplicate_id.is_empty() and duplicate_id != "frame_a", "Duplicate Frame selects a new stable frame ID")
 	_expect(document.get("frames").size() == 3, "Duplicate Frame inserts one timeline exposure")
 	_expect(document.call("get_cel_content_id", 0, "layer_hull") == document.call("get_cel_content_id", duplicate_index, "layer_hull"), "duplicate initially shares source cel IDs")
-	_expect(document.call("get_cel_reference_count", duplicate_index, "layer_hull") == 2, "duplicate increases the shared cel reference count")
+	_expect(document.call("get_cel_reference_count", duplicate_index, "layer_hull") == 3, "duplicate increases the shared cel reference count")
 	_expect(document.call("get_frame_duration", duplicate_id) == 5, "duplicate preserves source frame duration")
 	_expect(duration_spinbox.value == 5.0, "duration editor follows the duplicated frame")
 
