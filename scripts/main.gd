@@ -1937,8 +1937,7 @@ func _refresh_preview_texture() -> void:
 	var fi: int = posmod(preview_frame, maxi(1, frames.size()))
 	if not show_ship_context and frames.size() > 1:
 		fi = posmod(_preview_frame, frames.size())
-	var img: Image = state.render_asset_frame_image(preview_asset, fi, true)
-	_preview_tex.texture = ImageTexture.create_from_image(img)
+	_preview_tex.texture = _get_cached_asset_thumbnail(preview_asset, fi, true)
 
 func _show_toast(msg: String) -> void:
 	_toast_lbl.text = msg
