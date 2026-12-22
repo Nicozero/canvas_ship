@@ -1033,7 +1033,8 @@ func _build_layers_list() -> void:
 		hb.add_child(lock_b)
 
 		var sel_b: Button = Button.new()
-		sel_b.text = str(ld.get("name", "Layer %d" % (i + 1)))
+		var layer_opacity_percent: int = roundi(clampf(float(ld.get("opacity", 1.0)), 0.0, 1.0) * 100.0)
+		sel_b.text = str(ld.get("name", "Layer %d" % (i + 1))) + (" · %d%%" % layer_opacity_percent if layer_opacity_percent < 100 else "")
 		sel_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		sel_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sel_b.custom_minimum_size = Vector2(0, 38)
@@ -1450,9 +1451,14 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 			_show_toast("Layer → %s" % new_nm)
 		studio_dialog.open_rename("Rename Layer", cur_nm, on_layer_renamed)
 	var layer_locked: bool = bool((layers[idx] as Dictionary).get("locked", false))
-	var merge_locked: bool = layer_locked or (idx < layers.size() - 1 and bool((layers[idx + 1] as Dictionary).get("locked", false)))
+	var merge_locked: bool = layer_locked or not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or (idx < layers.size() - 1 and (bool((layers[idx + 1] as Dictionary).get("locked", false)) or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0)))
+	var cb_opacity: Callable = func(d: int) -> void:
+		var current_opacity: float = float((layers[idx] as Dictionary).get("opacity", 1.0))
+		state.set_layer_opacity(str((layers[idx] as Dictionary).get("id", "")), clampf(current_opacity + float(d) * 0.05, 0.0, 1.0))
+	var layer_opacity: float = clampf(float((layers[idx] as Dictionary).get("opacity", 1.0)), 0.0, 1.0)
 	var entries: Array = [
 		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
+		{"type": "stepper", "label": "Opacity", "display": "%d%%" % roundi(layer_opacity * 100.0), "callback": cb_opacity},
 		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
 		{"label": "Merge Down", "disabled": idx >= layers.size() - 1 or merge_locked, "callback": func() -> void: state.merge_layer_down(idx)},
