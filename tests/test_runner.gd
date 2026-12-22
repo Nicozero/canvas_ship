@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 	var test_names: Array[String] = [
 		"test_save_scheduler_coalesces_and_flushes",
+		"test_scoped_ui_invalidation_domains",
 		"test_default_editor_palette_and_radial",
 		"test_asset_browser_search_matches_name_and_id",
 		"test_library_usage_protects_mounted_and_referenced_assets",
@@ -86,6 +87,46 @@ var _save_schedule_requests: int = 0
 
 func _count_save_schedule_request() -> void:
 	_save_schedule_requests += 1
+
+var _last_ui_invalidated_domains: int = 0
+var _full_state_change_count: int = 0
+
+func _capture_ui_invalidated_domains(domains: int) -> void:
+	_last_ui_invalidated_domains = domains
+
+func _count_full_state_change() -> void:
+	_full_state_change_count += 1
+
+func test_scoped_ui_invalidation_domains() -> bool:
+	state.init_defaults()
+	_last_ui_invalidated_domains = 0
+	_full_state_change_count = 0
+	state.ui_invalidated.connect(Callable(self, "_capture_ui_invalidated_domains"))
+	state.state_changed.connect(Callable(self, "_count_full_state_change"))
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	_expect(state.set_layer_opacity(layer_id, 0.75), "layer opacity mutation succeeds")
+	var render_domains: int = StateScript.UI_HEADER | StateScript.UI_FRAME_STRIP | StateScript.UI_INSPECTOR | StateScript.UI_CANVAS | StateScript.UI_PREVIEW
+	_expect((_last_ui_invalidated_domains & render_domains) == render_domains, "layer opacity invalidates all affected render and inspector views")
+	_expect((_last_ui_invalidated_domains & StateScript.UI_TIMELINE) == 0, "layer opacity does not invalidate timeline structure")
+	_expect((_last_ui_invalidated_domains & StateScript.UI_RADIALS) == 0, "layer opacity does not invalidate radial controls")
+	state.set_layer_locked(layer_id, true)
+	_expect((_last_ui_invalidated_domains & (StateScript.UI_HEADER | StateScript.UI_INSPECTOR)) == (StateScript.UI_HEADER | StateScript.UI_INSPECTOR), "layer lock invalidates header and inspector")
+	_expect((_last_ui_invalidated_domains & (StateScript.UI_CANVAS | StateScript.UI_FRAME_STRIP)) == 0, "layer lock avoids canvas and frame-strip refresh")
+	state.set_active_frame_exposure_ticks(2)
+	_expect((_last_ui_invalidated_domains & (StateScript.UI_FRAME_STRIP | StateScript.UI_PREVIEW)) == (StateScript.UI_FRAME_STRIP | StateScript.UI_PREVIEW), "exposure timing invalidates frame strip and animation preview")
+	_expect((_last_ui_invalidated_domains & StateScript.UI_CANVAS) == 0, "exposure timing avoids canvas texture refresh")
+	state.set_layer_locked(layer_id, false)
+	_last_ui_invalidated_domains = 0
+	state.get_active_pixel_map(asset)["2,2"] = "#abcdef"
+	state.shift_active_layer(1, 0)
+	_expect((_last_ui_invalidated_domains & StateScript.UI_FRAME_STRIP_PIXELS) != 0, "in-place pixel transforms request thumbnail refresh")
+	_expect((_last_ui_invalidated_domains & StateScript.UI_FRAME_STRIP) == 0, "in-place pixel transforms do not request structural frame-strip rebuild")
+	_expect(_full_state_change_count == 0, "scoped edits do not trigger the full state_changed fallback")
+	state.ui_invalidated.disconnect(Callable(self, "_capture_ui_invalidated_domains"))
+	state.state_changed.disconnect(Callable(self, "_count_full_state_change"))
+	state.init_defaults()
+	return true
 
 func test_save_scheduler_coalesces_and_flushes() -> bool:
 	state.init_defaults()

@@ -139,6 +139,18 @@ func _run() -> void:
 	_expect((frame_buttons_after_opacity[0] as Button).get_instance_id() != frame_button_id_before_symmetry, "render-affecting layer changes rebuild frame thumbnails")
 	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_symmetry, "layer opacity changes rebuild the inspector")
 
+	# Pixel transforms keep the strip controls but refresh cached artwork in every frame.
+	var thumbnails_before_shift: Array = frame_view.get("thumbnails")
+	studio_state.shift_active_layer(1, 0)
+	await process_frame
+	await process_frame
+	var shifted_image: Image = (thumbnails_before_shift[0] as TextureRect).texture.get_image()
+	var shifted_color: Color = shifted_image.get_pixel(4, 4)
+	var expected_shifted_color: Color = Color("#12ab34")
+	_expect(absf(shifted_color.r - expected_shifted_color.r) < 0.01 and absf(shifted_color.g - expected_shifted_color.g) < 0.01 and absf(shifted_color.b - expected_shifted_color.b) < 0.01 and absf(shifted_color.a - 0.9) < 0.02, "frame strip refreshes pixels after an in-place layer shift")
+	var shifted_buttons: Array = frame_view.get("frame_buttons")
+	_expect((shifted_buttons[0] as Button).get_instance_id() == (frame_buttons_after_opacity[0] as Button).get_instance_id(), "pixel-only refresh reuses frame-strip controls")
+
 	var inspector_after_opacity: int = inspector_list.get_child(0).get_instance_id()
 	studio_state.set_layer_locked(layer_id, true)
 	await process_frame
