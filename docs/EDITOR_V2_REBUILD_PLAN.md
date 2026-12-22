@@ -1,0 +1,260 @@
+# Editor v2 Rebuild Plan
+
+**Status:** Architecture decision and implementation gate  
+**Date:** 2026-12-22  
+**Engine:** Godot 4.8  
+**Repository baseline:** `2bcb874034e267654591a441440f889ccea517c6`  
+**Product:** Dankyanz — shmup asset editor
+
+## Decision
+
+Rebuild the editor architecture in parallel with the current editor. Do not restart the Godot project, discard assets, or replace the current editor until the new implementation passes the acceptance gates in this document.
+
+This is an architectural reset, not a feature reset. Preserve proven product behavior and project compatibility; do not carry forward implementation structure merely because it exists.
+
+The current editor remains the executable reference and migration source during development. The new editor lives in a separate `editor_v2/` area until the replacement is demonstrably complete.
+
+## Why a rebuild is being considered
+
+The inspected code shows a high degree of responsibility concentration:
+
+- `scripts/main.gd` is the runtime composition root, builds most of the editor UI, routes actions, connects signals, handles layout/orientation, and coordinates view synchronization.
+- `scripts/core/state.gd` owns a broad mutable model and coordinates cel storage, rendering, migration, persistence, undo/redo, and editor actions.
+- `scripts/ui/pixel_canvas.gd` combines canvas rendering with drawing and pointer/gesture interaction.
+- The current project already has useful service extractions (`cel_store.gd`, `asset_renderer.gd`, `project_migrator.gd`, `project_persistence.gd`, `timeline_view.gd`, and other UI modules). The rebuild should reuse their *verified behavior and tests*, not automatically copy their code.
+
+File size alone is not the reason to rebuild. The concern is unclear ownership across UI orchestration, mutable editor state, input routing, rendering invalidation, and history. The rebuild must establish explicit contracts between these areas.
+
+## What stays in the project
+
+Preserve:
+
+- Godot 4.8 project settings, renderer configuration, Android export setup, icon, and main-menu identity unless a verified defect requires a change.
+- Existing artwork, palettes, templates, starter assets, and test fixtures.
+- The current editor as a reference implementation until cutover.
+- The current JSON import/export format and migration logic as compatibility inputs.
+- The documented semantics of layers, frames, exposures/cels, shared cel content, and Make Unique.
+- Mounted-component source references, instance overrides, transforms, and animation mapping.
+- Undo/redo, drawing tools, symmetry, grid, onion skin, preview, and image/spritesheet export.
+- The lightweight playtest sandbox as a separate consumer of authored assets.
+
+Do not make future stage editor, story/arcade/roguelite modes, online features, community sharing, mod support, or independent component clocks prerequisites for Editor v2.
+
+## Target module boundaries
+
+The new implementation should have a small number of explicit layers. These are ownership boundaries, not a requirement to create a script for every bullet.
+
+```text
+editor_v2/
+  application/
+    editor_session.gd       # owns current document, selection, tool and session lifecycle
+    editor_controller.gd    # coordinates commands and publishes view state
+  domain/
+    project_document.gd     # document identity, assets, settings and invariants
+    asset_document.gd       # ship/component artwork and metadata
+    layer_track.gd          # persistent layer identity and track properties
+    frame_exposure.gd       # frame position, duration and layer-to-cel references
+    cel_content.gd          # pixel payload addressed by stable ID
+    mounted_instance.gd     # component reference, placement and overrides
+  commands/
+    editor_command.gd       # command contract and undo/redo lifecycle
+    command_history.gd      # bounded history, grouping and failure handling
+    drawing_commands.gd     # pixel edits and stroke transactions
+    timeline_commands.gd    # frame/layer/cel operations
+  services/
+    project_repository.gd   # load, save, import, export and migration boundary
+    asset_compositor.gd     # deterministic document-to-image rendering
+    thumbnail_service.gd    # cached frame/layer/asset thumbnails
+  input/
+    editor_input_router.gd  # pointer, touch, mouse, keyboard and gesture arbitration
+    canvas_tool_controller.gd
+  views/
+    editor_workspace.tscn
+    canvas_view/
+    timeline_view/
+    inspector_view/
+    asset_browser/
+    animation_preview/
+  tests/
+    domain/
+    commands/
+    persistence/
+    rendering/
+    input/
+    ui/
+```
+
+### Ownership rules
+
+1. **Domain data is not a Control or Node.** It must not know about buttons, containers, viewport size, focus, or scene-tree paths.
+2. **Views do not mutate document dictionaries directly.** User actions become commands or explicit session operations.
+3. **Commands own reversible mutations.** A command either completes atomically or leaves the document unchanged. Multi-pixel strokes and batch timeline operations are one undo step.
+4. **The session owns transient editor state.** Active tool, selection, playhead, zoom, pan, and temporary gesture state are not serialized as document content unless a setting is intentionally persistent.
+5. **The input router owns gesture arbitration.** A pointer sequence has one owner; canvas drawing, canvas navigation, timeline scrolling, controls, and modal overlays must not independently consume the same gesture.
+6. **Rendering is a read-only projection of document state.** Rendering must not mutate cel references, project data, selection, or undo history.
+7. **Persistence is a boundary.** The domain model does not write files. Repository/serializer code translates between the in-memory model and versioned interchange data.
+8. **Signals describe completed facts.** A command/session emits a typed change description; views refresh only the domains they depend on. Avoid broad full-tree rebuilds for ordinary edits.
+9. **No hidden global editor state.** Dependencies are passed through constructors/setup methods or owned by the editor composition root.
+10. **Keep modules measurable.** Add timings around expensive operations in debug builds; do not optimize by intuition.
+
+## Data-model decisions to prove before committing
+
+The current format uses Dictionaries and Arrays, with stable cel-content IDs and JSON persistence. The new implementation must retain stable IDs and explicit references; it must not regress to copying whole pixel maps into every frame.
+
+Before selecting the final in-memory representation, build a small isolated prototype and compare:
+
+- Typed custom Resources for document entities, with JSON DTO conversion at the repository boundary.
+- Typed RefCounted domain objects with explicit serializer/deserializer code.
+
+Evaluate both against Godot 4.8 parsing, duplication/reference behavior, testability, memory use for pixel maps, and migration complexity. Do not mix both models throughout the product. Record the choice and reasons in `docs/architecture/EDITOR_V2_DATA_MODEL.md` before the first production feature is built.
+
+Regardless of representation, these invariants are mandatory:
+
+- A layer has stable identity independent of its name or position.
+- A frame is a position in an ordered sequence; a cel is an exposure at a layer/frame intersection.
+- Multiple exposures may reference one cel-content ID.
+- Make Unique copies the currently resolved pixel payload and changes only the selected exposure's reference.
+- Removing an exposure does not remove content still referenced elsewhere.
+- Orphan content is pruned only after all references are updated.
+- Mounted instances reference reusable component assets by ID; placement/transform and instance overrides belong to the instance.
+- Gun-to-bullet asset references remain IDs/links, not copied artwork.
+- No Node, Control, Texture, or scene instance is stored as authoritative document data.
+
+## Interaction and UI requirements
+
+- Build the workspace from reusable scenes and Controls; containers own child layout, and anchors are used only where appropriate.
+- Support Android portrait first, Android landscape, and desktop landscape. Test real viewport sizes and safe areas, not just the design resolution.
+- Canvas, timeline horizontal scrolling, timeline vertical scrolling, and inspector scrolling must have explicit gesture ownership.
+- Buttons must respond on touch-down where appropriate, with no tooltip delay or modal animation delaying the action.
+- Every interactive control must have a visible pressed/selected/disabled state and a sufficiently large touch target.
+- A modal must own input while open and return focus/input ownership correctly when dismissed.
+- Avoid rebuilding controls on every state change. Reuse stable view nodes and update only changed content.
+- Do not use a single oversized script to construct the whole workspace.
+
+## Rendering and performance requirements
+
+- Use stable document revision/change IDs to invalidate only affected render products.
+- Cache composited images and thumbnails by document/asset/frame revision, dimensions, and relevant render options.
+- Pixel drawing should batch edits and refresh the canvas at most once per rendered frame for a continuous stroke.
+- Timeline scrolling must not regenerate every thumbnail.
+- Avoid synchronous disk writes on each pixel or control change; use a debounced repository save with an explicit flush on pause/close.
+- Keep caches bounded and release stale entries after document changes.
+- Establish baseline timings before optimizing. Report input-to-callback, callback duration, command duration, canvas render, thumbnail generation, save duration, frame time, and memory separately.
+- A low callback duration is not proof of low end-to-end input latency; the first visible feedback frame must be measured separately where possible.
+
+## Rebuild sequence and gates
+
+### Phase 0 — Freeze and baseline
+
+- Tag or record the current reference commit and keep the current editor runnable.
+- Inventory existing scenes, scripts, skills, tests, fixtures, and project formats.
+- Capture representative reference projects: simple ship, multi-layer animation, shared cels, mounted components, instance override, mirrored/rotated instances, gun/bullet references.
+- Record current behavior and known defects without silently redefining them.
+- No destructive branch cleanup or mass file moves during this phase.
+
+**Gate:** baseline documents identify what is preserved, what is broken, and which tests genuinely verify behavior.
+
+### Phase 1 — Domain model and repository prototype
+
+- Define document/entity IDs and invariants.
+- Prototype Resource vs RefCounted representation.
+- Define versioned JSON DTOs and migration from the current schema.
+- Prove save/load round trips preserve pixel output, shared-cel identity, component references, and overrides.
+
+**Gate:** data-model decision document approved by passing tests; no UI dependency in domain code.
+
+### Phase 2 — Vertical slice
+
+Implement one complete workflow in the new editor:
+
+1. Create/open a document.
+2. Draw pixels on a layer.
+3. Add/select frames and layers.
+4. Save, close, and reload.
+5. Undo and redo the drawing and timeline changes.
+6. Export the rendered result.
+
+The first slice is intentionally narrow. It proves the architecture before adding every legacy feature.
+
+**Gate:** the same fixture renders identically before and after save/reload; undo/redo returns exact prior document state; all tests pass.
+
+### Phase 3 — Animation workflow
+
+- Persistent layer tracks and frame columns.
+- Explicit cel/exposure selection and empty-cel creation.
+- Shared cels and Make Unique.
+- Batch frame/layer operations and transaction-based undo.
+- Onion skin, playback, exposure timing, and preview.
+- Independent horizontal/vertical timeline scroll ownership.
+
+**Gate:** acceptance tests cover the documented timeline workflows, including sharing, deletion, reordering, undo/redo, and save/reload.
+
+### Phase 4 — Integrated shmup asset workflow
+
+- Reusable component library and templates.
+- Mounted instances with source references, transforms, and instance overrides.
+- In-context editing and assembled preview.
+- Gun/bullet references and existing asset interchange.
+- Preserve the existing playtest sandbox as a consumer of the new document adapter.
+
+**Gate:** reference ship fixture retains its appearance, links, transforms, and editable component behavior after migration.
+
+### Phase 5 — Production UI and platform validation
+
+- Complete portrait, landscape, and desktop workspace.
+- Input routing and modal behavior.
+- Asset browser, inspector, preview, export, and settings.
+- Physical Android touch/orientation acceptance and desktop mouse/keyboard acceptance.
+- Profile memory, frame time, and responsiveness on target hardware.
+
+**Gate:** no known blocker in core editing; all acceptance workflows pass on actual target platforms. Headless CI alone is insufficient.
+
+### Phase 6 — Cutover
+
+- Add a versioned importer for existing project saves and exported JSON.
+- Compare old and new rendered outputs for representative fixtures.
+- Make the new editor the default only after migration and platform gates pass.
+- Keep the old implementation available for one compatibility cycle; remove it only after all supported data has migrated and regression tests prove parity.
+
+## Acceptance checklist
+
+- [ ] Existing project files open without losing visible pixels or component references.
+- [ ] Create, draw, save, reload, export, undo, and redo work end-to-end.
+- [ ] Frame selection and cel selection remain distinct.
+- [ ] Shared cel edits update all references; Make Unique preserves the image and isolates later edits.
+- [ ] Frame/layer duplication, deletion, reorder, and batch operations preserve references.
+- [ ] Mounted source edits and instance overrides remain separate.
+- [ ] Rendering, hit testing, canvas coordinate mapping, and export agree on component transforms.
+- [ ] Android portrait and landscape layouts use available space without clipping or dead regions.
+- [ ] Desktop layout remains usable at common aspect ratios.
+- [ ] A tap invokes its intended action without avoidable debounce, tooltip, or animation delay.
+- [ ] Timeline axis scrolling does not steal canvas gestures or the other scroll axis.
+- [ ] Ordinary edits update only affected views and render products.
+- [ ] Tests exercise actual scene/control signal paths where feasible, not only private method calls or synthetic property checks.
+- [ ] CI verifies imports, script compilation, project paths, test runner exit codes, runtime logs, and layout sizes.
+- [ ] Physical-device validation is recorded separately from automated validation.
+
+## Skill-use policy for every implementation batch
+
+Before editing, identify and read the applicable `.agents/skills/*/SKILL.md` files. At minimum:
+
+- GDScript changes: `godot-gdscript`.
+- Scene/node structure: `godot-nodes-scenes`.
+- UI layout and controls: `godot-ui-control`.
+- Signal wiring: `godot-signals-groups`.
+- Domain Resource representation: `godot-resources`.
+- Headless regression/CI: `godot-gdscript-headless-testing`.
+
+Follow each skill's validation steps. If a required tool/runtime is unavailable, state exactly what was and was not verified; do not describe a static inspection or synthetic smoke test as a full behavior test.
+
+Every batch must:
+1. Read the exact current source and tests before editing.
+2. Make a coherent, reviewable change.
+3. Add or update behavior tests and code documentation.
+4. Run the available checks and inspect their logs/results.
+5. Update architecture docs when ownership or invariants change.
+6. Record remaining hardware/manual validation explicitly.
+
+## Immediate next task
+
+Complete Phase 0 with a reference-fixture inventory and a behavior-to-test matrix. Then implement the isolated Resource-vs-RefCounted data-model prototype and document its measured trade-offs. Do not begin rebuilding the full UI until the domain model and compatibility boundary are proven.
