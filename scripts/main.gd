@@ -653,12 +653,19 @@ func _build_side_panel(parent: Control) -> void:
 	)
 	tabs.add_child(_tab_slots_btn)
 
+	# A plain Control wrapper keeps the inspector's row minimum widths from
+	# propagating into the side panel; the inner ScrollContainer owns overflow.
+	var inspector_viewport: Control = Control.new()
+	inspector_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inspector_viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inspector_viewport.clip_contents = true
+	_side_vb.add_child(inspector_viewport)
+
 	var list_scroll: ScrollContainer = ScrollContainer.new()
-	list_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	list_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_side_vb.add_child(list_scroll)
+	inspector_viewport.add_child(list_scroll)
 
 	_inspector_view = InspectorView.new()
 	_inspector_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -722,7 +729,8 @@ func _apply_layout_orientation() -> void:
 	if _workspace == null or _side_panel == null:
 		return
 	_apply_device_orientation()
-	var is_land: bool = (size.x > size.y)
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var is_land: bool = (viewport_size.x > viewport_size.y)
 	if state.layout_override == "portrait":
 		is_land = false
 	elif state.layout_override == "landscape":
@@ -732,18 +740,42 @@ func _apply_layout_orientation() -> void:
 	_last_layout_is_land = is_land
 
 	_workspace.vertical = not is_land
+	# Compact landscape has less vertical room; the timeline remains scrollable
+	# but yields height so the frame strip and inspector tabs stay on-screen.
+	if _timeline_view != null:
+		_timeline_view.custom_minimum_size.y = 82.0 if viewport_size.y < 400.0 else 116.0
 	if is_land:
-		_side_panel.custom_minimum_size = Vector2(280, 0)
+		# Scale the inspector rail with the available width while preserving
+		# enough canvas space on compact landscape phones.
+		var rail_width: float = clampf(viewport_size.x * 0.32, 260.0, 360.0)
+		_side_panel.custom_minimum_size = Vector2(rail_width, 0)
 		_side_panel.size_flags_horizontal = Control.SIZE_FILL
 		_side_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_canvas_host.custom_minimum_size = Vector2(180, 180)
 		_canvas_host.size_flags_stretch_ratio = 1.0
 	else:
-		_side_panel.custom_minimum_size = Vector2(0, 290)
+		# The lower editor rail must not consume a fixed 290 px on short screens.
+		# Keep the frame strip/timeline usable and give the canvas the remaining
+		# height instead of allowing the two minimum sizes to overflow.
+		var rail_height: float = clampf(viewport_size.y * 0.34, 260.0, 330.0)
+		_side_panel.custom_minimum_size = Vector2(0, rail_height)
 		_side_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_side_panel.size_flags_vertical = Control.SIZE_FILL
-		# The canvas is the flexible workspace in portrait mode. A zero stretch ratio
-		# leaves its minimum height unused and creates a large empty area below the editor.
+		_canvas_host.custom_minimum_size = Vector2(180, 160)
 		_canvas_host.size_flags_stretch_ratio = 1.0
+
+	# Contract fixed toolbar controls on narrow portrait screens.
+	var compact_toolbar: bool = viewport_size.x < 390.0
+	if _profile_btn != null:
+		_profile_btn.custom_minimum_size.x = 82.0 if compact_toolbar else 106.0
+	if _undo_btn != null:
+		_undo_btn.custom_minimum_size.x = 40.0 if compact_toolbar else 46.0
+	if _redo_btn != null:
+		_redo_btn.custom_minimum_size.x = 40.0 if compact_toolbar else 46.0
+	if _play_btn != null:
+		_play_btn.custom_minimum_size.x = 68.0 if compact_toolbar else 80.0
+	if _top_more_btn != null:
+		_top_more_btn.custom_minimum_size.x = 40.0 if compact_toolbar else 46.0
 	if layout_changed:
 		_pixel_canvas.call_deferred("fit_view")
 

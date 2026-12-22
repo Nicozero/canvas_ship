@@ -18,6 +18,12 @@ var _rows: HBoxContainer
 var _structure_signature: String = ""
 var _thumbnail_cache: Dictionary = {}
 
+## Keep content width independent from the viewport minimum so the strip can scroll
+## horizontally instead of forcing the entire inspector wider than a compact screen.
+func _get_minimum_size() -> Vector2:
+	return Vector2(0.0, 82.0)
+
+
 func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
