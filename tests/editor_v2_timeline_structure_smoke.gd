@@ -53,7 +53,7 @@ func _verify_frame_layer_order_and_removal() -> void:
 	redo_button.pressed.emit()
 	_expect(_frame_ids(document) == ["frame_b", "frame_a", "frame_c"], "frame reorder redo restores destination order")
 
-	(workspace.call("get_frame_menu_button", "frame_c") as MenuButton).get_popup().id_pressed.emit(3)
+	(workspace.call("get_frame_menu_button", "frame_c") as MenuButton).get_popup().id_pressed.emit(4)
 	_expect(_frame_ids(document) == ["frame_b", "frame_a"], "frame menu removes the requested stable ID")
 	_expect(not (document.get("cel_contents") as Dictionary).has("cel_orphan"), "frame removal prunes its orphan cel payload")
 	undo_button.pressed.emit()
