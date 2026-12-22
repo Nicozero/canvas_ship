@@ -1666,6 +1666,8 @@ func _invalidate_frame_strip_render_cache() -> void:
 	_asset_thumbnail_cache.clear()
 	if _pixel_canvas != null:
 		_pixel_canvas.invalidate_texture_signature()
+	if _pixel_canvas != null:
+		_pixel_canvas.invalidate_texture_signature()
 
 func _on_undo() -> void:
 	_invalidate_frame_strip_render_cache()
