@@ -1,0 +1,105 @@
+# Codebase Guide
+
+This guide describes the repository as inspected in Godot 4.8. It is a code-navigation reference; roadmap proposals are not claims of implemented functionality.
+
+## Runtime flow
+
+The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and opens scenes/main.tscn, whose root script constructs the Asset Studio UI at runtime.
+
+```text
+project.godot
+  -> scenes/main_menu.tscn -> scripts/main_menu.gd
+  -> scenes/main.tscn -> scripts/main.gd
+       -> scripts/core/state.gd
+       -> scripts/core/presets.gd
+       -> scripts/core/theme_factory.gd
+       -> scripts/ui/*.gd
+```
+
+## Project configuration
+
+- Godot 4.8, GDScript, GL Compatibility renderer.
+- 720 x 1280 design viewport with portrait handheld orientation.
+- canvas_items stretch mode and nearest-neighbor texture filtering.
+- Main menu is the configured main scene.
+
+## Source map
+
+| Path | Responsibility |
+|---|---|
+| project.godot | Engine, display, input and renderer configuration. |
+| scenes/main_menu.tscn | Main menu scene root. |
+| scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
+| scenes/main.tscn | Asset Studio scene root. |
+| scripts/main.gd | Editor composition root: builds panels, timeline, canvas host, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. |
+| scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, undo/redo, migration, persistence, compositing and JSON operations. |
+| scripts/core/presets.gd | Starter palette, ASCII sprite decoder, slot metadata, premade assets/templates and radial defaults. |
+| scripts/core/theme_factory.gd | Shared theme colors and reusable styling helpers. |
+| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. |
+| scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
+| scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
+| scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
+| scripts/ui/template_modal.gd | Premade and custom template workflow. |
+| scripts/ui/context_menu.gd | Reusable contextual popup controls. |
+| scripts/ui/radial_button.gd | Floating radial tool/palette control. |
+| scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
+| scripts/ui/tooltip_manager.gd | Delayed hold-to-show control descriptions. |
+| scripts/ui/studio_dialog.gd | Studio dialog UI. |
+| tests/test_runner.gd | Main headless regression runner. |
+| tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/touch_smoke.gd | Touch interaction smoke checks. |
+| tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
+| .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
+| docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
+| ROADMAP.md | Proposed product direction and sequencing. |
+
+## Architectural responsibilities
+
+### Main menu
+
+scripts/main_menu.gd builds its UI using ThemeFactory. The Open Asset Studio action changes to scenes/main.tscn. Quit exits the application.
+
+### Editor orchestrator
+
+scripts/main.gd is the composition root. It creates StudioState, instantiates the canvas and modal/overlay controllers, builds the top bar, edit banner, workspace, side panel and timeline controls, and connects signals.
+
+Keep canonical data behavior in state.gd rather than adding it to UI callbacks. For layout, panel composition and signal wiring, start in main.gd. For canvas gestures and pixel coordinate mapping, start in pixel_canvas.gd.
+
+The editor reapplies its layout when the root Control is resized and supports automatic orientation selection plus explicit portrait/landscape overrides.
+
+### State model
+
+StudioState extends RefCounted. It emits state_changed when views need synchronization and status_message(text) for user-facing status messages. It owns profiles, reusable libraries, active selection, drawing preferences, edit-slot context, clipboard data, undo/redo, persistence and rendering helpers.
+
+### Canvas and mounted-component editing
+
+PixelCanvas is a custom Control using nearest-neighbor filtering. It maintains zoom and pan state. In component-edit context it converts between ship-display coordinates and component-local coordinates, accounting for slot placement, horizontal mirroring and quarter-turn rotation. Keep this mapping consistent with state-side rendering and export/baking transforms.
+
+### Playtest boundary
+
+PlaytestOverlay is a CanvasLayer sandbox, not the complete game runtime. It tracks its own ship movement, animation, bullets, enemies, waves and HUD state while previewing the current authored ship and gun-linked bullet visuals. Arcade, story, roguelite and online modes remain roadmap directions, not features implied by this sandbox.
+
+## Change workflow
+
+1. Inspect state.gd before changing asset, timeline, serialization, undo/redo or rendering behavior.
+2. Inspect main.gd before changing editor layout, panel composition or synchronization.
+3. Inspect the relevant scripts/ui module before changing a specific interaction.
+4. Keep reusable component assets distinct from mounted instances and templates.
+5. Preserve existing projects through explicit migration when data formats change.
+6. Add regression coverage for behavior changes; test real editing flows as well as helpers.
+7. Run the documented headless import and regression commands.
+
+## Validation
+
+Run from the repository root with Godot 4.8 installed:
+
+```sh
+godot --headless --path . --import
+godot --headless --path . --script res://tests/test_runner.gd
+```
+
+The README states that the regression runner exits non-zero when a check fails. Check the current CI workflow for the exact automated job matrix.
+
+## Compatibility note
+
+The current project display name is DANKYANZ in project.godot and the main menu. The persistence constant in state.gd still uses user://starforge_studio_v1.json. This is a legacy save filename; changing it casually could make existing local saves appear to be missing.
