@@ -79,3 +79,14 @@ The component fixture carries its migrated custom library into the restored stat
 ## Next architecture gate
 
 The DTO adapter must pass all six fixtures with exact document-field/reference parity and identical rendered frame bytes. After that, implement a command/history layer and a repository service around the typed graph. Only then begin the create/draw/undo/save/reload vertical slice; no production UI cutover yet.
+
+
+## Command and history prototype
+
+The first command layer lives under `editor_v2/commands/`:
+
+- `editor_command.gd`: reversible command contract; a failed operation must leave the document unchanged.
+- `pixel_stroke_command.gd`: coalesces repeated writes to one pixel and captures original values once, so a completed multi-pixel stroke is one transaction.
+- `command_history.gd`: executes commands, truncates redo after a new edit, and bounds retained history.
+
+`tests/editor_v2_command_smoke.gd` verifies grouped stroke undo/redo, shared-exposure behavior, failed-command atomicity, redo-branch truncation, and history trimming. The stroke command stores only per-pixel before/after deltas rather than a deep copy of the full asset document.

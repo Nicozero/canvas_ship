@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 is underway. The UI-independent RefCounted domain graph and its invariant tests are in place. The next batch adds the production asset DTO adapter and verifies field/reference/render parity against all six fixtures. After that, implement command history and a repository service for the first create/draw/undo/save/reload vertical slice. Do not modify the production editor UI or cut over the current state model yet.
+Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, and a first reversible command/history prototype are in place. The current batch adds transactional multi-pixel stroke tests, atomic-failure checks, redo-branch behavior, and bounded-history validation. Next, build the repository save/load service and prove create/draw/undo/redo/save/reload/export as one vertical slice. The production editor UI and state model remain untouched.

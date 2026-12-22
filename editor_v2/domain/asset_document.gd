@@ -143,6 +143,10 @@ func get_cel_content_id(frame_index: int, layer_id: String) -> String:
 		return ""
 	return str((frames[frame_index] as Object).call("get_cel_id", layer_id))
 
+## True when the exposure points to an existing cel payload, even if it is empty.
+func has_cel(frame_index: int, layer_id: String) -> bool:
+	return _get_cel_content(frame_index, layer_id) != null
+
 func get_pixel(frame_index: int, layer_id: String, x: int, y: int) -> String:
 	var content: RefCounted = _get_cel_content(frame_index, layer_id)
 	if content == null:
