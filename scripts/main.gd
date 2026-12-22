@@ -1346,6 +1346,8 @@ func _open_top_menu() -> void:
 			{"label": "64", "value": "64"},
 		], "callback": cb_resize},
 		{"label": "Custom Resize (W×H / Anchor)...", "callback": cb_custom_resize},
+		{"type": "divider"},
+		{"label": "Return to Main Menu", "callback": _return_to_main_menu},
 		{"type": "header", "label": "Screen / Layout"},
 		{"type": "segment", "value": state.layout_override, "options": [
 			{"label": "Auto", "value": "auto"},
@@ -1359,6 +1361,12 @@ func _open_top_menu() -> void:
 			"callback": func() -> void: _performance_overlay.toggle_overlay()
 		})
 	ctx_menu.open_menu(_top_more_btn.get_global_rect().end, entries)
+
+func _return_to_main_menu() -> void:
+	_flush_project_save()
+	var error: Error = get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if error != OK:
+		push_error("Could not return to main menu. Error code: %s" % error)
 
 func _open_frame_menu() -> void:
 	var asset: Dictionary = state.get_active_asset()
