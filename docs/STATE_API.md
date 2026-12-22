@@ -60,7 +60,7 @@ Do not reintroduce frame-to-frame pixel-copy links. Exposure identity and shared
 | `unlink_active_cel()` | Compatibility entry point for detaching the active exposure. |
 | `ensure_frame_layers(asset)` | Normalizes frame/layer/cel structures and migrates legacy link data. |
 
-The private cel helpers resolve legacy links, allocate stable content IDs, set references, and prune content records that no longer have exposures. Do not bypass them when changing cel ownership.
+Low-level legacy-link resolution, stable content-ID allocation, cel-reference updates, shared-reference queries, and orphan pruning are implemented by `scripts/core/cel_store.gd`. StudioState keeps compatibility wrappers so existing callers and tests retain the same API. `ensure_frame_layers(asset)` normalizes the surrounding asset structure, then delegates cel-store normalization/migration. Do not bypass the service when changing cel ownership.
 
 ### Frame clipboard operations
 
