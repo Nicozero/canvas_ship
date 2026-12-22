@@ -1,5 +1,5 @@
 extends Control
-## STARFORGE // Main Menu
+## DANKYANZ // Main Menu
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
@@ -33,21 +33,21 @@ func _build_menu() -> void:
 	center.add_child(content)
 
 	var eyebrow := Label.new()
-	eyebrow.text = "SHMUP ASSET WORKSHOP"
+	eyebrow.text = "SHMUP CREATION STUDIO"
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eyebrow.add_theme_font_size_override("font_size", 12)
 	eyebrow.add_theme_color_override("font_color", ThemeFactory.ACCENT)
 	content.add_child(eyebrow)
 
 	var title := Label.new()
-	title.text = "STARFORGE"
+	title.text = "DANKYANZ"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 42)
 	title.add_theme_color_override("font_color", ThemeFactory.TEXT_MAIN)
 	content.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "DESIGN THE SHIP. BUILD THE ARSENAL."
+	subtitle.text = "DESIGN THE SHIP. CREATE THE DANMAKU."
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_font_size_override("font_size", 11)
 	subtitle.add_theme_color_override("font_color", ThemeFactory.TEXT_DIM)
@@ -97,7 +97,7 @@ func _build_menu() -> void:
 	actions.add_child(quit_button)
 
 	var footer := Label.new()
-	footer.text = "GODOT 4.8  •  STARFORGE ASSET STUDIO"
+	footer.text = "GODOT 4.8  •  DANKYANZ"
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	footer.add_theme_font_size_override("font_size", 10)
 	footer.add_theme_color_override("font_color", ThemeFactory.TEXT_MUTED)
