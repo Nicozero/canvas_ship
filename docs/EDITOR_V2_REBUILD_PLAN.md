@@ -255,6 +255,13 @@ Every batch must:
 5. Update architecture docs when ownership or invariants change.
 6. Record remaining hardware/manual validation explicitly.
 
+## Progress update — 2026-12-22
+
+- Added the Editor v2 architecture and staged rebuild plan.
+- Added the reference behavior/test matrix. It records that no representative project-data fixtures are currently committed and identifies the missing end-to-end input and persistence checks.
+- Added and ran the Resource-vs-RefCounted prototype in Godot 4.8 CI. Both candidates passed nested-copy and JSON DTO round-trip checks; the current provisional choice is RefCounted for mutable document/session entities.
+- The full configured CI suite passed on commit `c8d9acdf0dcccda47276fcf95f38ebe856c5a0e8`: 432 regression assertions plus all configured smoke tests. The model probe reported zero failures. This is headless evidence only.
+
 ## Immediate next task
 
-Complete Phase 0 with a reference-fixture inventory and a behavior-to-test matrix. Then implement the isolated Resource-vs-RefCounted data-model prototype and document its measured trade-offs. Do not begin rebuilding the full UI until the domain model and compatibility boundary are proven.
+Finish Phase 0 by creating the representative project fixture corpus from the current state API and adding full save/reload/render-parity tests. Then build the typed RefCounted domain prototype and invariant tests without touching the production editor UI. Do not begin the full UI rebuild or convert production state until the document graph, JSON boundary, and migration parity are proven.

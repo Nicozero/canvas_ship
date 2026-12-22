@@ -1,6 +1,6 @@
 # Editor v2 Data Model Decision
 
-**Status:** Prototype gate; final choice pending Godot 4.8 CI evidence  
+**Status:** Provisional decision — RefCounted for mutable document/session entities  
 **Date:** 2026-12-22  
 **Baseline:** `13c6100cb00936acffd56a4c5bc4a710d1a56231`
 
@@ -45,14 +45,27 @@ Reasons:
 
 Resources remain appropriate for immutable built-in templates, theme assets, icons, and other static data where Godot's native resource workflow is useful.
 
-## Decision gate
+## Prototype result
 
-Do not migrate production state yet. First:
-1. Run `godot --headless --path . --import`.
-2. Run `godot --headless --path . --script res://tests/editor_v2_data_model_probe.gd`.
-3. Inspect the probe log and script-compile check on Godot 4.8.
-4. Compare copy timings as informational data only; do not use a microbenchmark as the sole architecture decision.
-5. If both candidates pass, adopt RefCounted for mutable document/session entities and retain the JSON DTO as the persistence boundary.
-6. Follow with a domain-invariant test suite before adding UI or converting existing production state.
+GitHub Actions run [51049082762](https://github.com/Nicozero/canvas_ship/actions/runs/51049082762) for commit `c8d9acdf0dcccda47276fcf95f38ebe856c5a0e8` completed successfully on Godot 4.8:
 
-No Android performance claim can be made from a GitHub-hosted headless run.
+- Resource: 20 deep copies of the 64×64 document payload — **16.441 ms**.
+- RefCounted: 20 explicit deep copies of the same payload — **9.247 ms**.
+- JSON DTO size — **72,590 bytes**.
+- Probe assertions — **0 failed**.
+- Existing regression runner — **432 passed, 0 failed**.
+
+This is one headless CI run, not a statistically controlled benchmark and not a target-device measurement. Treat the timing as supporting evidence only.
+
+## Decision
+
+Use **RefCounted domain objects for mutable Editor v2 document/session entities**, with explicit deep-copy/command behavior and a versioned JSON DTO boundary. Use Resources for immutable built-in assets where native resource loading/authoring is useful.
+
+Reasons:
+- Both candidates passed the same nested-copy and JSON round-trip checks.
+- The current product's user documents are runtime-owned and JSON-persisted; native `.tres` serialization is not required.
+- Explicit copy behavior is a clearer foundation for transactional edits and undo/redo.
+- The probe's RefCounted copy path was faster, although this result is not sufficient to claim production performance gains.
+- Stable IDs, not object-reference identity, remain the contract for cel sharing.
+
+Do not convert the current production state yet. First add domain-invariant tests and representative project fixtures. No Android performance claim can be made from a GitHub-hosted headless run.
