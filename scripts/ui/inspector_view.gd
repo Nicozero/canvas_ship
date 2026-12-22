@@ -159,7 +159,7 @@ func _build_layers_list() -> void:
 		var lock_b: Button = Button.new()
 		var is_locked: bool = bool(ld.get("locked", false))
 		lock_b.text = "🔒" if is_locked else "🔓"
-				lock_b.custom_minimum_size = Vector2(36, 38)
+		lock_b.custom_minimum_size = Vector2(36, 38)
 		ThemeFactory.style_button(lock_b, is_locked, ThemeFactory.WARN, 13, 2, 2)
 		lock_b.pressed.connect(func() -> void:
 			state.set_layer_locked(layer_id, not bool(ld.get("locked", false)))
@@ -182,7 +182,7 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
 		link_b.text = "Shared…" if cel_linked else "Cel…"
-				link_b.custom_minimum_size = Vector2(68, 38)
+		link_b.custom_minimum_size = Vector2(68, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 12, 2, 2)
 		link_b.pressed.connect(func() -> void:
 			_run_action("open_cel_menu", [link_b, i])
