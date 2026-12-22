@@ -1543,38 +1543,13 @@ func _open_frame_menu() -> void:
 		if state.set_active_frame_exposure_ticks(current_ticks + d):
 			_show_toast("Frame %d exposure: %d ticks" % [fi + 1, state.get_frame_exposure_ticks(frames[fi])])
 	var cb_copy: Callable = func() -> void:
-		var copied_layers: Dictionary = {}
-		for layer_variant in asset.get("layers", []):
-			var layer: Dictionary = layer_variant
-			var layer_id: String = str(layer.get("id", ""))
-			copied_layers[layer_id] = state.get_cel_pixels_copy(asset, fi, layer_id)
-		state.clipboard_frame = {
-			"layers": copied_layers,
-			"duration_ticks": state.get_frame_exposure_ticks(frames[fi])
-		}
-		_show_toast("Frame copied.")
+		_show_toast("Frame copied." if state.copy_frame_to_clipboard(fi) else "Could not copy this frame.")
 	var cb_copy_cel: Callable = func() -> void:
 		_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
 	var cb_paste_cel: Callable = func() -> void:
 		_show_toast("Cel pasted as independent artwork." if state.paste_active_cel() else "Could not paste this cel.")
 	var cb_paste: Callable = func() -> void:
-		var current_frames: Array = asset.get("frames", [])
-		if current_frames.is_empty():
-			return
-		var target_index: int = clampi(fi, 0, current_frames.size() - 1)
-		state.push_undo()
-		var target_frame: Dictionary = current_frames[target_index]
-		var copied_layers: Dictionary = state.clipboard_frame.get("layers", {})
-		for layer_variant in asset.get("layers", []):
-			var layer_data: Dictionary = layer_variant
-			var layer_id: String = str(layer_data.get("id", ""))
-			if not layer_id.is_empty() and not state.is_layer_locked(asset, layer_id):
-				state._set_cel_pixels(asset, target_index, layer_id, copied_layers.get(layer_id, {}).duplicate(true))
-		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
-		state._prune_cel_contents(asset)
-		state.ensure_frame_layers(asset)
-		state.save_to_disk()
-		state.state_changed.emit()
+		_show_toast("Frame pasted as independent artwork." if state.paste_frame_from_clipboard(fi) else "Could not paste this frame.")
 	var cb_link_previous: Callable = func() -> void:
 		var targets: Array[int] = [fi - 1]
 		if state.share_active_cel_with_frames(targets) > 0:
