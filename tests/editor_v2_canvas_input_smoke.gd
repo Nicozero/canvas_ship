@@ -91,6 +91,41 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	redo_button.pressed.emit()
 	_expect(document.call("get_pixel", 0, "layer_hull", 10, 3) == "#ffffff", "workspace redo restores the mouse stroke")
 
+	# Color selection is transient session state; Pick samples the visible composite.
+	var color_picker: ColorPickerButton = workspace.call("get_color_picker_button") as ColorPickerButton
+	color_picker.color_changed.emit(Color("#123456"))
+	_expect(str(session.get("active_color")) == "#123456", "color picker updates the active drawing color")
+	session.call("set_tool", "pick")
+	var pick_position: Vector2 = _canvas_position(canvas, 6, 6)
+	var pick_down: InputEventMouseButton = InputEventMouseButton.new()
+	pick_down.button_index = MOUSE_BUTTON_LEFT
+	pick_down.pressed = true
+	pick_down.position = pick_position
+	canvas.gui_input.emit(pick_down)
+	_expect(str(session.get("active_color")) == "#abcdef", "Pick samples the composite pixel color")
+	_expect(color_picker.color.is_equal_approx(Color("#abcdef")), "picked color is reflected in the toolbar swatch")
+	var pick_up: InputEventMouseButton = InputEventMouseButton.new()
+	pick_up.button_index = MOUSE_BUTTON_LEFT
+	pick_up.pressed = false
+	pick_up.position = pick_position
+	canvas.gui_input.emit(pick_up)
+
+	# Brush uses the selected color, then Fill creates one reversible region command.
+	session.call("set_tool", "brush")
+	var brush_position: Vector2 = _canvas_position(canvas, 12, 12)
+	var brush_down: InputEventMouseButton = InputEventMouseButton.new()
+	brush_down.button_index = MOUSE_BUTTON_LEFT
+	brush_down.pressed = true
+	brush_down.position = brush_position
+	canvas.gui_input.emit(brush_down)
+	var brush_up: InputEventMouseButton = InputEventMouseButton.new()
+	brush_up.button_index = MOUSE_BUTTON_LEFT
+	brush_up.pressed = false
+	brush_up.position = brush_position
+	canvas.gui_input.emit(brush_up)
+	await process_frame
+	_expect(document.call("get_pixel", 0, "layer_hull", 12, 12) == "#abcdef", "brush uses the current active color")
+
 	# A canceled touch discards its uncommitted pixels and releases the gesture owner.
 	session.call("set_tool", "brush")
 	var canceled_position: Vector2 = _canvas_position(canvas, 4, 4)
@@ -108,7 +143,7 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	var canceled_metrics: Dictionary = workspace.call("get_canvas_input_metrics")
 	_expect(not bool(canceled_metrics["gesture_active"]), "canceled touch releases gesture ownership")
 	_expect(document.call("get_pixel", 0, "layer_hull", 4, 4) == "", "canceled touch does not mutate the document")
-	_expect(history.call("get_history_size") == 1, "canceled touch does not create history")
+	_expect(history.call("get_history_size") == 2, "canceled touch does not create history")
 
 	# Touch follows the same command path and erase writes an empty pixel value.
 	session.call("set_tool", "erase")
@@ -126,7 +161,21 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	await process_frame
 	await process_frame
 	_expect(document.call("get_pixel", 0, "layer_hull", 5, 3) == "", "touch erase gesture commits through the canvas")
-	_expect(history.call("get_history_size") == 2, "touch gesture is one additional history entry")
+	_expect(history.call("get_history_size") == 3, "touch gesture is one additional history entry")
+
+	session.call("set_tool", "fill")
+	var fill_position: Vector2 = _canvas_position(canvas, 0, 0)
+	var fill_down: InputEventMouseButton = InputEventMouseButton.new()
+	fill_down.button_index = MOUSE_BUTTON_LEFT
+	fill_down.pressed = true
+	fill_down.position = fill_position
+	canvas.gui_input.emit(fill_down)
+	_expect(document.call("get_pixel", 0, "layer_hull", 0, 0) == "#abcdef", "Fill changes the active connected region")
+	_expect(history.call("get_history_size") == 4, "Fill commits one reversible command")
+	undo_button.pressed.emit()
+	_expect(document.call("get_pixel", 0, "layer_hull", 0, 0) == "", "workspace undo reverses Fill")
+	redo_button.pressed.emit()
+	_expect(document.call("get_pixel", 0, "layer_hull", 0, 0) == "#abcdef", "workspace redo restores Fill")
 
 	var metrics: Dictionary = workspace.call("get_canvas_input_metrics")
 	_expect(metrics.has("input_callback_usec") and int(metrics["input_callback_usec"]) >= 0, "input callback duration is exposed")
@@ -158,7 +207,7 @@ func _make_document() -> RefCounted:
 		"fps": 8,
 		"layers": [{"id": "layer_hull", "name": "Hull", "visible": true, "locked": false, "opacity": 1.0, "blend_mode": "normal"}],
 		"frames": [{"id": "frame_a", "duration_ticks": 1, "cels": {"layer_hull": "cel_a"}}],
-		"cel_contents": {"cel_a": {}},
+		"cel_contents": {"cel_a": {"6,6": "#abcdef"}},
 		"placed_slots": []
 	}
 	var document: RefCounted = AssetDocumentScript.new()
