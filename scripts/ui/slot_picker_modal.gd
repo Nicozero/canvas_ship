@@ -271,8 +271,11 @@ func _add_item_card(item: Dictionary) -> void:
 	var nm: Label = ThemeFactory.make_label(str(item.get("name", "Item")), 15, ThemeFactory.TEXT_MAIN)
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sz_lbl: Label = ThemeFactory.make_label("%dx%d • %dF" % [int(item.get("width", 16)), int(item.get("height", 16)), frames.size()], 12, ThemeFactory.TEXT_MUTED)
+	var usage_count: int = state.get_library_item_usage_count(_slot_type, iid)
+	var usage_lbl: Label = ThemeFactory.make_label("Used %d" % usage_count if usage_count > 0 else "Unused", 11, ThemeFactory.TEXT_MUTED)
 	name_row.add_child(nm)
 	name_row.add_child(sz_lbl)
+	name_row.add_child(usage_lbl)
 	info_vb.add_child(name_row)
 
 	# Linked Bullet chip on Gun cards
@@ -361,15 +364,18 @@ func _add_item_card(item: Dictionary) -> void:
 
 	if not is_pre:
 		var del_b: Button = Button.new()
-		del_b.text = "Confirm?" if _confirm_del_id == iid else "Del"
-		del_b.custom_minimum_size = Vector2(72 if _confirm_del_id == iid else 52, 38)
+		var in_use: bool = usage_count > 0
+		del_b.text = "In Use" if in_use else ("Confirm?" if _confirm_del_id == iid else "Del")
+		del_b.custom_minimum_size = Vector2(72 if in_use or _confirm_del_id == iid else 52, 38)
+		del_b.disabled = in_use
+		del_b.tooltip_text = "Remove all placements or bullet references before deleting this asset." if in_use else "Delete this custom asset"
 		ThemeFactory.style_danger_button(del_b, _confirm_del_id == iid, 12)
 		del_b.pressed.connect(func() -> void:
 			if _confirm_del_id == iid:
-				state.delete_library_item(_slot_type, iid)
-				_confirm_del_id = ""
-				library_changed.emit()
-				_rebuild()
+				if state.delete_library_item(_slot_type, iid):
+					_confirm_del_id = ""
+					library_changed.emit()
+					_rebuild()
 			else:
 				_confirm_del_id = iid
 				_rebuild()

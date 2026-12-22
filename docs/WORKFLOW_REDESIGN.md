@@ -135,6 +135,7 @@ The redesign must retain:
 - [x] Add Loop, Once, and Ping-Pong playback modes to the editor preview and canvas playback.
 - Improve animation clips, exposure controls, preview, and additional batch timeline operations.
 - [x] Add live asset-library search by name or stable asset ID.
+- [x] Show how many placements or gun links use each library asset and block deletion while it is referenced.
 - Improve asset browser organization, templates, and export workflows.
 
 ### Phase 5 — Validation and cleanup

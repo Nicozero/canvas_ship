@@ -857,8 +857,30 @@ func create_new_library_item(slot_type: String, label_name: String = "") -> Dict
 	save_to_disk()
 	return data
 
+func get_library_item_usage_count(slot_type: String, item_id: String) -> int:
+	if item_id.is_empty():
+		return 0
+	var usage_count: int = 0
+	for profile_variant in profiles.values():
+		if typeof(profile_variant) != TYPE_DICTIONARY:
+			continue
+		var profile: Dictionary = profile_variant
+		for placed_variant in (profile.get("placed_slots", []) as Array):
+			if typeof(placed_variant) != TYPE_DICTIONARY:
+				continue
+			var placed_slot: Dictionary = placed_variant
+			if str(placed_slot.get("slot_type", "")) == slot_type and str(placed_slot.get("item_id", "")) == item_id:
+				usage_count += 1
+			if slot_type == "bullet" and str(placed_slot.get("bullet_override_id", "")) == item_id:
+				usage_count += 1
+	if slot_type == "bullet":
+		for gun_variant in libraries.get("gun", []):
+			if typeof(gun_variant) == TYPE_DICTIONARY and str((gun_variant as Dictionary).get("bullet_id", "pulse_orb")) == item_id:
+				usage_count += 1
+	return usage_count
+
 func delete_library_item(slot_type: String, item_id: String) -> bool:
-	if not libraries.has(slot_type):
+	if not libraries.has(slot_type) or get_library_item_usage_count(slot_type, item_id) > 0:
 		return false
 	var arr: Array = libraries[slot_type]
 	for i in range(arr.size()):
