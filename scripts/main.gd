@@ -870,7 +870,6 @@ func _rebuild_timeline() -> void:
 				_timeline_component_buttons.append({"button": component_cell, "frame": frame_index, "placed_id": placed_id})
 			_timeline_rows.add_child(component_row)
 	_update_timeline_selection()
-	_scroll_timeline_to_selection()
 
 func _scroll_timeline_to_selection() -> void:
 	if _timeline_scroll == null:
@@ -895,6 +894,7 @@ func _update_timeline_selection() -> void:
 		var component_cell: Button = component_data["button"]
 		var selected_component: bool = str(component_data["placed_id"]) == state.selected_placed_id and int(component_data["frame"]) == state.active_frame_idx
 		ThemeFactory.style_button(component_cell, selected_component, ThemeFactory.WARN, 11, 1, 1)
+	_scroll_timeline_to_selection()
 
 func _open_cel_share_menu(anchor: Control) -> void:
 	var asset: Dictionary = state.get_active_asset()
