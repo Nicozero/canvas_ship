@@ -70,6 +70,14 @@ func _initialize() -> void:
 				failed += 1
 				push_error("Playtest smoke: released drag remained controlled by secondary finger.")
 
+			# Stage 01 must run its opening scripted event and spawn a real formation.
+			overlay.set("_mode", "stage")
+			overlay.call("_reset_run")
+			overlay.call("_update_stage", 1.0, Vector2(720, 1280))
+			var stage_enemies: Array = overlay.get("_enemies")
+			if stage_enemies.size() != 4 or int(overlay.get("_stage_event_index")) != 1:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 opening formation did not spawn.")
 			# Exercise the mode cycle and HUD update path before closing.
 			overlay.call("_cycle_mode")
 			overlay.call("_on_toggle_auto")
