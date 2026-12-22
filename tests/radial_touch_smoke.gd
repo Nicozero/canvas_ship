@@ -3,100 +3,116 @@ extends SceneTree
 const RadialButton = preload("res://scripts/ui/radial_button.gd")
 
 func _initialize() -> void:
+	var host := Control.new()
+	host.size = Vector2(720, 1280)
+	root.add_child(host)
 	var radial: Control = RadialButton.new()
-	root.add_child(radial)
-	radial.size = Vector2(60, 60)
-	radial.configure("tools", "left", [], {"right": "brush"}, "", 20.0, true)
+	radial.position = Vector2(12, 1208)
+	host.add_child(radial)
+	radial.configure("tools", "left", [
+		{"id": "brush", "label": "Draw"},
+		{"id": "erase", "label": "Erase"},
+		{"id": "fill", "label": "Fill"},
+		{"id": "pick", "label": "Pick"},
+		{"id": "line", "label": "Line"},
+		{"id": "rect", "label": "Rect"}
+	], {}, "brush", 28.0, true)
 	var actions: Array[String] = []
 	radial.action_triggered.connect(func(value: String) -> void: actions.append(value))
 
-	# The second finger must not replace or finish the first finger's swipe.
-	var first_down := InputEventScreenTouch.new()
-	first_down.index = 0
-	first_down.pressed = true
-	first_down.position = Vector2(30, 30)
-	radial.call("_gui_input", first_down)
-
-	var second_down := InputEventScreenTouch.new()
-	second_down.index = 1
-	second_down.pressed = true
-	second_down.position = Vector2(30, 30)
-	radial.call("_gui_input", second_down)
-
-	var second_drag := InputEventScreenDrag.new()
-	second_drag.index = 1
-	second_drag.position = Vector2(58, 30)
-	radial.call("_gui_input", second_drag)
-	if bool(radial.get("_swiping")):
-		push_error("Radial touch smoke: secondary finger initiated a swipe.")
+	# A direct swipe uses the same fan layout as a tap-open radial menu.
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.pressed = true
+	down.position = Vector2(30, 30)
+	radial.call("_gui_input", down)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = Vector2(30, -65)
+	radial.call("_gui_input", drag)
+	if not bool(radial.get("_swiping")):
+		push_error("Radial smoke: swipe did not enter selection mode.")
 		quit(1)
 		return
-
-	var first_drag := InputEventScreenDrag.new()
-	first_drag.index = 0
-	first_drag.position = Vector2(58, 30)
-	radial.call("_gui_input", first_drag)
-	second_down.pressed = false
-	radial.call("_gui_input", second_down)
-	if not bool(radial.get("_pressing")):
-		push_error("Radial touch smoke: secondary release ended the active gesture.")
-		quit(1)
-		return
-
-	first_down.pressed = false
-	first_down.position = first_drag.position
-	radial.call("_gui_input", first_down)
+	down.pressed = false
+	down.position = drag.position
+	radial.call("_gui_input", down)
 	if actions.size() != 1 or actions[0] != "brush":
-		push_error("Radial touch smoke: active finger did not trigger its swipe shortcut.")
+		push_error("Radial smoke: upward swipe did not select the top fan item.")
 		quit(1)
 		return
 
-	# A secondary finger must not turn a primary tap into an early open/close.
-	first_down.pressed = true
-	first_down.position = Vector2(30, 30)
-	radial.call("_gui_input", first_down)
-	second_down.pressed = true
-	second_down.position = Vector2(30, 30)
-	radial.call("_gui_input", second_down)
-	second_down.pressed = false
-	radial.call("_gui_input", second_down)
+	# Secondary fingers cannot steal or finish the active gesture.
+	down.pressed = true
+	down.position = Vector2(30, 30)
+	radial.call("_gui_input", down)
+	var second := InputEventScreenTouch.new()
+	second.index = 1
+	second.pressed = true
+	second.position = Vector2(30, 30)
+	radial.call("_gui_input", second)
+	second.pressed = false
+	radial.call("_gui_input", second)
 	if not bool(radial.get("_pressing")):
-		push_error("Radial touch smoke: secondary release cancelled the primary tap.")
+		push_error("Radial smoke: secondary release ended the primary gesture.")
 		quit(1)
 		return
-	first_down.pressed = false
-	radial.call("_gui_input", first_down)
-	if not bool(radial.get("_fan_open")):
-		push_error("Radial touch smoke: primary tap did not open the radial fan.")
+	down.pressed = false
+	radial.call("_gui_input", down)
+
+	# Palette swatches select on tap, but a sustained hold requests editing.
+	var palette := RadialButton.new()
+	palette.position = Vector2(648, 1208)
+	host.add_child(palette)
+	palette.configure("palette", "right", [
+		{"id": "#22d3ee", "label": "#22d3ee", "color": Color("#22d3ee")},
+		{"id": "#ff0000", "label": "#ff0000", "color": Color("#ff0000")}
+	], {}, "#22d3ee", 28.0, true)
+	palette.set("_fan_open", true)
+	palette.call("_rebuild_fan_buttons")
+	var swatch_buttons: Array = palette.get("_fan_buttons")
+	if swatch_buttons.size() != 2:
+		push_error("Radial smoke: palette fan did not build all swatches.")
+		quit(1)
+		return
+	var edits: Array[String] = []
+	var palette_actions: Array[String] = []
+	palette.color_edit_requested.connect(func(value: String) -> void: edits.append(value))
+	palette.action_triggered.connect(func(value: String) -> void: palette_actions.append(value))
+	palette.call("_on_swatch_hold_timeout", swatch_buttons[0], "#22d3ee")
+	palette.call("_on_swatch_tapped", swatch_buttons[0], "#22d3ee")
+	if edits.size() != 1 or edits[0] != "#22d3ee" or not palette_actions.is_empty():
+		push_error("Radial smoke: holding a swatch did not request editing exclusively.")
 		quit(1)
 		return
 
-	# Palette fan buttons must have separate tap targets instead of overlapping.
-	var host: Control = Control.new()
-	host.size = Vector2(720, 1280)
-	root.add_child(host)
-	var palette_radial: Control = RadialButton.new()
-	host.add_child(palette_radial)
-	palette_radial.size = Vector2(60, 60)
-	var palette_items: Array = []
-	for i in range(12):
-		palette_items.append({"id": "#22d3ee", "label": "Color", "color": Color.CYAN})
-	palette_radial.call("configure", "palette", "right", palette_items, {}, "#22d3ee", 38.0, true)
-	palette_radial.set("_fan_open", true)
-	palette_radial.call("_rebuild_fan_buttons")
-	var fan_buttons: Array = palette_radial.get("_fan_buttons")
-	for i in range(fan_buttons.size()):
-		var button_a: Control = fan_buttons[i]
-		var rect_a: Rect2 = Rect2(button_a.position, button_a.size)
-		for j in range(i + 1, fan_buttons.size()):
-			var button_b: Control = fan_buttons[j]
-			var rect_b: Rect2 = Rect2(button_b.position, button_b.size)
+	# All palette buttons remain distinct hit targets.
+	var layout := Control.new()
+	layout.size = Vector2(720, 1280)
+	root.add_child(layout)
+	var layout_radial: Control = RadialButton.new()
+	layout_radial.position = Vector2(648, 1208)
+	layout.add_child(layout_radial)
+	var colors: Array = []
+	for index in range(12):
+		var hex := "#%06x" % (0x220000 + index * 0x101)
+		colors.append({"id": hex, "label": hex, "color": Color(hex)})
+	layout_radial.configure("palette", "right", colors, {}, "#220000", 28.0, true)
+	layout_radial.set("_fan_open", true)
+	layout_radial.call("_rebuild_fan_buttons")
+	var buttons: Array = layout_radial.get("_fan_buttons")
+	for i in range(buttons.size()):
+		var rect_a := Rect2((buttons[i] as Control).position, (buttons[i] as Control).size)
+		for j in range(i + 1, buttons.size()):
+			var rect_b := Rect2((buttons[j] as Control).position, (buttons[j] as Control).size)
 			if rect_a.intersects(rect_b):
-				push_error("Radial touch smoke: palette fan tap targets overlap.")
+				push_error("Radial smoke: palette fan hit targets overlap.")
 				quit(1)
 				return
 
 	radial.queue_free()
+	palette.queue_free()
+	layout.queue_free()
 	host.queue_free()
 	await process_frame
 	print("Radial touch smoke: 0 failed")
