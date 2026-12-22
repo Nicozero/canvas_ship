@@ -95,7 +95,7 @@ func select_instance(instance_id: String) -> bool:
 
 
 func set_tool(tool_id: String) -> bool:
-	if tool_id not in ["brush", "erase", "fill", "pick"]:
+	if tool_id.is_empty():
 		return false
 	if active_tool == tool_id:
 		return true
