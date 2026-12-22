@@ -17,6 +17,7 @@ The redesign changes how assets are authored and assembled; it must not discard 
 - `docs/CODEBASE.md` is the code-navigation guide.
 - `docs/DATA_MODEL.md` documents the current state and serialization model.
 - Inspect the current source and tests before changing behavior. Update these documents when implementation changes make them inaccurate.
+- Maintain one production editor implementation. The production workspace in `scenes/main.tscn` is authoritative; experimental editor replacements must not become parallel long-lived implementations. Require a complete workflow migration and acceptance gate before any future cutover.
 
 Do not create a new branch for every small task. Inspect the current branch and open work first; group related changes into coherent batches. Keep unrelated prototypes and fixes separate, and merge/review completed work before starting another overlapping implementation.
 
