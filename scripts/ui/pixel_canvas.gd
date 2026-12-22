@@ -553,19 +553,35 @@ func _draw() -> void:
 
 	# Shape drag preview uses component-local pixels, mapped back onto the ship.
 	if _drawing and state.active_tool in ["line", "rect", "rect_fill"] and _start_px.x >= 0 and _hover_px.x >= 0:
-		var preview_pts: Array = _compute_shape_points(state.active_tool, _start_px, _hover_px)
 		var col: Color = Color(state.active_color)
 		col.a = 0.82
-		for pt in preview_pts:
-			var pv: Vector2i = pt
-			if not context.is_empty():
-				pv = _component_local_to_display(pv, _editing_mirror_copy)
-			var pr: Rect2 = Rect2(
-				_grid_rect.position.x + float(pv.x) * _cell_size,
-				_grid_rect.position.y + float(pv.y) * _cell_size,
-				_cell_size, _cell_size
-			)
-			draw_rect(pr, col)
+		if state.active_tool == "line":
+			var preview_pts: Array = _compute_shape_points("line", _start_px, _hover_px)
+			for pt in preview_pts:
+				var pv: Vector2i = pt
+				if not context.is_empty():
+					pv = _component_local_to_display(pv, _editing_mirror_copy)
+				var pr: Rect2 = Rect2(
+					_grid_rect.position.x + float(pv.x) * _cell_size,
+					_grid_rect.position.y + float(pv.y) * _cell_size,
+					_cell_size, _cell_size
+				)
+				draw_rect(pr, col)
+		else:
+			var preview_bounds: Rect2i = _get_rect_shape_preview_bounds(_start_px, _hover_px, context)
+			var preview_position: Vector2 = _grid_rect.position + Vector2(preview_bounds.position) * _cell_size
+			var preview_size: Vector2 = Vector2(preview_bounds.size) * _cell_size
+			if state.active_tool == "rect_fill":
+				draw_rect(Rect2(preview_position, preview_size), col)
+			else:
+				# Four filled strips replace one draw call per border pixel.
+				draw_rect(Rect2(preview_position, Vector2(preview_size.x, _cell_size)), col)
+				if preview_bounds.size.y > 1:
+					draw_rect(Rect2(preview_position + Vector2(0, preview_size.y - _cell_size), Vector2(preview_size.x, _cell_size)), col)
+				if preview_bounds.size.y > 2:
+					draw_rect(Rect2(preview_position + Vector2(0, _cell_size), Vector2(_cell_size, preview_size.y - 2.0 * _cell_size)), col)
+					if preview_bounds.size.x > 1:
+						draw_rect(Rect2(preview_position + Vector2(preview_size.x - _cell_size, _cell_size), Vector2(_cell_size, preview_size.y - 2.0 * _cell_size)), col)
 
 	if state.show_grid and _cell_size >= 5.0:
 		var grid_col: Color = Color(1.0, 1.0, 1.0, 0.08)
@@ -619,6 +635,29 @@ func _draw() -> void:
 					var mirrored_bounds: Rect2i = _placed_component_bounds(asset, sd, true)
 					draw_rect(_pixel_bounds_to_canvas_rect(mirrored_bounds), ThemeFactory.ACCENT, false, 1.5)
 					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
+
+func _get_rect_shape_preview_bounds(a: Vector2i, b: Vector2i, context: Dictionary) -> Rect2i:
+	var min_x: int = mini(a.x, b.x)
+	var max_x: int = maxi(a.x, b.x)
+	var min_y: int = mini(a.y, b.y)
+	var max_y: int = maxi(a.y, b.y)
+	var top_left: Vector2i = Vector2i(min_x, min_y)
+	var top_right: Vector2i = Vector2i(max_x, min_y)
+	var bottom_left: Vector2i = Vector2i(min_x, max_y)
+	var bottom_right: Vector2i = Vector2i(max_x, max_y)
+	if not context.is_empty():
+		top_left = _component_local_to_display(top_left, _editing_mirror_copy)
+		top_right = _component_local_to_display(top_right, _editing_mirror_copy)
+		bottom_left = _component_local_to_display(bottom_left, _editing_mirror_copy)
+		bottom_right = _component_local_to_display(bottom_right, _editing_mirror_copy)
+	var display_min_x: int = mini(mini(top_left.x, top_right.x), mini(bottom_left.x, bottom_right.x))
+	var display_max_x: int = maxi(maxi(top_left.x, top_right.x), maxi(bottom_left.x, bottom_right.x))
+	var display_min_y: int = mini(mini(top_left.y, top_right.y), mini(bottom_left.y, bottom_right.y))
+	var display_max_y: int = maxi(maxi(top_left.y, top_right.y), maxi(bottom_left.y, bottom_right.y))
+	return Rect2i(
+		Vector2i(display_min_x, display_min_y),
+		Vector2i(display_max_x - display_min_x + 1, display_max_y - display_min_y + 1)
+	)
 
 func _draw_anchor_marker(px: int, py: int, color: Color) -> void:
 	var c: Vector2 = Vector2(
