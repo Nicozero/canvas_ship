@@ -167,7 +167,7 @@ func _build_loading_overlay() -> void:
 
 func _request_editor_preload() -> void:
 	var request_error: Error = ResourceLoader.load_threaded_request(
-		EDITOR_SCENE_PATH, "PackedScene", true
+		EDITOR_SCENE_PATH, "PackedScene"
 	)
 	_editor_preload_requested = request_error == OK or request_error == ERR_BUSY
 	if not _editor_preload_requested:
