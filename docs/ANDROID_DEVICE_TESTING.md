@@ -46,7 +46,7 @@ It does not automatically validate drawing, erasing, fill, undo/redo, playback s
 
 ## Button visual smoke test
 
-GitHub Actions runs `tests/button_visual_smoke.gd` with Xvfb and Mesa software rendering (not Godot headless mode). It renders one styled button in normal, hover, pressed, and disabled states, compares the same-run button crops to confirm each state changes visible pixels, and saves a four-state contact sheet.
+GitHub Actions runs `tests/button_visual_smoke.gd` with Xvfb and Mesa software rendering (not Godot headless mode). It renders one styled button in normal, hover, mouse-pressed, touch-pressed, and disabled states, compares the same-run button crops to confirm each state changes visible pixels, and saves a five-state contact sheet.
 
 The test also instantiates the real Main Menu and Asset Studio scenes, audits every visible Button for non-zero bounds, resolvable normal/hover/pressed/disabled styleboxes, visible text/font data, valid icon dimensions, and sizing against the combined minimum size. Scene screenshots and `button_states.png` are uploaded as the `button-visual-evidence` CI artifact for seven days.
 
