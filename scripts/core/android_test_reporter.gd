@@ -17,6 +17,9 @@ var _captures: Array[Dictionary] = []
 func _ready() -> void:
 	_run_started_at = Time.get_datetime_string_from_system()
 	_run_id = _run_started_at.replace("-", "").replace(":", "").replace(" ", "_")
+	if DisplayServer.get_name() == "headless":
+		print("AndroidTestReporter: visual capture skipped in headless mode.")
+		return
 	_tested_commit = _read_git_commit()
 	get_tree().scene_changed.connect(_on_scene_changed)
 	_capture_startup_scene.call_deferred()
@@ -54,16 +57,17 @@ func _request_scene_capture(scene: Node) -> void:
 		return
 	if not is_instance_valid(scene) or get_tree().current_scene != scene:
 		return
-	_capture_scene(scene, scene_path)
+	_capture_scene(scene_path)
 
 
-func _capture_scene(scene: Node, scene_path: String) -> void:
+func _capture_scene(scene_path: String) -> void:
 	var absolute_report_dir: String = ProjectSettings.globalize_path(REPORT_DIR)
 	var make_dir_error: Error = OK
 	if not DirAccess.dir_exists_absolute(absolute_report_dir):
 		make_dir_error = DirAccess.make_dir_recursive_absolute(absolute_report_dir)
 	if make_dir_error != OK and make_dir_error != ERR_ALREADY_EXISTS:
-		push_error("AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error))
+		var directory_error: String = "AndroidTestReporter: cannot create report directory (error %d)." % int(make_dir_error)
+		push_error(directory_error)
 		return
 
 	var scene_key: String = scene_path.get_file().get_basename().to_lower()
@@ -108,7 +112,8 @@ func _capture_scene(scene: Node, scene_path: String) -> void:
 func _write_report() -> void:
 	var report_file: FileAccess = FileAccess.open(REPORT_FILE, FileAccess.WRITE)
 	if report_file == null:
-		push_error("AndroidTestReporter: cannot write %s (error %d)." % [REPORT_FILE, int(FileAccess.get_open_error())])
+		var file_error: String = "AndroidTestReporter: cannot write %s (error %d)." % [REPORT_FILE, int(FileAccess.get_open_error())]
+		push_error(file_error)
 		return
 
 	var engine_info: Dictionary = Engine.get_version_info()
@@ -137,9 +142,11 @@ func _write_report() -> void:
 		report += "\n"
 
 	report += "## Verification notes\n\n"
-	report += "- **Result:** Visual captures only; this report does not claim that gameplay or editor assertions passed.\n"
-	report += "- **Runtime errors:** GDScript cannot reliably read Godot's complete debugger/engine log. Check the Godot debugger and output panel for script errors.\n"
-	report += "- **Manual checks:** Record observed pass/fail results and reproduction steps here before committing the report.\n"
+	report += "- **Result:** Visual captures only; gameplay and editor assertions are not evaluated.\n"
+	report += ("- **Runtime errors:** GDScript cannot read the complete engine log. "
+		+ "Check Godot Output and Debugger for script errors.\n")
+	report += ("- **Manual checks:** Record pass/fail results and reproduction steps "
+		+ "here before committing the report.\n")
 	report_file.store_string(report)
 	report_file.close()
 
