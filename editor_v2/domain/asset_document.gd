@@ -400,6 +400,65 @@ func set_placed_slot_position(instance_id: String, position: Vector2i) -> bool:
 	return true
 
 
+## Returns normalized transform properties for a mounted instance.
+func get_placed_slot_transform(instance_id: String) -> Dictionary:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty():
+		return {}
+	return {
+		"rotation": posmod(int(slot.get("rotation", 0)), 4),
+		"mirror_x": bool(slot.get("mirror_x", false)),
+		"z_order": str(slot.get("z_order", "front")),
+	}
+
+
+## Updates transform properties without touching the referenced component document.
+func set_placed_slot_transform(instance_id: String, rotation: int, mirror_x: bool, z_order: String) -> bool:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty() or (z_order != "back" and z_order != "front"):
+		return false
+	var next_rotation: int = posmod(rotation, 4)
+	var current: Dictionary = get_placed_slot_transform(instance_id)
+	if (
+		int(current.get("rotation", 0)) == next_rotation
+		and bool(current.get("mirror_x", false)) == mirror_x
+		and str(current.get("z_order", "front")) == z_order
+	):
+		return false
+	slot["rotation"] = next_rotation
+	slot["mirror_x"] = mirror_x
+	slot["z_order"] = z_order
+	return true
+
+
+## Returns the component's playback mapping relative to the ship exposure.
+func get_placed_slot_playback(instance_id: String) -> Dictionary:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty():
+		return {}
+	return {
+		"animation_mode": str(slot.get("animation_mode", "sync")),
+		"frame_offset": int(slot.get("frame_offset", 0)),
+	}
+
+
+## Updates playback mapping while keeping the source component independent.
+func set_placed_slot_playback(instance_id: String, animation_mode: String, frame_offset: int) -> bool:
+	var slot: Dictionary = get_placed_slot(instance_id)
+	if slot.is_empty() or not ["sync", "hold", "reverse"].has(animation_mode):
+		return false
+	var next_offset: int = clampi(frame_offset, -4096, 4096)
+	var current: Dictionary = get_placed_slot_playback(instance_id)
+	if (
+		str(current.get("animation_mode", "sync")) == animation_mode
+		and int(current.get("frame_offset", 0)) == next_offset
+	):
+		return false
+	slot["animation_mode"] = animation_mode
+	slot["frame_offset"] = next_offset
+	return true
+
+
 func get_frame_duration(frame_id: String) -> int:
 	var frame_index: int = get_frame_index(frame_id)
 	if frame_index < 0:

@@ -464,5 +464,17 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-Extend the mounted-component inspector with reversible rotation, mirror, z-order, and component animation-mapping controls. Preserve the project compositor's existing behavior and add rendering, undo/redo, and save/reload assertions before moving on to the full reference-ship fixture.
+## Progress update — mounted-component transforms and animation mapping
+
+- Added quarter-turn rotation, mirror-pair placement, front/behind draw order, Follow/Hold/Reverse animation mapping, and signed frame offsets to the Editor v2 mounted-component inspector.
+- Added typed AssetDocument accessors and reversible transform/playback commands; all edits use the command-target history introduced with the inspector.
+- Reused ProjectCompositor's existing rotation, mirror-pair, z-order, and frame-mapping behavior rather than creating a parallel rendering path.
+- Added headless checks for the mirrored counterpart and original instance, front/behind pixel composition, Follow/Hold/Reverse frame selection, undo/redo, and persistence of all transform/playback settings.
+- Preserved 44 px touch targets and avoided new tooltip dependencies.
+- Godot 4.8 workflow run #1440 passed, including the mounted-component inspector test, all Editor v2 checks, regression tests, touch smoke tests, responsive layout, and main-scene startup.
+- Physical Android touch, popup interaction, and rendering performance remain unverified.
+
+## Immediate next task
+
+Build the deterministic full reference-ship fixture: multiple layers and shared cels, mounted components with overrides and transforms, animated guns/bullets, and complete JSON/PNG/spritesheet round-trips. Run it through both Editor v2 repository persistence and the production export path before starting the migration/cutover gate.
 
