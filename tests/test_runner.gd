@@ -6,6 +6,7 @@ const PixelCanvasScript = preload("res://scripts/ui/pixel_canvas.gd")
 const TimelineViewScript = preload("res://scripts/ui/timeline_view.gd")
 const SlotPickerModalScript = preload("res://scripts/ui/slot_picker_modal.gd")
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+const PixelSelectionScript = preload("res://scripts/core/pixel_selection.gd")
 
 var passed: int = 0
 var failed: int = 0
@@ -16,6 +17,8 @@ func _initialize() -> void:
 	state.init_defaults()
 
 	var test_names: Array[String] = [
+		"test_pixel_selection_rect_and_bounds",
+		"test_pixel_selection_combine_modes_and_invert",
 		"test_android_buttons_activate_on_press",
 		"test_save_scheduler_coalesces_and_flushes",
 		"test_scoped_ui_invalidation_domains",
@@ -89,6 +92,45 @@ func _initialize() -> void:
 
 	print("Godot regression tests: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func test_pixel_selection_rect_and_bounds() -> bool:
+	var selection = PixelSelectionScript.new()
+	selection.configure(6, 5)
+	_expect(selection.is_empty(), "new selection starts empty")
+	_expect(selection.select_rect(Rect2i(1, 1, 3, 2)), "rectangle creates a selection")
+	_expect(selection.get_selected_count() == 6, "rectangle selects its half-open pixel area")
+	_expect(selection.contains(1, 1) and selection.contains(3, 2), "selection includes rectangle corners")
+	_expect(not selection.contains(4, 2) and not selection.contains(1, 3), "selection excludes right and bottom edges")
+	_expect(selection.get_bounds() == Rect2i(1, 1, 3, 2), "selection bounds match selected pixels")
+	_expect(selection.select_rect(Rect2i(-2, -1, 4, 3)), "out-of-bounds rectangle is clipped")
+	_expect(selection.get_bounds() == Rect2i(0, 0, 2, 2), "clipped selection reports safe canvas bounds")
+	_expect(selection.get_selected_count() == 4, "clipped rectangle selects only in-canvas pixels")
+	selection.configure(3, 3)
+	_expect(selection.is_empty() and selection.get_selected_count() == 0, "dimension change clears stale selection")
+	return true
+
+
+func test_pixel_selection_combine_modes_and_invert() -> bool:
+	var selection = PixelSelectionScript.new()
+	selection.configure(5, 4)
+	selection.select_rect(Rect2i(0, 0, 3, 3))
+	_expect(selection.select_rect(Rect2i(2, 1, 3, 3), PixelSelectionScript.MODE_ADD), "add mode expands the selection")
+	_expect(selection.get_selected_count() == 15, "add mode forms the union without duplicate pixels")
+	_expect(selection.select_rect(Rect2i(1, 1, 2, 2), PixelSelectionScript.MODE_SUBTRACT), "subtract mode removes selected pixels")
+	_expect(selection.get_selected_count() == 11, "subtract mode removes only the overlap")
+	_expect(selection.select_rect(Rect2i(0, 0, 2, 2), PixelSelectionScript.MODE_INTERSECT), "intersect mode narrows the selection")
+	_expect(selection.get_selected_count() == 2, "intersect mode retains only shared pixels")
+	_expect(selection.contains(0, 0) and selection.contains(1, 1), "intersection retains expected coordinates")
+	_expect(selection.invert(), "selection can be inverted")
+	_expect(selection.get_selected_count() == 18, "invert selects every previously unselected canvas pixel")
+	_expect(not selection.contains(0, 0) and selection.contains(4, 3), "inversion flips membership within canvas bounds")
+	var isolated_mask: PackedByteArray = selection.get_mask_copy()
+	isolated_mask.fill(0)
+	_expect(selection.get_selected_count() == 18, "returned mask is isolated from internal selection data")
+	_expect(selection.clear(), "clear removes a non-empty selection")
+	_expect(selection.is_empty() and selection.get_bounds().size == Vector2i.ZERO, "cleared selection has empty bounds")
+	return true
 
 func test_android_buttons_activate_on_press() -> bool:
 	var regular_button: Button = Button.new()
