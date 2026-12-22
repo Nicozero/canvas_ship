@@ -75,7 +75,7 @@ The editor reapplies its layout when the root Control is resized and supports au
 
 ### State model
 
-StudioState extends RefCounted. It emits state_changed when views need synchronization and status_message(text) for user-facing status messages. It owns profiles, reusable libraries, active selection, drawing preferences, edit-slot context, clipboard data, undo/redo, persistence and rendering helpers.
+StudioState extends RefCounted. It emits `state_changed` as a full-refresh fallback, `ui_invalidated(domains)` for common edits with known affected views, and `status_message(text)` for user-facing status messages. It owns profiles, reusable libraries, active selection, drawing preferences, edit-slot context, clipboard data, undo/redo, and coordinates focused core services.
 
 ### Canvas and mounted-component editing
 
