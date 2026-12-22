@@ -1210,6 +1210,7 @@ func test_frame_clipboard_state_api() -> bool:
 	_expect(state.get_frame_exposure_ticks((asset.get("frames", []) as Array)[1]) == 4, "frame paste restores exposure timing")
 	_expect(not state.is_cel_linked(asset, 1, str(state.get_active_layer_dict(asset).get("id", ""))), "frame paste creates independent cel content")
 	_expect(state.undo(), "frame paste can be undone")
+	asset = state.get_active_asset()
 	_expect(state.get_active_pixel_map(asset).is_empty(), "undo restores target frame pixels")
 	_expect(state.get_frame_exposure_ticks((asset.get("frames", []) as Array)[1]) == 1, "undo restores target exposure")
 	return true
