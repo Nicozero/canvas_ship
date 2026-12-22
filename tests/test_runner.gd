@@ -26,6 +26,7 @@ func _initialize() -> void:
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
+		"test_pixel_canvas_texture_refresh_signature",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1262,6 +1263,41 @@ func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	var duplicated_layer: Dictionary = state.get_active_layer_dict(asset)
 	_expect(not bool(duplicated_layer.get("locked", true)), "duplicating a locked layer creates an unlocked editable copy")
 	state.init_defaults()
+	return true
+
+func test_pixel_canvas_texture_refresh_signature() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var canvas = PixelCanvasScript.new()
+	canvas.state = state
+	var initial_signature: String = canvas._get_texture_refresh_signature()
+	asset["sym_x"] = not bool(asset.get("sym_x", false))
+	_expect(canvas._get_texture_refresh_signature() == initial_signature, "drawing symmetry does not invalidate rendered canvas textures")
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	state.set_layer_opacity(layer_id, 0.75)
+	var opacity_signature: String = canvas._get_texture_refresh_signature()
+	_expect(opacity_signature != initial_signature, "layer opacity invalidates the composite texture signature")
+	state.onion_skin = true
+	state.onion_skin_prev_frames = 1
+	_expect(canvas._get_texture_refresh_signature() != opacity_signature, "onion-skin settings invalidate overlay texture signatures")
+	var frames: Array = asset.get("frames", [])
+	if frames.size() < 2:
+		state.add_frame(false)
+		asset = state.get_active_asset()
+		frames = asset.get("frames", [])
+	state.set_active_frame(0, false)
+	var neighbor_frames: Array[int] = [1]
+	_expect(state.share_active_cel_with_frames(neighbor_frames) > 0, "onion signature fixture shares the source cel with a neighbor")
+	state.set_active_frame(1, false)
+	var shared_onion_signature: String = canvas._get_texture_refresh_signature()
+	state.set_active_frame(0, false)
+	state.make_active_cel_unique()
+	state.set_active_frame(1, false)
+	_expect(canvas._get_texture_refresh_signature() != shared_onion_signature, "shared neighbor cel changes invalidate onion-skin textures")
+	canvas.invalidate_texture_signature()
+	_expect(str(canvas.get("_texture_refresh_signature")) == "", "explicit in-place pixel invalidation clears the render signature")
 	return true
 
 func test_pixel_canvas_line_and_shape_stamping() -> bool:

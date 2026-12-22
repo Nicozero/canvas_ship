@@ -1547,9 +1547,9 @@ func _open_placed_slot_menu(anchor: Control, s_idx: int) -> void:
 		sd["x"] = clampi(int(sd.get("x", 0)) + dv.x, 0, w - 1)
 		sd["y"] = clampi(int(sd.get("y", 0)) + dv.y, 0, h - 1)
 		state.save_to_disk()
+		_invalidate_frame_strip_render_cache()
 		_pixel_canvas.refresh_textures()
 		_refresh_preview_texture()
-		_invalidate_frame_strip_render_cache()
 		_rebuild_frame_strip()
 		_sync_obj_bar()
 		_rebuild_inspector()
@@ -1664,6 +1664,10 @@ func _invalidate_frame_strip_render_cache() -> void:
 	_frame_strip_structure_signature = ""
 	_frame_thumbnail_cache.clear()
 	_asset_thumbnail_cache.clear()
+	if _pixel_canvas != null:
+		_pixel_canvas.invalidate_texture_signature()
+	if _pixel_canvas != null:
+		_pixel_canvas.invalidate_texture_signature()
 
 func _on_undo() -> void:
 	_invalidate_frame_strip_render_cache()
@@ -1703,6 +1707,8 @@ func _on_pixels_modified() -> void:
 	_rebuild_timeline()
 	_undo_btn.disabled = not state.can_undo()
 	_redo_btn.disabled = not state.can_redo()
+	if state.onion_skin:
+		_pixel_canvas.refresh_textures()
 	_refresh_preview_texture()
 
 func _refresh_frame_thumbnail(frame_index: int) -> void:

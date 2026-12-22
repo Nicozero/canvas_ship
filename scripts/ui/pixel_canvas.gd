@@ -51,6 +51,7 @@ var _pinch_last_center: Vector2 = Vector2.ZERO
 
 # Cached textures for crisp rendering
 var _checker_tex: ImageTexture = null
+var _texture_refresh_signature: String = ""
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
@@ -213,9 +214,112 @@ func _refresh_component_context_texture() -> void:
 		_mirrored_component_tex = null
 	queue_redraw()
 
+func _get_asset_texture_signature(asset: Dictionary, frame_index: int) -> String:
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return str(hash([str(asset.get("id", "")), int(asset.get("width", 32)), int(asset.get("height", 32))]))
+	var safe_index: int = clampi(frame_index, 0, frames.size() - 1)
+	var frame: Dictionary = frames[safe_index]
+	var layer_signature: Array = []
+	for layer_variant in asset.get("layers", []):
+		var layer: Dictionary = layer_variant
+		layer_signature.append([
+			str(layer.get("id", "")),
+			bool(layer.get("visible", true)),
+			float(layer.get("opacity", 1.0)),
+			str(layer.get("blend_mode", "normal"))
+		])
+	var slot_signature: Array = []
+	for slot_variant in asset.get("placed_slots", []):
+		var slot: Dictionary = slot_variant
+		slot_signature.append([
+			str(slot.get("id", "")),
+			str(slot.get("slot_type", "")),
+			str(slot.get("item_id", "")),
+			int(slot.get("x", 0)),
+			int(slot.get("y", 0)),
+			bool(slot.get("visible", true)),
+			int(slot.get("rotation", 0)),
+			bool(slot.get("mirror_x", false)),
+			str(slot.get("z_order", "front")),
+			str(slot.get("animation_mode", "sync")),
+			int(slot.get("frame_offset", 0))
+		])
+	return str(hash([
+		str(asset.get("id", "")),
+		int(asset.get("width", 32)),
+		int(asset.get("height", 32)),
+		str(frame.get("id", "")),
+		hash(frame.get("cels", {})),
+		layer_signature,
+		slot_signature
+	]))
+
+## Invalidates the render signature when a caller mutates pixel payloads in place.
+func invalidate_texture_signature() -> void:
+	_texture_refresh_signature = ""
+
+func _get_onion_frame_signature(asset: Dictionary, active_index: int) -> Array:
+	var frames: Array = asset.get("frames", [])
+	var signatures: Array = []
+	if not state.onion_skin:
+		return signatures
+	for distance in range(1, state.onion_skin_prev_frames + 1):
+		var previous_index: int = active_index - distance
+		if previous_index < 0:
+			break
+		signatures.append(_get_asset_texture_signature(asset, previous_index))
+	for distance in range(1, state.onion_skin_next_frames + 1):
+		var next_index: int = active_index + distance
+		if next_index >= frames.size():
+			break
+		signatures.append(_get_asset_texture_signature(asset, next_index))
+	return signatures
+
+func _get_texture_refresh_signature() -> String:
+	var onion_signature: Array = [
+		state.onion_skin,
+		state.onion_skin_prev_frames,
+		state.onion_skin_next_frames,
+		state.onion_skin_opacity
+	]
+	var context: Dictionary = _component_edit_context()
+	if not context.is_empty():
+		var ship: Dictionary = context["ship"]
+		var slot: Dictionary = context["slot"]
+		var component: Dictionary = context["component"]
+		var ship_frame: int = int(ship.get("frame_idx", 0))
+		return str(hash([
+			"component",
+			_get_asset_texture_signature(ship, ship_frame),
+			_get_asset_texture_signature(component, state.active_frame_idx),
+			_get_onion_frame_signature(component, state.active_frame_idx),
+			str(slot.get("id", "")),
+			int(slot.get("x", 0)),
+			int(slot.get("y", 0)),
+			int(slot.get("rotation", 0)),
+			bool(slot.get("mirror_x", false)),
+			bool(slot.get("visible", true)),
+			str(slot.get("z_order", "front")),
+			onion_signature
+		]))
+	var asset: Dictionary = state.get_active_asset()
+	return str(hash([
+		"asset",
+		_get_asset_texture_signature(asset, state.active_frame_idx),
+		_get_onion_frame_signature(asset, state.active_frame_idx),
+		onion_signature
+	]))
+
 func refresh_textures() -> void:
 	if state == null:
 		return
+	var signature: String = _get_texture_refresh_signature()
+	if signature == _texture_refresh_signature:
+		_update_grid_rect()
+		queue_redraw()
+		return
+	_texture_refresh_signature = signature
 	var context: Dictionary = _component_edit_context()
 	if not context.is_empty():
 		var ship: Dictionary = context["ship"]
@@ -350,10 +454,16 @@ func _flush_active_layer_texture_refresh() -> void:
 		return
 	if not _component_edit_context().is_empty():
 		_refresh_component_context_texture()
-		return
-	var asset: Dictionary = state.get_active_asset()
-	var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
-	_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
+	else:
+		var asset: Dictionary = state.get_active_asset()
+		var img: Image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+		_active_layers_tex = _update_cached_texture(_active_layers_tex, img)
+	if state.onion_skin:
+		# Onion layers may reference frames sharing the edited cel; refresh them
+		# after the stroke commits rather than on every pointer event.
+		_texture_refresh_signature = ""
+	else:
+		_texture_refresh_signature = _get_texture_refresh_signature()
 	queue_redraw()
 
 func _build_checker_texture(w: int = 32, h: int = 32) -> void:
