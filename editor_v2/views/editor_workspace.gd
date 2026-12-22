@@ -458,3 +458,18 @@ func _on_canvas_gui_input(event: InputEvent) -> void:
 func _on_canvas_stroke_committed(_pixel_count: int, _input_callback_usec: int, _command_usec: int) -> void:
 	_refresh_ui(true)
 	document_changed.emit()
+
+
+## Global release handling keeps a stroke from remaining active when the pointer leaves the canvas.
+func _input(event: InputEvent) -> void:
+	if not _canvas_input.is_gesture_active():
+		return
+	var is_pointer_release: bool = false
+	if event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+		is_pointer_release = mouse_button.button_index == MOUSE_BUTTON_LEFT and not mouse_button.pressed
+	elif event is InputEventScreenTouch:
+		var screen_touch: InputEventScreenTouch = event as InputEventScreenTouch
+		is_pointer_release = not screen_touch.pressed and screen_touch.index >= 0
+	if is_pointer_release and _canvas_input.handle_input(event, _canvas_texture):
+		get_viewport().set_input_as_handled()
