@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://editor_v2/views/timeline_view/timeline_view.gd" id="1_timeline"]
+
+[node name="TimelineView" type="ScrollContainer"]
+custom_minimum_size = Vector2(0, 104)
+layout_mode = 2
+horizontal_scroll_mode = 1
+vertical_scroll_mode = 0
+script = ExtResource("1_timeline")
+
+[node name="FrameButtons" type="HBoxContainer" parent="."]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+unique_name_in_owner = true
