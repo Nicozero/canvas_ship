@@ -16,6 +16,7 @@ var last_command_usec: int = 0
 
 var _pointer_kind: String = ""
 var _touch_index: int = -1
+var _target_document: RefCounted
 var _frame_index: int = -1
 var _layer_id: String = ""
 var _tool_id: String = ""
@@ -103,6 +104,7 @@ func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, c
 	_frame_index = int(session.call("get_active_frame_index"))
 	_layer_id = str(session.get("active_layer_id"))
 	_tool_id = tool
+	_target_document = asset
 	_document_width = int(asset.get("width"))
 	_document_height = int(asset.get("height"))
 	_canvas_size = canvas_control.size
@@ -171,18 +173,23 @@ func _finish_gesture() -> bool:
 		var command: RefCounted = PixelStrokeCommandScript.new()
 		if bool(command.call("configure", _pixel_changes)):
 			var command_start: int = Time.get_ticks_usec()
-			committed = bool(history.call("execute", command, session.call("get_active_asset")))
+			committed = bool(history.call("execute", command, _target_document))
 			last_command_usec = Time.get_ticks_usec() - command_start
 	if session != null:
 		session.call("end_gesture", CANVAS_GESTURE_OWNER)
 	_reset_gesture()
 	if committed:
-		stroke_committed.emit(changes_count, last_input_callback_usec, last_command_usec)
+		call_deferred("_emit_stroke_committed", changes_count)
 	return true
+
+
+func _emit_stroke_committed(pixel_count: int) -> void:
+	stroke_committed.emit(pixel_count, last_input_callback_usec, last_command_usec)
 
 
 func _reset_gesture() -> void:
 	_pointer_kind = ""
+	_target_document = null
 	_touch_index = -1
 	_frame_index = -1
 	_layer_id = ""
