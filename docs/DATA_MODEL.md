@@ -16,6 +16,7 @@ Top-level state includes:
 - frame and cel clipboard dictionaries.
 - editing_slot context for shared-component or instance-override editing.
 - undo_stack and redo_stack.
+- the monotonic `_id_counter`, serialized in the project bundle to avoid reusing IDs after reload.
 
 ## Asset concepts
 
@@ -109,3 +110,8 @@ Do not conflate these objects or flatten component artwork into ship hull pixels
 state.gd declares schema version 3 and stores local editor state at `user://dankyanz_studio.json`. The filename does not encode the schema version. On startup, it falls back to the previous DANKYANZ and Starforge v1 save filenames and migrates a successfully loaded file to the stable path. State initialization creates defaults/presets and then loads saved data. JSON import/export is exposed through the I/O modal and state helpers. PNG and horizontal spritesheet exports target user://exports/.
 
 Treat schema version and migrations as compatibility boundaries. Format changes should include migration and regression tests. The on-disk filename uses the DANKYANZ identity. Import recognizes historical `starforge.*` format identifiers for development-file compatibility.
+
+
+## ID allocation
+
+New record IDs use a project-wide monotonic counter in addition to the tick suffix. The counter is serialized as `id_counter`; loading older bundles without that field scans nested asset/library/template `id` values and advances the counter to the highest recognized trailing numeric suffix. Undo does not rewind the allocator, so removing an item never makes its ID available for reuse.
