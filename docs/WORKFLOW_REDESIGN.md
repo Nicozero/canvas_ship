@@ -62,8 +62,10 @@ The editor now supports a first version of mounted-component editing:
 - [x] Edit the component's pixels/animation in the component editor while the live preview keeps the assembled ship visible.
 - [x] Store instance-specific artwork as an override on the mounted slot; rendering and baking resolve that override.
 - [x] Preserve the selected mounted instance when returning to ship editing.
+- [x] Show mounted components as attachment tracks in the ship timeline, with selection per ship frame.
+- [x] Select mounted components directly on the canvas with the Move tool, including mirrored copies.
 - [ ] Move/rotate/mirror and adjust attachment placement without changing source artwork.
-- [ ] Improve in-canvas component selection and direct in-place drawing; the current component editor uses the full canvas for the component and the preview card for ship context.
+- [ ] Add direct in-place pixel drawing on a mounted component; the current component editor uses the full canvas for the component and the preview card for ship context.
 - [ ] Add richer component playback synchronization and offset controls.
 - Keep slot definitions separate from component artwork.
 
