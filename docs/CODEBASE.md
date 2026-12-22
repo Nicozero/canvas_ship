@@ -34,7 +34,7 @@ project.godot
 | scripts/main_menu.gd | Builds the Play / R&D Editor / Settings menu, persists fullscreen and master-volume preferences, and preloads the editor scene in the background before switching. |
 | scripts/play_mode.gd | Loads the saved StudioState and opens the existing playtest sandbox as a standalone scene; returns to the main menu when the sandbox exits. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its startup displays a loading overlay before loading the saved project, then stages frame-strip, timeline, inspector, and canvas initialization across process frames. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its startup displays a loading overlay before loading the saved project, then stages frame-strip, timeline, inspector, and canvas initialization across process frames. The in-editor PlaytestOverlay is created lazily the first time the Studio menu opens it. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -47,7 +47,7 @@ project.godot
 | scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
 | scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |
 | scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
-| scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
+| scripts/ui/playtest_overlay.gd | Shmup sandbox that previews the current ship and linked bullet assets; supports both in-editor use and the standalone Play scene, with an exit signal for scene navigation. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
 | scripts/ui/template_modal.gd | Premade and custom template workflow. |
@@ -56,7 +56,7 @@ project.godot
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
-| tests/main_menu_smoke.gd | Verifies the Play, R&D Editor, Settings and Quit entries plus settings panel visibility. |
+| tests/main_menu_smoke.gd | Verifies the Play, R&D Editor, Settings and Quit entries, standalone Play scene availability, and settings panel visibility. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
 | tests/animation_playback_smoke.gd | Verifies that canvas playback advances the editable frame while the independent live preview keeps its own playhead and timing. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
