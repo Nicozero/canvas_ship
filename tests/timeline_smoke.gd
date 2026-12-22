@@ -157,6 +157,43 @@ func _run() -> void:
 	await process_frame
 	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_opacity, "layer lock changes rebuild the inspector")
 
+	# Mounted component tracks expose resolved component-frame timing and selection.
+	var gun_items: Array = studio_state.libraries.get("gun", [])
+	if not gun_items.is_empty():
+		var gun_item: Dictionary = gun_items[0]
+		var placed_slot: Dictionary = studio_state.place_slot_on_active_asset("gun", str(gun_item.get("id", "")))
+		placed_slot["animation_mode"] = "reverse"
+		placed_slot["frame_offset"] = 1
+		studio_state.save_to_disk()
+		main.call("_rebuild_timeline")
+		await process_frame
+		await process_frame
+		var component_asset: Dictionary = studio_state.get_placed_slot_asset(asset, placed_slot)
+		var component_frames: Array = component_asset.get("frames", [])
+		var component_cells: Array = timeline_view.get("_component_buttons")
+		_expect(not component_cells.is_empty(), "timeline builds mounted-component frame cells")
+		if not component_cells.is_empty() and not component_frames.is_empty():
+			var first_component_cell: Button = component_cells[0]["button"]
+			var expected_component_frame: int = studio_state.get_placed_component_frame_index(placed_slot, 0, component_frames.size())
+			_expect(first_component_cell.text == str(expected_component_frame + 1), "component cell displays its resolved component frame")
+			_expect(first_component_cell.tooltip_text.contains("ship frame 1 → component frame %d" % (expected_component_frame + 1)), "component cell tooltip distinguishes ship and component frame")
+			if frames.size() > 1 and component_cells.size() > 1:
+				(component_cells[1]["button"] as Button).emit_signal("pressed")
+				await process_frame
+				_expect(studio_state.selected_placed_id == str(placed_slot.get("id", "")), "component timeline selection selects its mounted instance")
+				_expect(studio_state.active_frame_idx == 1, "component timeline cell selects the matching ship frame")
+		var slots_tab_for_override: Button = main.get("_tab_slots_btn")
+		slots_tab_for_override.emit_signal("pressed")
+		await process_frame
+		var inspector_before_override: int = (main.get("_inspector_view") as VBoxContainer).get_child(0).get_instance_id()
+		var bullet_items: Array = studio_state.libraries.get("bullet", [])
+		if not bullet_items.is_empty():
+			placed_slot["bullet_override_id"] = str(bullet_items[0].get("id", ""))
+			main.call("_rebuild_inspector")
+			await process_frame
+			var inspector_after_override: int = (main.get("_inspector_view") as VBoxContainer).get_child(0).get_instance_id()
+			_expect(inspector_after_override != inspector_before_override, "bullet override changes invalidate the mounted-slot inspector card")
+
 	main.queue_free()
 	await process_frame
 	print("Timeline workflow smoke: %d failed" % failed)
