@@ -343,12 +343,16 @@ func set_active_frame_exposure_ticks(value: int) -> bool:
 func activate_profile(profile_id: String) -> bool:
 	if not profiles.has(profile_id):
 		return false
+	# Selecting the already-active profile outside component editing changes
+	# nothing; do not create history or clear an available redo operation.
+	if not is_editing_slot() and active_profile_id == profile_id:
+		return false
 	var current_asset: Dictionary = get_active_asset()
 	if not current_asset.is_empty():
 		ensure_frame_layers(current_asset)
 		current_asset["frame_idx"] = clampi(active_frame_idx, 0, (current_asset["frames"] as Array).size() - 1)
-	# Record the outgoing editor context before switching profiles so Undo can
-	# restore the previous profile, selection, frame, layer, and edit-slot context.
+	# Record the outgoing editor context before switching profiles or leaving
+	# component editing so Undo restores the complete previous editor context.
 	push_undo()
 	editing_slot = {}
 	active_profile_id = profile_id
