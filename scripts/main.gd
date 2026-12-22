@@ -62,6 +62,9 @@ var _perf_full_sync_count: int = 0
 var _perf_scoped_sync_count: int = 0
 var _perf_last_sync_ms: float = 0.0
 var _perf_max_sync_ms: float = 0.0
+var _perf_button_action_count: int = 0
+var _perf_last_button_action_ms: float = 0.0
+var _perf_max_button_action_ms: float = 0.0
 var _perf_domain_counts: Dictionary = {}
 var _perf_domain_last_ms: Dictionary = {}
 var _perf_domain_max_ms: Dictionary = {}
@@ -173,10 +176,20 @@ func _get_performance_snapshot() -> Dictionary:
 		"scoped_sync_count": _perf_scoped_sync_count,
 		"last_sync_ms": _perf_last_sync_ms,
 		"max_sync_ms": _perf_max_sync_ms,
+		"button_action_count": _perf_button_action_count,
+		"last_button_action_ms": _perf_last_button_action_ms,
+		"max_button_action_ms": _perf_max_button_action_ms,
 		"domain_counts": _perf_domain_counts.duplicate(),
 		"domain_last_ms": _perf_domain_last_ms.duplicate(),
 		"domain_max_ms": _perf_domain_max_ms.duplicate()
 	}
+
+func _record_button_action_duration(elapsed_ms: float) -> void:
+	if _performance_overlay == null:
+		return
+	_perf_button_action_count += 1
+	_perf_last_button_action_ms = elapsed_ms
+	_perf_max_button_action_ms = maxf(_perf_max_button_action_ms, elapsed_ms)
 
 func _record_perf_domain(domain_name: String, started_usec: int) -> void:
 	if _performance_overlay == null:
@@ -207,6 +220,7 @@ func _init_overlays() -> void:
 	add_child(tooltips)
 
 	ctx_menu = ContextMenu.new()
+	ctx_menu.action_timing_callback = Callable(self, "_record_button_action_duration")
 	add_child(ctx_menu)
 
 	slot_picker = SlotPickerModal.new()
@@ -272,7 +286,10 @@ func _bind_btn(btn: Button, tip_title: String, tip_desc: String, cb: Callable) -
 	btn.pressed.connect(func() -> void:
 		if tooltips.was_suppressed(btn):
 			return
+		var action_started_usec: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		cb.call()
+		if _performance_overlay != null:
+			_record_button_action_duration(float(Time.get_ticks_usec() - action_started_usec) / 1000.0)
 	)
 
 func _build_top_bar(parent: Control) -> void:
