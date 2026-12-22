@@ -1036,9 +1036,11 @@ func bake_placed_slot(placed_id: String) -> bool:
 				if dest_x >= 0 and dest_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
 					target_pixels["%d,%d" % [dest_x, dest_y]] = color_value
 				if mirror_pair:
-					var mirrored_x: int = canvas_w - 1 - dest_x
-					if mirrored_x >= 0 and mirrored_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
-						target_pixels["%d,%d" % [mirrored_x, dest_y]] = color_value
+					var mirrored_anchor_x: int = canvas_w - 1 - anchor_x
+					var mirrored_left_x: int = mirrored_anchor_x - half_w
+					var mirrored_pixel_x: int = mirrored_left_x + output_size.x - 1 - rotated_pixel.x
+					if mirrored_pixel_x >= 0 and mirrored_pixel_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
+						target_pixels["%d,%d" % [mirrored_pixel_x, dest_y]] = color_value
 		target_layers[target_id] = target_pixels
 		target_frame["layers"] = target_layers
 
