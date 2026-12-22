@@ -146,8 +146,8 @@ StudioState preserves these public rendering APIs and delegates pixel compositio
 - `add_custom_profile(prof_name, w, h, fps)`: creates a custom asset profile.
 - `rename_profile(pid, new_name)`: renames a profile.
 - `save_current_as_template(tpl_name)`, `delete_custom_template(tpl_id)`, `load_template_into_active(tpl)`: manage user templates.
-- `save_to_disk()`: marks the project dirty and requests persistence. The main scene restarts a short one-shot debounce timer so rapid edits (including text input) are serialized once after input settles. Standalone `StudioState` instances without a scheduler retain synchronous writes.
-- `set_save_scheduler(callable)`: injects the scene-tree-owned save scheduler; `StudioState` remains `RefCounted` and does not own timers.
+- `save_to_disk()`: compatibility API that delegates to `scripts/core/project_persistence.gd`, marks the project dirty, and requests persistence. The main scene restarts a short one-shot debounce timer so rapid edits (including text input) are serialized once after input settles. Standalone `StudioState` instances without a scheduler retain synchronous writes.
+- `set_save_scheduler(callable)`: injects the scene-tree-owned save scheduler through the persistence service; `StudioState` remains `RefCounted` and does not own timers.
 - `flush_save_to_disk()`: synchronously writes the latest canonical state if a save is pending. The main scene calls this on application pause and window close, and the timer calls it after the debounce interval.
 - `load_from_disk()`: loads the stable save path, falls back to previous DANKYANZ/Starforge filenames, and migrates a successfully loaded legacy filename by saving to the stable path.
 
