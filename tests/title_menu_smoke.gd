@@ -62,7 +62,10 @@ func _initialize() -> void:
 	for _frame in range(120):
 		if editor_load_status == ResourceLoader.THREAD_LOAD_LOADED:
 			break
-		if editor_load_status == ResourceLoader.THREAD_LOAD_FAILED 		or editor_load_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		if (
+			editor_load_status == ResourceLoader.THREAD_LOAD_FAILED
+			or editor_load_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		):
 			break
 		await process_frame
 		editor_load_status = ResourceLoader.load_threaded_get_status(
@@ -92,7 +95,12 @@ func _initialize() -> void:
 			if not startup_completed:
 				failed += 1
 				push_error("Title menu smoke: staged editor initialization did not complete.")
-			if editor.get("_pixel_canvas") == null 			or editor.get("_frame_strip_view") == null 			or editor.get("_timeline_view") == null 			or editor.get("_inspector_view") == null:
+			if (
+				editor.get("_pixel_canvas") == null
+				or editor.get("_frame_strip_view") == null
+				or editor.get("_timeline_view") == null
+				or editor.get("_inspector_view") == null
+			):
 				failed += 1
 				push_error("Title menu smoke: an editor view was not initialized.")
 			editor.queue_free()
