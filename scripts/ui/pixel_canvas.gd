@@ -29,6 +29,14 @@ var _start_px: Vector2i = Vector2i(-1, -1)
 var _hover_px: Vector2i = Vector2i(-1, -1)
 var _last_pan_pos: Vector2 = Vector2.ZERO
 var _undo_pushed_for_stroke: bool = false
+
+# Stable per-gesture edit context; avoids resolving the active asset/cel per pixel.
+var _stroke_pixel_map: Dictionary = {}
+var _stroke_width: int = 0
+var _stroke_height: int = 0
+var _stroke_sym_x: bool = false
+var _stroke_sym_y: bool = false
+var _stroke_context_active: bool = false
 var _slot_drag_start_px: Vector2i = Vector2i.ZERO
 var _slot_orig_pos: Vector2i = Vector2i.ZERO
 var _editing_mirror_copy: bool = false
@@ -536,6 +544,7 @@ func _gui_input(event: InputEvent) -> void:
 					_suppress_until_all_released = false
 					_pinch_active = false
 					_drawing = false
+					_clear_stroke_context()
 					_panning = false
 					_dragging_slot = false
 					_start_px = Vector2i(-1, -1)
@@ -606,6 +615,7 @@ func _begin_pinch() -> void:
 			refresh_textures()
 			pixels_modified.emit()
 	_drawing = false
+	_clear_stroke_context()
 	_undo_pushed_for_stroke = false
 	_dragging_slot = false
 	_panning = false
@@ -711,7 +721,8 @@ func _pointer_down(pos: Vector2) -> void:
 		_sample_color(px)
 		return
 
-	var active_layer: Dictionary = state.get_active_layer_dict(state.get_active_asset())
+	var active_asset: Dictionary = state.get_active_asset()
+	var active_layer: Dictionary = state.get_active_layer_dict(active_asset)
 	if not bool(active_layer.get("visible", true)):
 		status_notice.emit("Active layer is hidden. Tap eye icon to unhide.")
 		return
@@ -719,6 +730,7 @@ func _pointer_down(pos: Vector2) -> void:
 		status_notice.emit("Active layer is locked. Tap the lock icon to unlock it.")
 		return
 
+	_begin_stroke_context(active_asset)
 	_drawing = true
 	_undo_pushed_for_stroke = false
 	_start_px = px
@@ -733,6 +745,7 @@ func _pointer_down(pos: Vector2) -> void:
 		_flush_active_layer_texture_refresh()
 		state.save_to_disk()
 		pixels_modified.emit()
+		_clear_stroke_context()
 		return
 
 	if tool in ["brush", "erase"]:
@@ -838,30 +851,47 @@ func _pointer_up(_pos: Vector2) -> void:
 		state.save_to_disk()
 		pixels_modified.emit()
 	_drawing = false
+	_clear_stroke_context()
 	_undo_pushed_for_stroke = false
 	queue_redraw()
 
+## Capture the active cel and symmetry once at gesture start, not once per pixel.
+func _begin_stroke_context(asset: Dictionary) -> void:
+	_stroke_pixel_map = state.get_active_pixel_map(asset)
+	_stroke_width = int(asset.get("width", 32))
+	_stroke_height = int(asset.get("height", 32))
+	_stroke_sym_x = state.get_asset_symmetry(asset, "x")
+	_stroke_sym_y = state.get_asset_symmetry(asset, "y")
+	_stroke_context_active = true
+
+func _clear_stroke_context() -> void:
+	_stroke_pixel_map = {}
+	_stroke_width = 0
+	_stroke_height = 0
+	_stroke_sym_x = false
+	_stroke_sym_y = false
+	_stroke_context_active = false
+
+func _write_stroke_pixel(px: int, py: int, hex_color: String) -> void:
+	if px < 0 or px >= _stroke_width or py < 0 or py >= _stroke_height:
+		return
+	var key: String = "%d,%d" % [px, py]
+	if hex_color.is_empty():
+		_stroke_pixel_map.erase(key)
+	else:
+		_stroke_pixel_map[key] = hex_color
+
+## Mutate the cached cel directly; symmetry branches avoid a temporary coordinate array.
 func _stamp_pixel(pt: Vector2i, hex_color: String) -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var w: int = int(asset.get("width", 32))
-	var h: int = int(asset.get("height", 32))
-	var px_map: Dictionary = state.get_active_pixel_map(asset)
-	var coords: Array = [pt]
-	if state.get_asset_symmetry(asset, "x"):
-		coords.append(Vector2i(w - 1 - pt.x, pt.y))
-	if state.get_asset_symmetry(asset, "y"):
-		coords.append(Vector2i(pt.x, h - 1 - pt.y))
-	if state.get_asset_symmetry(asset, "x") and state.get_asset_symmetry(asset, "y"):
-		coords.append(Vector2i(w - 1 - pt.x, h - 1 - pt.y))
-	for c in coords:
-		var v: Vector2i = c
-		if v.x < 0 or v.x >= w or v.y < 0 or v.y >= h:
-			continue
-		var key: String = "%d,%d" % [v.x, v.y]
-		if hex_color.is_empty():
-			px_map.erase(key)
-		else:
-			px_map[key] = hex_color
+	if not _stroke_context_active:
+		_begin_stroke_context(state.get_active_asset())
+	_write_stroke_pixel(pt.x, pt.y, hex_color)
+	if _stroke_sym_x:
+		_write_stroke_pixel(_stroke_width - 1 - pt.x, pt.y, hex_color)
+	if _stroke_sym_y:
+		_write_stroke_pixel(pt.x, _stroke_height - 1 - pt.y, hex_color)
+	if _stroke_sym_x and _stroke_sym_y:
+		_write_stroke_pixel(_stroke_width - 1 - pt.x, _stroke_height - 1 - pt.y, hex_color)
 
 func _sample_color(pt: Vector2i) -> void:
 	var asset: Dictionary = state.get_active_asset()
