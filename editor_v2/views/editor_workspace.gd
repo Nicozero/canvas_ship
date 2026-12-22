@@ -41,6 +41,7 @@ var _add_frame_button: Button
 var _add_layer_button: Button
 var _export_button: Button
 var _project_menu_button: MenuButton
+var _color_picker_button: ColorPickerButton
 var _profile_label: Label
 var _project_repository: RefCounted
 var _project_adapter: RefCounted
@@ -157,6 +158,10 @@ func get_export_button() -> Button:
 
 func get_project_menu_button() -> MenuButton:
 	return _project_menu_button
+
+
+func get_color_picker_button() -> ColorPickerButton:
+	return _color_picker_button
 
 
 func get_tool_button(tool_id: String) -> Button:
@@ -284,6 +289,13 @@ func _build_toolbar() -> void:
 		button.pressed.connect(_on_tool_pressed.bind(tool_id))
 		row.add_child(button)
 		_tool_buttons[tool_id] = button
+	_color_picker_button = ColorPickerButton.new()
+	_color_picker_button.color = Color("#ffffff")
+	_color_picker_button.custom_minimum_size = Vector2(48, 44)
+	_color_picker_button.tooltip_text = "Active drawing color"
+	_color_picker_button.focus_mode = Control.FOCUS_ALL
+	_color_picker_button.color_changed.connect(_on_color_picker_changed)
+	row.add_child(_color_picker_button)
 
 
 func _build_workspace() -> void:
@@ -402,6 +414,10 @@ func _apply_responsive_layout() -> void:
 	_redo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
 	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
 	_project_menu_button.custom_minimum_size = Vector2(50 if compact_header else 54, 44)
+	for tool_button_variant in _tool_buttons.values():
+		var tool_button: Button = tool_button_variant as Button
+		tool_button.custom_minimum_size = Vector2(64 if compact_header else 76, 44)
+	_color_picker_button.custom_minimum_size = Vector2(44 if compact_header else 48, 44)
 	_workspace.vertical = portrait
 	if portrait:
 		_side_panel.custom_minimum_size = Vector2(0, 208)
@@ -431,6 +447,9 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection()
+	var active_color: Color = Color(str(session.get("active_color")))
+	if _color_picker_button.color != active_color:
+		_color_picker_button.color = active_color
 	_undo_button.disabled = history == null or not bool(history.call("can_undo"))
 	_redo_button.disabled = history == null or not bool(history.call("can_redo"))
 	_status_label.text = "%d × %d  ·  %d FPS" % [
@@ -764,3 +783,9 @@ func _set_project_status(action: String, path: String, result: Dictionary) -> vo
 		_status_label.text = "%s · %s" % [action, path.get_file()]
 	else:
 		_status_label.text = "%s · %s" % [action, str(result.get("error", "Unknown error"))]
+
+
+
+func _on_color_picker_changed(color: Color) -> void:
+	if session != null:
+		session.call("set_active_color", "#" + color.to_html(false))
