@@ -83,6 +83,7 @@ var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _frame_active_marks: Array[Label] = []
 var _frame_thumbnails: Array[TextureRect] = []
+var _frame_panel_styles: Array[StyleBoxFlat] = []
 var _frame_thumbnail_cache: Dictionary = {}
 var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_scroll: ScrollContainer
@@ -745,6 +746,7 @@ func _rebuild_frame_strip() -> void:
 	_frame_buttons.clear()
 	_frame_active_marks.clear()
 	_frame_thumbnails.clear()
+	_frame_panel_styles.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	_update_frame_strip_playback_button()
@@ -767,6 +769,7 @@ func _rebuild_frame_strip() -> void:
 		frame_style.set_border_width_all(2 if is_shared_frame else 0)
 		frame_style.set_corner_radius_all(5)
 		frame_panel.add_theme_stylebox_override("panel", frame_style)
+		_frame_panel_styles.append(frame_style)
 		_frame_scroll_box.add_child(frame_panel)
 		var frame_item: VBoxContainer = VBoxContainer.new()
 		frame_item.add_theme_constant_override("separation", 2)
@@ -827,10 +830,20 @@ func _update_frame_strip_playback_button() -> void:
 	ThemeFactory.style_button(_frame_play_btn, _anim_playing, ThemeFactory.SUCCESS, 15)
 
 func _update_frame_strip_selection() -> void:
+	var asset: Dictionary = state.get_active_asset()
+	var shared_frame_indices: Array[int] = []
+	var layers: Array = asset.get("layers", [])
+	if _inspector_tab == "layers" and state.active_layer_idx >= 0 and state.active_layer_idx < layers.size():
+		var selected_layer_id: String = str((layers[state.active_layer_idx] as Dictionary).get("id", ""))
+		shared_frame_indices = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, selected_layer_id)
 	for i in range(_frame_buttons.size()):
 		var is_active: bool = (i == state.active_frame_idx)
 		var active_mark: Label = _frame_active_marks[i]
 		active_mark.visible = is_active
+		var is_shared: bool = shared_frame_indices.has(i)
+		var panel_style: StyleBoxFlat = _frame_panel_styles[i]
+		panel_style.border_color = ThemeFactory.ACCENT if is_shared else Color(0, 0, 0, 0)
+		panel_style.set_border_width_all(2 if is_shared else 0)
 		ThemeFactory.style_button(_frame_buttons[i], is_active, ThemeFactory.ACCENT, 11, 3, 2)
 	_update_timeline_selection()
 
@@ -853,9 +866,12 @@ func _get_timeline_structure_signature(asset: Dictionary) -> String:
 	for slot_variant in asset.get("placed_slots", []):
 		var slot: Dictionary = slot_variant
 		var component_asset: Dictionary = state.get_placed_slot_asset(asset, slot)
+		var component_frames: Array = component_asset.get("frames", [])
 		component_signature.append([
 			str(slot.get("id", "")),
+			str(component_asset.get("id", "")),
 			str(component_asset.get("name", slot.get("name", "Component"))),
+			component_frames.size(),
 			str(slot.get("animation_mode", "sync")),
 			int(slot.get("frame_offset", 0))
 		])
