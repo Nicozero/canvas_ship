@@ -58,15 +58,6 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	await process_frame
 
 	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
-	if viewport_size.x < 700:
-		print("EDITOR_V2_LAYOUT %s header=%s toolbar=%s canvas=%s side=%s timeline=%s" % [
-			viewport_size,
-			(workspace.call("get_header_panel") as Control).get_global_rect(),
-			(workspace.call("get_toolbar_panel") as Control).get_global_rect(),
-			(workspace.call("get_canvas_panel") as Control).get_global_rect(),
-			(workspace.call("get_side_panel") as Control).get_global_rect(),
-			(workspace.call("get_timeline_panel") as Control).get_global_rect()
-		])
 	for control in [
 		workspace.call("get_header_panel"),
 		workspace.call("get_toolbar_panel"),
@@ -78,6 +69,28 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 
 	var axis_layout: BoxContainer = workspace.call("get_workspace") as BoxContainer
 	_expect(axis_layout.vertical == portrait, "workspace switches to the correct orientation")
+	var compact_portrait: bool = portrait and viewport_size.x < 520
+	var compact_landscape: bool = not portrait and viewport_size.y < 400
+	var side_scroll: ScrollContainer = workspace.call("get_side_scroll") as ScrollContainer
+	_expect(side_scroll.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_AUTO, "side inspector can scroll when its content exceeds the viewport")
+	if compact_portrait or compact_landscape:
+		_expect(side_scroll.get_v_scroll_bar().max_value > side_scroll.get_v_scroll_bar().page, "compact side inspector exposes a vertical scroll range")
+	var timeline_heading: Control = workspace.call("get_timeline_heading") as Control
+	var toolbar_row: Control = workspace.call("get_toolbar_row") as Control
+	var frame_scroll: ScrollContainer = workspace.call("get_frame_scroll") as ScrollContainer
+	if compact_landscape:
+		_expect(not timeline_heading.visible, "compact landscape hides the tall timeline heading")
+		for timeline_control in [
+			workspace.get("_duration_spinbox"),
+			workspace.get("_onion_skin_button"),
+			workspace.get("_play_button"),
+			workspace.get("_add_frame_button"),
+		]:
+			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact landscape moves timeline actions into the scrollable toolbar")
+		_expect(frame_scroll.size.y >= 44.0, "compact landscape preserves touch-sized frame buttons")
+	else:
+		_expect(timeline_heading.visible, "timeline heading returns outside compact landscape")
+		_expect((workspace.get("_play_button") as Control).get_parent() == timeline_heading, "timeline actions return to the timeline heading")
 	var canvas: Control = workspace.call("get_canvas_panel") as Control
 	var side: Control = workspace.call("get_side_panel") as Control
 	if portrait:
