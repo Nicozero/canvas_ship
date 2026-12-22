@@ -9,7 +9,8 @@ The configured startup scene is scenes/main_menu.tscn. Its script builds the DAN
 ```text
 project.godot
   -> scenes/main_menu.tscn -> scripts/main_menu.gd
-  -> scenes/main.tscn -> scripts/main.gd
+       -> scenes/play_mode.tscn -> scripts/play_mode.gd -> scripts/ui/playtest_overlay.gd
+       -> scenes/main.tscn -> scripts/main.gd
        -> scripts/core/state.gd
        -> scripts/core/presets.gd
        -> scripts/core/theme_factory.gd
@@ -28,10 +29,10 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input and renderer configuration. |
-| scenes/main_menu.tscn | Main menu scene root. |
-| scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
+| scenes/main_menu.tscn | Main menu scene root. |\n| scenes/play_mode.tscn | Standalone Play entry scene; hosts the existing playtest sandbox without constructing the editor UI. |
+| scripts/main_menu.gd | Builds the Play / R&D Editor / Settings menu, persists fullscreen and master-volume preferences, and preloads the editor scene in the background before switching. |\n| scripts/play_mode.gd | Loads the saved StudioState and opens the existing playtest sandbox as a standalone scene; returns to the main menu when the sandbox exits. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its startup displays a loading overlay before loading the saved project, then stages frame-strip, timeline, inspector, and canvas initialization across process frames. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. Canvas animation playback advances the editable playhead; the floating live preview owns a separate playhead and clock, implemented in `_process()` and `_ensure_preview_asset_context()`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -51,7 +52,7 @@ project.godot
 | scripts/ui/radial_button.gd | Floating radial tool/palette control. |
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
-| tests/test_runner.gd | Main headless regression runner. |
+| tests/test_runner.gd | Main headless regression runner. |\n| tests/main_menu_smoke.gd | Verifies the Play, R&D Editor, Settings and Quit entries plus settings panel visibility. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
 | tests/animation_playback_smoke.gd | Verifies that canvas playback advances the editable frame while the independent live preview keeps its own playhead and timing. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
@@ -65,7 +66,7 @@ project.godot
 
 ### Main menu
 
-scripts/main_menu.gd builds its UI using ThemeFactory. The Open Asset Studio action changes to scenes/main.tscn. Quit exits the application.
+scripts/main_menu.gd builds its UI using ThemeFactory. Play opens `scenes/play_mode.tscn`, which runs the existing playtest sandbox without constructing the editor. R&D Editor opens `scenes/main.tscn`; its PackedScene is requested through ResourceLoader's threaded loading API while the menu remains responsive. Settings currently persists fullscreen and master-volume preferences in `user://dankyanz_settings.cfg`. Quit exits the application.
 
 ### Editor orchestrator
 
@@ -87,7 +88,7 @@ PixelCanvas is a custom Control using nearest-neighbor filtering. It maintains z
 
 PlaytestOverlay is a CanvasLayer sandbox, not the complete game runtime. It tracks its own ship movement, animation, bullets, enemies, waves and HUD state while previewing the current authored ship and gun-linked bullet visuals. Arcade, story, roguelite and online modes remain roadmap directions, not features implied by this sandbox.
 
-The playtest overlay currently exposes four modes: Stage 01, Waves, Dummies and Free. Stage 01 is a deterministic, time-driven encounter schedule implemented in `scripts/ui/playtest_overlay.gd`, not a separate stage-data resource or the future Stage Editor. Its formations replace surviving enemies at each scheduled boundary so missed kills do not accumulate into later encounters. The final encounter is a moving boss with three health-dependent attack phases; defeating it displays the Stage Clear overlay.
+The playtest overlay can run either inside the editor or through the standalone `scenes/play_mode.tscn` entry. The standalone entry loads the same saved project state and returns to the main menu when the player exits. The playtest overlay currently exposes four modes: Stage 01, Waves, Dummies and Free. Stage 01 is a deterministic, time-driven encounter schedule implemented in `scripts/ui/playtest_overlay.gd`, not a separate stage-data resource or the future Stage Editor. Its formations replace surviving enemies at each scheduled boundary so missed kills do not accumulate into later encounters. The final encounter is a moving boss with three health-dependent attack phases; defeating it displays the Stage Clear overlay.
 
 The playtest overlay keeps its collision model local to the sandbox. Player and regular-enemy collisions use explicit half-extents, while the boss uses a separate bounding rectangle aligned with its drawn silhouette. The debug hitbox display uses those same bounds. Tilt steering is optional and reads `Input.get_accelerometer()`. The project enables `input_devices/sensors/enable_accelerometer`; the control provides neutral-position calibration and remains independent of touch and keyboard movement. It is accelerometer-based tilt input, not gyroscope-rate input.
 
@@ -110,7 +111,7 @@ Run from the repository root with Godot 4.8 installed:
 ```sh
 godot --headless --path . --import
 godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
-godot --headless --path . --script res://tests/test_runner.gd
+godot --headless --path . --script res://tests/main_menu_smoke.gd\ngodot --headless --path . --script res://tests/test_runner.gd
 godot --headless --path . --script res://tests/touch_smoke.gd
 godot --headless --path . --script res://tests/radial_touch_smoke.gd
 godot --headless --path . --script res://tests/playtest_smoke.gd
