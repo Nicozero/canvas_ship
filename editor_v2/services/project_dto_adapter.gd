@@ -7,13 +7,17 @@ const ProjectDocumentScript = preload("res://editor_v2/domain/project_document.g
 const AssetDtoAdapterScript = preload("res://editor_v2/services/asset_dto_adapter.gd")
 
 const CURRENT_PROJECT_VERSION: int = 3
+const CURRENT_PROJECT_FORMAT: String = "dankyanz.bundle.v2"
 const CURRENT_ASSET_FORMAT: String = "dankyanz.asset.v2"
 
 var _asset_adapter: RefCounted = AssetDtoAdapterScript.new()
 
 ## normalize_asset is normally Callable(studio_state, "ensure_frame_layers").
 func from_current_bundle(bundle: Dictionary, normalize_asset: Callable) -> RefCounted:
-	if int(bundle.get("version", 0)) != CURRENT_PROJECT_VERSION or not normalize_asset.is_valid():
+	var has_supported_version: bool = not bundle.has("version") or int(bundle.get("version", 0)) == CURRENT_PROJECT_VERSION
+	var bundle_format: String = str(bundle.get("format", ""))
+	var has_supported_format: bool = bundle_format.is_empty() or bundle_format in [CURRENT_PROJECT_FORMAT, "starforge.bundle.v2"]
+	if not has_supported_version or not has_supported_format or (not bundle.has("version") and bundle_format.is_empty()) or not normalize_asset.is_valid():
 		return null
 	var raw_profiles: Variant = bundle.get("profiles", null)
 	var raw_libraries: Variant = bundle.get("libraries", null)
@@ -104,7 +108,7 @@ func from_current_bundle(bundle: Dictionary, normalize_asset: Callable) -> RefCo
 	var raw_templates: Variant = bundle.get("custom_templates", [])
 	project.set("custom_templates", (raw_templates as Array).duplicate(true) if typeof(raw_templates) == TYPE_ARRAY else [])
 	var settings: Dictionary = bundle.duplicate(true)
-	for structural_key in ["version", "profiles", "profile_order", "active_profile_id", "libraries", "custom_templates"]:
+	for structural_key in ["version", "format", "profiles", "profile_order", "active_profile_id", "libraries", "custom_templates"]:
 		settings.erase(structural_key)
 	project.set("project_settings", settings)
 
@@ -153,6 +157,7 @@ func to_current_bundle(project: RefCounted) -> Dictionary:
 		library_payloads[slot_type] = items
 
 	var bundle: Dictionary = {
+		"format": CURRENT_PROJECT_FORMAT,
 		"version": CURRENT_PROJECT_VERSION,
 		"profiles": profile_payloads,
 		"profile_order": profile_order.duplicate(),
@@ -161,6 +166,9 @@ func to_current_bundle(project: RefCounted) -> Dictionary:
 		"custom_templates": (project.get("custom_templates") as Array).duplicate(true),
 	}
 	bundle.merge((project.get("project_settings") as Dictionary).duplicate(true), true)
+	# Structural identifiers must never be overridden by project settings.
+	bundle["format"] = CURRENT_PROJECT_FORMAT
+	bundle["version"] = CURRENT_PROJECT_VERSION
 	return bundle
 
 
