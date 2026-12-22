@@ -437,3 +437,13 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 ## Immediate next task
 
 Build a layer inspector for editable layer name, opacity, and blend mode. Each change must be a reversible command keyed by stable layer ID, must update the compositor only when a rendering property changes, and must survive project save/reload. Keep visibility/lock and layer reorder/remove behavior intact. Add tests for selection changes, undo/redo, opacity bounds, supported blend modes, and rendered pixel parity. The production editor remains untouched; physical device validation remains separate.
+
+
+## Progress update — Editor v2 layer inspector
+
+- Added stable-ID accessors for layer name, opacity, and blend mode on AssetDocument.
+- Added reversible SetLayerPropertyCommand; names are metadata-only and do not invalidate compositor caches, while opacity/blend changes do.
+- Added inspector controls synchronized with stable layer selection. Name editing captures the target layer ID on focus so a selection change cannot redirect a pending rename.
+- Added command validation for non-empty 48-character names, finite/clamped opacity, and supported blend modes (normal, multiply, screen, add).
+- Extended the layer inspector smoke test to cover focus/selection changes, undo/redo for all property types, compositor pixel parity, and project repository save/reload.
+- Wired the layer inspector smoke into the Godot 4.8 CI workflow.
