@@ -1297,6 +1297,142 @@ func _on_frame_pressed(frame_id: String) -> void:
 	session.call("select_frame", frame_id)
 
 
+## Rebuilds the mounted-instance list only when source identity or override context changes.
+## Selection and coordinate fields update cheaply on every session refresh.
+func _refresh_mounted_component_inspector(asset: RefCounted) -> void:
+	var project: RefCounted = session.get("project") as RefCounted
+	var profile_id: String = str(session.get("active_profile_id"))
+	var slots: Array = asset.get("placed_slots")
+	var signature_parts: Array[String] = []
+	for raw_slot in slots:
+		if typeof(raw_slot) != TYPE_DICTIONARY:
+			continue
+		var slot: Dictionary = raw_slot
+		var instance_id: String = str(slot.get("id", ""))
+		var slot_type: String = str(slot.get("slot_type", ""))
+		var item_id: String = str(slot.get("item_id", ""))
+		var resolved_asset: RefCounted = null
+		var has_override: bool = false
+		if project != null and not instance_id.is_empty():
+			resolved_asset = project.call("resolve_mounted_asset", profile_id, instance_id) as RefCounted
+			has_override = bool(project.call("has_mounted_override", profile_id, instance_id))
+		var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else item_id
+		signature_parts.append("%s:%s:%s:%s:%s" % [instance_id, slot_type, item_id, source_name, has_override])
+	var signature: String = ";".join(signature_parts)
+	if signature != _mounted_component_signature:
+		_mounted_component_signature = signature
+		for child in _mounted_component_list.get_children():
+			if child != _mounted_component_empty_label:
+				child.queue_free()
+		_mounted_component_buttons.clear()
+		_mounted_component_empty_label.visible = slots.is_empty()
+		for raw_slot in slots:
+			if typeof(raw_slot) != TYPE_DICTIONARY:
+				continue
+			var slot: Dictionary = raw_slot
+			var instance_id: String = str(slot.get("id", ""))
+			if instance_id.is_empty():
+				continue
+			var slot_type: String = str(slot.get("slot_type", "component"))
+			var resolved_asset: RefCounted = project.call("resolve_mounted_asset", profile_id, instance_id) as RefCounted if project != null else null
+			var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else str(slot.get("item_id", "Missing Component"))
+			var button: Button = _make_button("%s · %s" % [source_name, slot_type.capitalize()], Vector2(0, 44))
+			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			button.toggle_mode = true
+			button.tooltip_text = "Select mounted instance %s" % instance_id
+			button.pressed.connect(_on_mounted_component_selected.bind(instance_id))
+			_mounted_component_list.add_child(button)
+			_mounted_component_buttons[instance_id] = button
+
+	var selected_instance_id: String = str(session.get("selected_instance_id"))
+	for instance_id_variant in _mounted_component_buttons.keys():
+		var instance_id: String = str(instance_id_variant)
+		var button: Button = _mounted_component_buttons[instance_id] as Button
+		var selected: bool = instance_id == selected_instance_id
+		if button.button_pressed != selected:
+			button.button_pressed = selected
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
+
+	var selected_slot: Dictionary = {}
+	if project != null and not selected_instance_id.is_empty():
+		selected_slot = project.call("get_mounted_slot", profile_id, selected_instance_id) as Dictionary
+	var has_selected_component: bool = not selected_slot.is_empty() and asset.call("has_placed_slot", selected_instance_id)
+	_mounted_component_inspector.visible = has_selected_component
+	_updating_mounted_component_inspector = true
+	if has_selected_component:
+		var position: Vector2i = asset.call("get_placed_slot_position", selected_instance_id)
+		_mounted_component_x_spinbox.set_value_no_signal(float(position.x))
+		_mounted_component_y_spinbox.set_value_no_signal(float(position.y))
+		var has_override: bool = bool(project.call("has_mounted_override", profile_id, selected_instance_id))
+		var resolved_asset: RefCounted = project.call("resolve_mounted_asset", profile_id, selected_instance_id) as RefCounted
+		var source_name: String = str(resolved_asset.get("name")) if resolved_asset != null else str(selected_slot.get("item_id", "Component"))
+		_mounted_component_context_label.text = "%s · %s" % [
+			"INSTANCE OVERRIDE" if has_override else "SHARED LIBRARY",
+			source_name
+		]
+		_mounted_component_override_button.text = "Use Shared" if has_override else "Make Unique"
+		_mounted_component_override_button.tooltip_text = "Discard the instance copy and use the shared library asset" if has_override else "Create an editable copy for this mounted instance only"
+	else:
+		_mounted_component_x_spinbox.set_value_no_signal(0.0)
+		_mounted_component_y_spinbox.set_value_no_signal(0.0)
+		_mounted_component_context_label.text = "Select a mounted component"
+		_mounted_component_override_button.text = "Make Unique"
+		_mounted_component_override_button.disabled = true
+	_updating_mounted_component_inspector = false
+	_mounted_component_override_button.disabled = not has_selected_component
+
+
+func _on_mounted_component_selected(instance_id: String) -> void:
+	if session != null:
+		session.call("select_instance", instance_id)
+
+
+func _on_mounted_component_x_changed(_value: float) -> void:
+	_commit_mounted_component_position()
+
+
+func _on_mounted_component_y_changed(_value: float) -> void:
+	_commit_mounted_component_position()
+
+
+func _commit_mounted_component_position() -> void:
+	if _updating_mounted_component_inspector or session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var instance_id: String = str(session.get("selected_instance_id"))
+	if asset == null or instance_id.is_empty() or not bool(asset.call("has_placed_slot", instance_id)):
+		return
+	var next_position: Vector2i = Vector2i(
+		roundi(_mounted_component_x_spinbox.value),
+		roundi(_mounted_component_y_spinbox.value)
+	)
+	var command: RefCounted = SetMountedComponentPositionCommandScript.new()
+	if not bool(command.call("configure", instance_id, next_position)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+	else:
+		_refresh_mounted_component_inspector(asset)
+
+
+func _on_mounted_component_override_pressed() -> void:
+	if session == null or history == null:
+		return
+	var project: RefCounted = session.get("project") as RefCounted
+	var profile_id: String = str(session.get("active_profile_id"))
+	var instance_id: String = str(session.get("selected_instance_id"))
+	if project == null or instance_id.is_empty():
+		return
+	var use_override: bool = not bool(project.call("has_mounted_override", profile_id, instance_id))
+	var command: RefCounted = SetMountedComponentOverrideCommandScript.new()
+	if not bool(command.call("configure", profile_id, instance_id, use_override)):
+		return
+	if bool(history.call("execute", command, project)):
+		_refresh_ui(true)
+		document_changed.emit()
+
+
 func _on_layer_pressed(layer_id: String) -> void:
 	session.call("select_layer", layer_id)
 
