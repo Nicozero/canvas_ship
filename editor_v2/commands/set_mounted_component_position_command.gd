@@ -21,20 +21,18 @@ func configure(target_instance_id: String, position: Vector2i) -> bool:
 func apply(document: RefCounted) -> bool:
 	if document == null or _is_applied:
 		return false
-	var current_position: Vector2i = document.call("get_placed_slot_position", instance_id)
-	if current_position.x < 0 or current_position.y < 0:
+	if not bool(document.call("has_placed_slot", instance_id)):
 		return false
+	var current_position: Vector2i = document.call("get_placed_slot_position", instance_id)
 	var first_execution: bool = not _captured_original
 	if first_execution:
 		original_position = current_position
 	elif current_position != original_position:
 		return false
 	if first_execution:
-		var max_x: int = maxi(0, int(document.get("width")) - 1)
-		var max_y: int = maxi(0, int(document.get("height")) - 1)
 		next_position = Vector2i(
-			clampi(requested_position.x, 0, max_x),
-			clampi(requested_position.y, 0, max_y)
+			clampi(requested_position.x, -4096, 4096),
+			clampi(requested_position.y, -4096, 4096)
 		)
 	if current_position == next_position:
 		return false
