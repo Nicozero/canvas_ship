@@ -18,6 +18,7 @@ func _initialize() -> void:
 		"test_library_usage_protects_mounted_and_referenced_assets",
 		"test_premade_template_clone_is_independent_and_custom",
 		"test_layer_lock_blocks_pixel_and_cel_mutations",
+		"test_layer_opacity_compositing_and_merge_safety",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
 		"test_mounted_component_in_canvas_edit_context",
@@ -1207,6 +1208,31 @@ func test_pixel_canvas_rejects_brush_strokes_on_locked_layers() -> bool:
 	canvas._pointer_down(screen_point)
 	_expect(not canvas._drawing and not state.get_active_pixel_map(asset).has("2,2"), "locked layer rejects brush input without changing pixels")
 	canvas.free()
+	state.init_defaults()
+	return true
+
+
+func test_layer_opacity_compositing_and_merge_safety() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var bottom_layer: Dictionary = state.get_active_layer_dict(asset)
+	var bottom_id: String = str(bottom_layer.get("id", ""))
+	state.get_active_pixel_map(asset)["2,2"] = "#0000ff"
+	state.add_layer()
+	var top_layer: Dictionary = state.get_active_layer_dict(asset)
+	var top_id: String = str(top_layer.get("id", ""))
+	state.get_active_pixel_map(asset)["2,2"] = "#ff0000"
+	_expect(state.set_layer_opacity(top_id, 0.5), "layer opacity can be changed")
+	var composite: Image = state.render_asset_frame_image(asset, 0, false)
+	var blended: Color = composite.get_pixel(2, 2)
+	_expect(is_equal_approx(blended.r, 0.5) and is_equal_approx(blended.b, 0.5) and is_equal_approx(blended.a, 1.0), "layer opacity alpha-composites top pixels over lower layers")
+	state.merge_layer_down(0)
+	_expect((asset.get("layers", []) as Array).size() == 2, "merge refuses to flatten layers with non-opaque opacity")
+	_expect(state.set_layer_opacity(top_id, 1.0), "layer opacity can return to full strength")
+	state.merge_layer_down(0)
+	_expect((asset.get("layers", []) as Array).size() == 1, "opaque layers can still merge")
+	var merged: Image = state.render_asset_frame_image(asset, 0, false)
+	_expect(merged.get_pixel(2, 2).is_equal_approx(Color("#ff0000")), "merge preserves the opaque top layer result")
 	state.init_defaults()
 	return true
 
