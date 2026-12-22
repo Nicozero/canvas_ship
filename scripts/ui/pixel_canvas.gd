@@ -259,6 +259,23 @@ func _get_asset_texture_signature(asset: Dictionary, frame_index: int) -> String
 func invalidate_texture_signature() -> void:
 	_texture_refresh_signature = ""
 
+func _get_onion_frame_signature(asset: Dictionary, active_index: int) -> Array:
+	var frames: Array = asset.get("frames", [])
+	var signatures: Array = []
+	if not state.onion_skin:
+		return signatures
+	for distance in range(1, state.onion_skin_prev_frames + 1):
+		var previous_index: int = active_index - distance
+		if previous_index < 0:
+			break
+		signatures.append(_get_asset_texture_signature(asset, previous_index))
+	for distance in range(1, state.onion_skin_next_frames + 1):
+		var next_index: int = active_index + distance
+		if next_index >= frames.size():
+			break
+		signatures.append(_get_asset_texture_signature(asset, next_index))
+	return signatures
+
 func _get_texture_refresh_signature() -> String:
 	var onion_signature: Array = [
 		state.onion_skin,
@@ -276,6 +293,7 @@ func _get_texture_refresh_signature() -> String:
 			"component",
 			_get_asset_texture_signature(ship, ship_frame),
 			_get_asset_texture_signature(component, state.active_frame_idx),
+			_get_onion_frame_signature(component, state.active_frame_idx),
 			str(slot.get("id", "")),
 			int(slot.get("x", 0)),
 			int(slot.get("y", 0)),
@@ -289,6 +307,7 @@ func _get_texture_refresh_signature() -> String:
 	return str(hash([
 		"asset",
 		_get_asset_texture_signature(asset, state.active_frame_idx),
+		_get_onion_frame_signature(asset, state.active_frame_idx),
 		onion_signature
 	]))
 
