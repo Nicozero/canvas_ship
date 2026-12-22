@@ -98,6 +98,8 @@ func get_metrics() -> Dictionary:
 func _begin_gesture(pointer_kind: String, touch_index: int, position: Vector2, canvas_control: Control) -> bool:
 	if is_gesture_active() or session == null or history == null:
 		return false
+	if bool(session.get("is_playing")):
+		session.call("set_playing", false)
 	var tool: String = str(session.get("active_tool"))
 	if tool not in ["brush", "erase", "fill", "pick"]:
 		return false
