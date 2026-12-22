@@ -46,7 +46,7 @@ The first three current-format fixtures are generated and checked byte-for-byte 
 
 ### P0 — Complete reference corpus
 
-The reference corpus now covers the minimum current document graph, shared exposures, legacy frame links, malformed cycles, and mounted component migration. Before cutover, add a representative full project containing all supported profile types, library references, instance overrides, and animation mappings. Keep that fixture small and deterministic.
+The reference corpus now includes `tests/fixtures/editor_v2/reference_ship.json`: three ship exposures with shared hull cels, multiple layers, gun/thruster/accessory mounts, an instance-local gun override, linked animated bullets, and Follow/Hold/Reverse mappings. `tests/editor_v2_reference_ship_smoke.gd` exercises Editor v2 persistence, production JSON import/export, compositor parity, per-frame PNG and spritesheet round-trips, and animation metadata. Remaining before cutover: migration rollback coverage and real viewport/device acceptance.
 
 ### P0 — Tests often bypass the real input path
 
@@ -54,7 +54,7 @@ The current canvas, radial, and latency tests call private methods or emit signa
 
 ### P1 — Full document persistence parity
 
-The current fixture smoke saves and reloads each reference asset through the production persistence service and compares exported asset data and rendered pixels. Editor v2 still needs repository-level parity for all domain entities, stable IDs, reference graphs, mounted overrides, and migration rollback behavior.
+The reference-ship smoke now saves/reloads the full Editor v2 project graph, stable IDs, library references, mounted overrides, and production bundle interchange. Migration rollback and malformed-reference recovery remain explicit gaps.
 
 ### P1 — Command transaction behavior
 

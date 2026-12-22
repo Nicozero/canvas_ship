@@ -117,7 +117,7 @@ godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow.
+GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow also runs the Editor v2 project graph, mounted-component inspector, reference-ship export/round-trip, compositor, persistence, and interaction smoke suites.
 
 ## Persistence naming
 
@@ -141,6 +141,12 @@ The Editor v2 mounted-component inspector selects placed instances by stable ins
 Placement, transform, playback, and shared-versus-instance override changes are reversible commands. CommandHistory retains the exact AssetDocument or ProjectDocument target for each command so mixed-target undo/redo remains correct when the active view changes; history trimming and redo-branch truncation keep target references aligned with commands. The workspace renders through ProjectCompositor so the inspector's instance overrides and transforms are visible in the ship preview.
 
 The dedicated mounted-component inspector smoke test covers stable-ID selection, anchor edits, transform and playback controls, mirrored counterpart placement, z-order composition, frame mapping, mixed-target history, instance pixel isolation, and project save/reload. Godot 4.8 CI run #1440 passed. Physical Android touch accuracy and visual acceptance remain release gates.
+
+## Editor v2 project bundle interoperability
+
+ProjectDtoAdapter bridges the Editor v2 domain graph and the production `dankyanz.bundle.v2` JSON contract. Editor v2 exports include both the production format marker and internal schema version 3; imports accept the established production format marker when the production exporter omits the internal version field. Unknown explicit schema versions and unsupported format markers are rejected. The adapter strips structural identifiers from project settings so user settings cannot override the bundle format/version.
+
+The deterministic reference ship fixture at `tests/fixtures/editor_v2/reference_ship.json` covers three ship exposures, shared hull cels, multiple layers, mounted guns/thruster/accessory, instance-local gun artwork, and linked animated bullet assets. `tests/editor_v2_reference_ship_smoke.gd` verifies Editor v2 repository persistence, production StudioState import/export, compositor pixel parity, per-frame PNG round-trips, spritesheet PNG round-trips, animation metadata, and re-import. Godot 4.8 workflow run #1458 passed. This is headless validation; it does not replace Android device acceptance.
 
 ## Editor v2 compact workspace behavior
 

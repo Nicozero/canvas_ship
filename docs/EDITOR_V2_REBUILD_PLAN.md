@@ -476,5 +476,16 @@ The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), incl
 
 ## Immediate next task
 
-Build the deterministic full reference-ship fixture: multiple layers and shared cels, mounted components with overrides and transforms, animated guns/bullets, and complete JSON/PNG/spritesheet round-trips. Run it through both Editor v2 repository persistence and the production export path before starting the migration/cutover gate.
+## Progress update — full reference ship and export round-trips
+
+- Added `tests/fixtures/editor_v2/reference_ship.json` with three ship exposures, shared hull cels, three ship layers, two mounted guns, a thruster, an accessory, an instance-local gun override, and two linked animated bullet assets.
+- Added `tests/editor_v2_reference_ship_smoke.gd` and a dedicated CI step. It verifies Editor v2 graph validation and repository save/reload, production StudioState import/export, Editor v2/production compositor pixel parity, per-frame PNG round-trips, spritesheet PNG round-trip, animation metadata, and production JSON re-import.
+- Fixed the project bundle contract: Editor v2 now emits the production `dankyanz.bundle.v2` format marker alongside schema version 3; the adapter also accepts production exports that contain the format marker but omit the internal version.
+- Extended the project graph smoke test to prove Editor v2 → production State → Editor v2 round-trip and rendered-pixel parity.
+- Godot 4.8 workflow run #1458 passed, including the reference ship, project graph, Editor v2, legacy regression, touch, responsive layout, and main-scene checks.
+- Physical Android export/install, sensor, safe-area, and touch acceptance remain outstanding.
+
+## Immediate next task
+
+Finish the remaining Phase 0 release guardrails: add a GDScript lint step and complete a targeted Godot 4.8 compatibility audit. Then implement automated Android debug APK export and run the documented narrow-phone, standard-phone, and desktop acceptance matrix. Keep feature expansion frozen until the reference ship passes on real devices and the v0.1.0-alpha artifacts are reproducible.
 

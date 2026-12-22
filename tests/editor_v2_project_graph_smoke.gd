@@ -32,6 +32,7 @@ func _test_project_graph_roundtrip_and_component_resolution() -> void:
 	var override_layer_id: String = str(override_layer.get("id", ""))
 	state.get_active_pixel_map(override_asset)["5,6"] = "#ff00ff"
 	state.finish_edit_slot()
+	var ship: Dictionary = state.get_active_asset()
 
 	var bundle: Dictionary = _bundle_from_state(state)
 	var adapter: RefCounted = ProjectDtoAdapterScript.new()
@@ -56,6 +57,44 @@ func _test_project_graph_roundtrip_and_component_resolution() -> void:
 
 	var exported_bundle: Dictionary = adapter.call("to_current_bundle", project)
 	_expect(not exported_bundle.is_empty(), "project graph exports to the production bundle structure")
+	_expect(str(exported_bundle.get("format", "")) == "dankyanz.bundle.v2", "Editor v2 export uses the production JSON bundle format")
+	_expect(int(exported_bundle.get("version", 0)) == 3, "Editor v2 export retains the current project schema version")
+
+	var production_state: Variant = StateScript.new()
+	production_state.set_save_scheduler(Callable(self, "_noop"))
+	production_state.init_defaults()
+	var production_import_result: String = production_state.import_json_text(JSON.stringify(exported_bundle))
+	_expect(production_import_result == "Imported full project bundle.", "production StudioState imports the Editor v2 project export")
+	var production_ship: Dictionary = production_state.get_active_asset()
+	_expect(not production_ship.is_empty(), "production import restores the ship profile")
+	for frame_index in range((ship.get("frames", []) as Array).size()):
+		var expected_production_image: Image = state.render_asset_frame_image(ship, frame_index, true)
+		var actual_production_image: Image = production_state.render_asset_frame_image(production_ship, frame_index, true)
+		_expect(
+			actual_production_image.get_data() == expected_production_image.get_data(),
+			"production import preserves mounted component composition for frame %d" % (frame_index + 1)
+		)
+
+	var production_export_text: String = production_state.export_bundle_json()
+	var production_export: Variant = JSON.parse_string(production_export_text)
+	_expect(typeof(production_export) == TYPE_DICTIONARY, "production bundle export remains valid JSON")
+	if typeof(production_export) == TYPE_DICTIONARY:
+		_expect(str((production_export as Dictionary).get("format", "")) == "dankyanz.bundle.v2", "production bundle exports the current format marker")
+		var editor_v2_from_production: RefCounted = adapter.call(
+			"from_current_bundle",
+			production_export as Dictionary,
+			Callable(production_state, "ensure_frame_layers")
+		) as RefCounted
+		_expect(editor_v2_from_production != null, "Editor v2 adapter imports production JSON without an internal version field")
+		if editor_v2_from_production != null:
+			_expect((editor_v2_from_production.call("validate") as Array).is_empty(), "production JSON returns to a valid Editor v2 graph")
+
+	var unsupported_bundle: Dictionary = exported_bundle.duplicate(true)
+	unsupported_bundle["version"] = 4
+	_expect(
+		adapter.call("from_current_bundle", unsupported_bundle, Callable(state, "ensure_frame_layers")) == null,
+		"project adapter rejects an unsupported future schema version"
+	)
 	var exported_ship: Dictionary = exported_bundle["profiles"]["ship"]
 	var exported_slots: Array = exported_ship.get("placed_slots", [])
 	var exported_override_found: bool = false
@@ -100,6 +139,7 @@ func _test_project_graph_roundtrip_and_component_resolution() -> void:
 
 func _bundle_from_state(state: Variant) -> Dictionary:
 	return {
+		"format": "dankyanz.bundle.v2",
 		"version": 3,
 		"profiles": (state.profiles as Dictionary).duplicate(true),
 		"profile_order": (state.profile_order as Array).duplicate(),
