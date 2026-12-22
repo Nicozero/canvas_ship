@@ -36,6 +36,7 @@ func _initialize() -> void:
 		"test_id_counter_restores_from_project_data",
 		"test_pixel_canvas_slot_drag_rejects_out_of_bounds_axes",
 		"test_layer_blend_modes_composite_and_persist",
+		"test_incremental_frame_pixel_composite_matches_full_render",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
 		"test_pixel_canvas_rect_preview_bounds",
@@ -1717,6 +1718,42 @@ func test_layer_blend_modes_composite_and_persist() -> bool:
 	asset = state.get_active_asset()
 	_expect((asset.get("layers", []) as Array).size() == layer_count_before_merge, "merge refuses to flatten non-normal blend modes")
 	_expect(state.undo(), "blend mode changes participate in undo history")
+	state.init_defaults()
+	return true
+
+
+func test_incremental_frame_pixel_composite_matches_full_render() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	for layer_variant in layers:
+		var layer: Dictionary = layer_variant
+		state._resolve_cel_map(asset, 0, str(layer.get("id", ""))).clear()
+	var bottom: Dictionary = layers[layers.size() - 1]
+	var bottom_id: String = str(bottom.get("id", ""))
+	state._resolve_cel_map(asset, 0, bottom_id)["3,3"] = "#336699"
+	state._resolve_cel_map(asset, 0, bottom_id)["4,4"] = "#22aa44"
+	state.add_layer()
+	asset = state.get_active_asset()
+	var top: Dictionary = state.get_active_layer_dict(asset)
+	var top_id: String = str(top.get("id", ""))
+	var top_pixels: Dictionary = state._resolve_cel_map(asset, 0, top_id)
+	top_pixels["3,3"] = "#80ff0000"
+	top_pixels["4,4"] = "#ffffffff"
+	state.set_layer_opacity(top_id, 0.65)
+	for blend_mode in ["normal", "multiply", "screen", "add"]:
+		state.set_layer_blend_mode(top_id, blend_mode)
+		var incremental: Image = state.render_asset_frame_image(asset, 0, false)
+		top_pixels["3,3"] = "#40ff00ff"
+		top_pixels.erase("4,4")
+		var changed_points: Array[Vector2i] = [Vector2i(3, 3), Vector2i(4, 4), Vector2i(-1, 0)]
+		state.update_asset_frame_pixels(asset, 0, incremental, changed_points)
+		var expected: Image = state.render_asset_frame_image(asset, 0, false)
+		for y in range(expected.get_height()):
+			for x in range(expected.get_width()):
+				_expect(incremental.get_pixel(x, y).is_equal_approx(expected.get_pixel(x, y)), "%s incremental composite matches full render at %d,%d" % [blend_mode, x, y])
+		top_pixels["3,3"] = "#80ff0000"
+		top_pixels["4,4"] = "#ffffffff"
 	state.init_defaults()
 	return true
 
