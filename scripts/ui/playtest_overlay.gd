@@ -705,12 +705,12 @@ func _draw_arena(c: Control) -> void:
 			var col: Color = Color.WHITE if flashing else Color("#ef4444")
 			c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
 			c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
-	
+
 	# Enemy bullets
 	for eb in _enemy_bullets:
 		var ebp: Vector2 = (eb as Dictionary)["pos"]
 		c.draw_rect(Rect2(ebp.x - 2.0, ebp.y - 3.0, 5.0, 6.0), Color("#f59e0b"))
-	
+
 	# Player Bullets (each gun fires its linked bullet frames!)
 	for b in _bullets:
 		var bd: Dictionary = b
@@ -725,7 +725,7 @@ func _draw_arena(c: Control) -> void:
 			c.draw_texture_rect(tex, Rect2(bp - sz * 0.5, sz), false)
 		else:
 			c.draw_rect(Rect2(bp.x - 2.0, bp.y - 6.0, 4.0, 12.0), Color("#22d3ee"))
-	
+
 	# Player Ship
 	if (_invincible or _ship_hp > 0) and not _ship_frames.is_empty():
 		var sfi: int = int(_anim_t * _ship_fps) % _ship_frames.size()
