@@ -78,6 +78,22 @@ func _verify_timeline_actions_and_round_trip() -> void:
 		_expect(not new_layer_cel_ids.has(cel_id), "new layer cels are independent across frames")
 		new_layer_cel_ids[cel_id] = true
 	_expect(history.call("get_history_size") == 2, "frame and layer actions each create one undo command")
+
+	var undo_button: Button = workspace.call("get_undo_button") as Button
+	var redo_button: Button = workspace.call("get_redo_button") as Button
+	undo_button.pressed.emit()
+	_expect(layers.size() == 1, "workspace undo removes the newly added layer")
+	_expect(str(session.get("active_layer_id")) == "layer_hull", "undo restores a valid layer selection")
+	redo_button.pressed.emit()
+	_expect(layers.size() == 2 and str(layers[1].get("id")) == new_layer_id, "workspace redo restores the same layer ID")
+	session.call("select_layer", new_layer_id)
+	undo_button.pressed.emit()
+	_expect(frames.size() == 2, "workspace undo removes the newly added frame")
+	_expect(str(session.get("active_frame_id")) != new_frame_id, "undo restores a valid frame selection")
+	redo_button.pressed.emit()
+	_expect(frames.size() == 3 and str(frames[2].get("id")) == new_frame_id, "workspace redo restores the same frame ID")
+	session.call("select_frame", new_frame_id)
+	session.call("select_layer", new_layer_id)
 	_expect(document.call("validate").is_empty(), "edited timeline graph preserves document invariants")
 	_expect(project.call("validate").is_empty(), "edited project graph remains valid before save")
 
