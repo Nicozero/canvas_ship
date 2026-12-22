@@ -27,6 +27,7 @@ func _initialize() -> void:
 		"test_layer_blend_modes_composite_and_persist",
 		"test_pixel_canvas_flood_fill_region_and_boundaries",
 		"test_pixel_canvas_line_and_shape_stamping",
+		"test_pixel_canvas_rect_preview_bounds",
 		"test_pixel_canvas_texture_refresh_signature",
 		"test_pixel_canvas_rejects_brush_strokes_on_locked_layers",
 		"test_animation_metadata_exports_shared_cels_and_component_transforms",
@@ -1307,6 +1308,15 @@ func test_layer_lock_blocks_pixel_and_cel_mutations() -> bool:
 	var duplicated_layer: Dictionary = state.get_active_layer_dict(asset)
 	_expect(not bool(duplicated_layer.get("locked", true)), "duplicating a locked layer creates an unlocked editable copy")
 	state.init_defaults()
+	return true
+
+func test_pixel_canvas_rect_preview_bounds() -> bool:
+	var canvas: Control = PixelCanvasScript.new()
+	var forward: Rect2i = canvas.call("_get_rect_shape_preview_bounds", Vector2i(2, 3), Vector2i(6, 7), {})
+	var reverse: Rect2i = canvas.call("_get_rect_shape_preview_bounds", Vector2i(6, 7), Vector2i(2, 3), {})
+	_expect(forward == Rect2i(2, 3, 5, 5), "rectangle preview bounds include both endpoints")
+	_expect(reverse == forward, "rectangle preview bounds are direction independent")
+	canvas.free()
 	return true
 
 func test_pixel_canvas_texture_refresh_signature() -> bool:
