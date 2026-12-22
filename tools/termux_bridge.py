@@ -48,13 +48,15 @@ def setup() -> None:
     if not (project / ".git").exists() or not (project / "project.godot").is_file():
         raise SystemExit("Project path must be the canvas_ship Git checkout (contains .git and project.godot).")
     APP_DIR.mkdir(parents=True, exist_ok=True)
-    CONFIG_PATH.write_text(json.dumps({
-        "token": token,
-        "repo": repo,
-        "allowed_user": allowed_user,
-        "project_path": str(project),
-        "poll_seconds": 30,
-    }, indent=2) + "\n", encoding="utf-8")
+    fd = os.open(CONFIG_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as config_file:
+        config_file.write(json.dumps({
+            "token": token,
+            "repo": repo,
+            "allowed_user": allowed_user,
+            "project_path": str(project),
+            "poll_seconds": 30,
+        }, indent=2) + "\n")
     CONFIG_PATH.chmod(0o600)
     print(f"Saved private configuration to {CONFIG_PATH}")
     print("Start with: python termux_bridge.py --once")
@@ -111,8 +113,15 @@ def run_process(args: list[str], cwd: Path | None = None, timeout: int = 180) ->
         return 124, str(output)[-MAX_OUTPUT:] + "\nTimed out."
 
 
+def project_path(config: dict[str, Any]) -> Path:
+    project = Path(config["project_path"]).expanduser().resolve()
+    if not (project / ".git").exists() or not (project / "project.godot").is_file():
+        raise RuntimeError("Configured project path is not a canvas_ship Git checkout.")
+    return project
+
+
 def command_device_info(_: dict[str, Any]) -> tuple[int, str]:
-    return 0, "\\n".join([
+    return 0, "\n".join([
         f"Platform: {platform.platform()}",
         f"System: {platform.system()} {platform.release()}",
         f"Architecture: {platform.machine()}",
@@ -122,8 +131,42 @@ def command_device_info(_: dict[str, Any]) -> tuple[int, str]:
 
 
 def command_repo_status(config: dict[str, Any]) -> tuple[int, str]:
-    project = Path(config["project_path"])
-    return run_process(["git", "status", "--short", "--branch"], cwd=project, timeout=30)
+    return run_process(["git", "status", "--short", "--branch"], cwd=project_path(config), timeout=30)
+
+
+def command_git_log(config: dict[str, Any]) -> tuple[int, str]:
+    return run_process(["git", "log", "-8", "--oneline", "--decorate"], cwd=project_path(config), timeout=30)
+
+
+def command_git_diff(config: dict[str, Any]) -> tuple[int, str]:
+    project = project_path(config)
+    code, summary = run_process(["git", "diff", "--stat"], cwd=project, timeout=30)
+    if code != 0:
+        return code, summary
+    staged_code, staged = run_process(["git", "diff", "--cached", "--stat"], cwd=project, timeout=30)
+    if staged_code != 0:
+        return staged_code, staged
+    return 0, "Unstaged changes:\n" + (summary or "(none)") + "\nStaged changes:\n" + (staged or "(none)")
+
+
+def command_git_fetch(config: dict[str, Any]) -> tuple[int, str]:
+    return run_process(["git", "fetch", "--prune", "origin"], cwd=project_path(config), timeout=180)
+
+
+def command_git_pull(config: dict[str, Any]) -> tuple[int, str]:
+    project = project_path(config)
+    status_code, status = run_process(["git", "status", "--porcelain"], cwd=project, timeout=30)
+    if status_code != 0:
+        return status_code, status
+    if status.strip():
+        return 2, "Refusing to pull: the working tree has local or untracked changes. Commit or stash them first.\n" + status
+    upstream_code, upstream = run_process(
+        ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
+        cwd=project, timeout=30,
+    )
+    if upstream_code != 0:
+        return upstream_code, "Refusing to pull: the current branch has no configured upstream.\n" + upstream
+    return run_process(["git", "pull", "--ff-only"], cwd=project, timeout=180)
 
 
 def command_godot_version(_: dict[str, Any]) -> tuple[int, str]:
@@ -137,7 +180,7 @@ def command_test_suite(config: dict[str, Any]) -> tuple[int, str]:
     binary = shutil.which("godot") or shutil.which("godot4")
     if not binary:
         return 127, "Skipped: Godot CLI is not installed in Termux. The bridge will not attempt to control the Android Editor UI."
-    project = Path(config["project_path"])
+    project = project_path(config)
     commands = [
         [binary, "--headless", "--path", str(project), "--import"],
         [binary, "--headless", "--path", str(project), "--script", "res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd"],
@@ -159,6 +202,10 @@ def command_test_suite(config: dict[str, Any]) -> tuple[int, str]:
 COMMANDS = {
     "device_info": command_device_info,
     "repo_status": command_repo_status,
+    "git_log": command_git_log,
+    "git_diff": command_git_diff,
+    "git_fetch": command_git_fetch,
+    "git_pull": command_git_pull,
     "godot_version": command_godot_version,
     "test_suite": command_test_suite,
 }
