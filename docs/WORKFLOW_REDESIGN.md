@@ -13,7 +13,7 @@ The redesign changes the editing workflow; it does not remove the project's spec
 
 The current project already contains:
 - Generic pixel layers and frame-based animation with exposure ticks, onion skin, playback, and frame operations.
-- Per-frame layer pixel maps and frame-to-frame cel links stored in each frame's `links` dictionary.
+- Legacy projects use per-frame pixel maps and frame-to-frame links; the new schema migrates these to frame cel references and shared content payloads.
 - Reusable libraries for guns, thrusters, accessories, and bullets.
 - Ship `placed_slots` with position, mirroring, visibility, and drawing-order data.
 - Gun-to-bullet references and a playtest overlay.
@@ -22,7 +22,7 @@ The current project already contains:
 Important current limitations observed in code:
 - The editor presents animation as a thumbnail frame strip and a separate Layers/Slots inspector, rather than a layer-by-frame timeline.
 - Linked cels are created through a hidden pick mode: activate a layer's chain icon, then choose a frame thumbnail. This conflates frame navigation with cel-link editing.
-- Unlinking currently clears the linked frame's local pixels instead of materializing an independent copy.
+- Legacy link storage ties a cel to another frame as its source, making the data model more fragile than a shared content resource.
 - Editing a placed slot currently switches into a separate slot-asset editing context. The redesign should make mounted-component editing possible in the ship workspace without losing the assembled context.
 
 These are the baseline facts; proposed behavior below is the target, not a claim that it already exists.
@@ -49,7 +49,9 @@ Keep portrait/mobile and landscape/desktop layouts functional. The timeline must
 - Removing a cel removes only that frame's exposure/reference; it must not delete shared content still used elsewhere.
 - Frame duplication should have explicit, predictable behavior and must not accidentally create shared edits.
 - Layer visibility, ordering, and locking belong to the layer track, not to individual frame selection.
-- Legacy frame links must migrate without changing the rendered appearance.
+- Legacy frame links migrate to stable `cel_contents` IDs and `cels` references without changing rendered pixels.
+- Frame and layer operations preserve shared references; duplicated frames/layers receive independent content where expected.
+- Deleting a frame removes only its cel references; shared content is pruned only after its final reference is removed.
 
 ### Component and ship editing
 Treat these as separate concepts:
@@ -104,11 +106,12 @@ The redesign must retain:
 - Keep current saved projects readable.
 
 ### Phase 1 — Cel model and migration
-- Separate cel exposure from pixel-content sharing.
-- Introduce stable content identity or equivalent shared-payload representation.
-- Migrate legacy frame links while preserving rendered pixels.
-- Add Make Unique, safe cel removal, and explicit sharing operations.
-- Cover undo/redo, frame/layer reorder and deletion, serialization roundtrip, and legacy migration.
+- [x] Separate cel exposure from pixel-content sharing.
+- [x] Introduce stable content IDs in `cel_contents`, referenced by each frame's `cels` map.
+- [x] Migrate legacy frame links while preserving rendered pixels; remove legacy `links` after conversion.
+- [x] Add shared-content linking and Make Unique operations.
+- [x] Preserve shared references through frame deletion/reorder, layer duplication/merge/deletion, resize, undo/redo, and JSON roundtrip.
+- [ ] Add UI actions for sharing a cel with multiple frames and showing all frames using shared content.
 
 ### Phase 2 — Timeline-first editing
 - [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.
