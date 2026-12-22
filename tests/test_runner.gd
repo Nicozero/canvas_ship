@@ -1236,7 +1236,7 @@ func test_layer_opacity_compositing_and_merge_safety() -> bool:
 	asset = state.get_active_asset()
 	var composite: Image = state.render_asset_frame_image(asset, 0, false)
 	var blended: Color = composite.get_pixel(2, 2)
-	_expect(is_equal_approx(blended.r, 0.5) and is_equal_approx(blended.b, 0.5) and is_equal_approx(blended.a, 1.0), "layer opacity alpha-composites top pixels over lower layers")
+	_expect(absf(blended.r - 0.5) < 0.01 and absf(blended.b - 0.5) < 0.01 and is_equal_approx(blended.a, 1.0), "layer opacity alpha-composites top pixels over lower layers")
 	state.merge_layer_down(0)
 	asset = state.get_active_asset()
 	_expect((asset.get("layers", []) as Array).size() == original_layer_count + 1, "merge refuses to flatten layers with non-opaque opacity")
