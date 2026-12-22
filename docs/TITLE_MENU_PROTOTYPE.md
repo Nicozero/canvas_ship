@@ -4,7 +4,8 @@ The configured startup scene remains `scenes/main_menu.tscn`. Its script builds 
 
 ## Prototype behavior
 
-- Animated pixel-art ship idles near the center of the title screen and eases toward mouse or touch input.
+- The DANKYANZ wordmark is drawn from a compact animated 5×7 pixel-glyph set.
+- An animated pixel-art ship idles near the center of the title screen and eases toward mouse or touch input.
 - A small starfield scrolls behind the ship, with a restrained neon horizon/grid.
 - The title screen exposes Play, R&D / Asset Editor, Settings, and Quit.
 - Play is intentionally marked Coming Soon; the project does not yet have a separate player-facing game entry scene.
@@ -19,4 +20,4 @@ The menu uses the project's existing ThemeFactory palette and touch-sized button
 
 ## Next iteration
 
-Replace the placeholder ship silhouette with an authored sprite/spritesheet, refine the logo treatment, add a real game entry scene before enabling Play, and persist settings only after the final settings model is agreed.
+Replace the procedural ship silhouette with an authored sprite/spritesheet, refine the pixel-glyph logo, add a real game entry scene before enabling Play, and persist settings only after the final settings model is agreed.
