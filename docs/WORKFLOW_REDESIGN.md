@@ -163,7 +163,7 @@ The redesign must retain:
 - Palette, drawing tools, symmetry, grid, onion skin, animation playback, undo/redo.
 - JSON import/export, PNG/spritesheet export, and reusable templates.
 - Android-first portrait workflow and desktop/landscape usability.
-- Optional gyro steering in playtest, without making gyro required for normal editor navigation.
+- Optional accelerometer-based tilt steering in playtest, without making gyro required for normal editor navigation.
 
 ## Implementation order
 
