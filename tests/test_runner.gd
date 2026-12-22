@@ -21,6 +21,7 @@ func _initialize() -> void:
 		"test_legacy_bundle_does_not_keep_old_custom_libraries",
 		"test_invalid_legacy_bundle_is_rejected",
 		"test_linked_cels_share_pixels_and_make_unique_preserves_art",
+		"test_batch_share_and_clear_cel_are_frame_local",
 		"test_legacy_link_chain_migrates_to_shared_content",
 		"test_resize_preserves_shared_content_identity",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
@@ -821,6 +822,35 @@ func test_resize_preserves_shared_content_identity() -> bool:
 	_expect(state._get_cel_content_id(asset, 0, layer_id) == original_id and state._get_cel_content_id(asset, 1, layer_id) == original_id, "resize retains shared content identity")
 	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("6,7", "")) == "#abcdef", "resize shifts shared pixels once")
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("6,7", "")) == "#abcdef", "all frames still resolve the resized shared pixels")
+	state.init_defaults()
+	return true
+
+
+func test_batch_share_and_clear_cel_are_frame_local() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["4,4"] = "#abcdef"
+	state.add_frame(false)
+	state.add_frame(false)
+	state.set_active_frame(0, false)
+	var targets: Array[int] = [1, 2, 1, 0, 99]
+	_expect(state.share_active_cel_with_frames(targets) == 2, "batch share applies once to each valid target frame")
+	asset = state.get_active_asset()
+	var shared_id: String = state._get_cel_content_id(asset, 0, layer_id)
+	_expect(state._get_cel_content_id(asset, 1, layer_id) == shared_id and state._get_cel_content_id(asset, 2, layer_id) == shared_id, "all target frames reference the active cel content")
+	state.set_active_frame(2, false)
+	state.get_active_pixel_map(asset)["5,5"] = "#123456"
+	state.set_active_frame(1, false)
+	_expect(str(state.get_active_pixel_map(asset).get("5,5", "")) == "#123456", "edits propagate across the whole shared group")
+	_expect(state.clear_active_cel(), "clear cel detaches and clears only the active frame")
+	asset = state.get_active_asset()
+	_expect(state._resolve_cel_map(asset, 1, layer_id).is_empty(), "cleared frame has no pixels")
+	_expect(state._get_cel_content_id(asset, 1, layer_id) != shared_id, "clearing creates independent empty content")
+	_expect(str(state._resolve_cel_map(asset, 0, layer_id).get("5,5", "")) == "#123456" and str(state._resolve_cel_map(asset, 2, layer_id).get("5,5", "")) == "#123456", "other shared frames keep their artwork")
+	_expect(state.undo(), "clear cel can be undone")
+	_expect(state._get_cel_content_id(state.get_active_asset(), 1, layer_id) == shared_id, "undo restores the shared content reference")
 	state.init_defaults()
 	return true
 
