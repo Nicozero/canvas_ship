@@ -14,16 +14,19 @@ func _expect(condition: bool, label: String) -> void:
 
 func _run() -> void:
 	var main: Control = MainScene.instantiate()
-	var startup_completed: bool = false
+	var startup_state: Dictionary = {"completed": false}
 	var startup_callback: Callable = func(_duration_ms: float) -> void:
-		startup_completed = true
+		startup_state["completed"] = true
 	main.connect("startup_completed", startup_callback)
 	root.add_child(main)
-	for _frame in range(16):
-		if startup_completed:
+	for _frame in range(300):
+		if bool(startup_state["completed"]):
 			break
 		await process_frame
-	_expect(startup_completed, "editor startup completes its staged view initialization")
+	_expect(
+		bool(startup_state["completed"]),
+		"editor startup completes its staged view initialization"
+	)
 
 	var timeline_view: ScrollContainer = main.get("_timeline_view")
 	_expect(timeline_view != null, "editor uses the extracted TimelineView module")
