@@ -120,7 +120,11 @@ func _draw() -> void:
 func _draw_nebula() -> void:
 	var center := Vector2(size.x * 0.5, size.y * 0.39)
 	draw_circle(center, minf(size.x, size.y) * 0.28, Color(0.02, 0.18, 0.34, 0.10))
-	draw_circle(center + Vector2(size.x * 0.17, size.y * 0.08), minf(size.x, size.y) * 0.18, Color(0.22, 0.04, 0.34, 0.07))
+	draw_circle(
+		center + Vector2(size.x * 0.17, size.y * 0.08),
+		minf(size.x, size.y) * 0.18,
+		Color(0.22, 0.04, 0.34, 0.07)
+	)
 
 
 func _draw_horizon() -> void:
@@ -130,7 +134,12 @@ func _draw_horizon() -> void:
 		draw_line(Vector2(0.0, y), Vector2(size.x, y), Color(0.08, 0.35, 0.52, 0.12), 1.0)
 	for line_index in range(-5, 6):
 		var x: float = size.x * 0.5 + float(line_index) * size.x * 0.11
-		draw_line(Vector2(size.x * 0.5, horizon_y), Vector2(x, size.y), Color(0.08, 0.35, 0.52, 0.10), 1.0)
+		draw_line(
+			Vector2(size.x * 0.5, horizon_y),
+			Vector2(x, size.y),
+			Color(0.08, 0.35, 0.52, 0.10),
+			1.0
+		)
 
 
 func _draw_ship() -> void:
@@ -139,7 +148,10 @@ func _draw_ship() -> void:
 	var origin := (_ship_position - ship_size * 0.5).round()
 	var flicker: float = 0.72 + absf(sin(_time * 17.0)) * 0.28
 	draw_rect(
-		Rect2(origin + Vector2(pixel_size * 2.0, ship_size.y - pixel_size), Vector2(pixel_size * 5.0, pixel_size * 2.0)),
+		Rect2(
+			origin + Vector2(pixel_size * 2.0, ship_size.y - pixel_size),
+			Vector2(pixel_size * 5.0, pixel_size * 2.0)
+		),
 		Color(1.0, 0.36, 0.12, flicker)
 	)
 	for row_index in range(SHIP_ROWS.size()):
@@ -157,6 +169,9 @@ func _draw_ship() -> void:
 				pixel_color
 			)
 	draw_rect(
-		Rect2(origin + Vector2(pixel_size * 4.0, ship_size.y + pixel_size * 2.0), Vector2(pixel_size, pixel_size * 3.0)),
+		Rect2(
+			origin + Vector2(pixel_size * 4.0, ship_size.y + pixel_size * 2.0),
+			Vector2(pixel_size, pixel_size * 3.0)
+		),
 		Color(0.12, 0.82, 1.0, 0.28 + flicker * 0.32)
 	)
