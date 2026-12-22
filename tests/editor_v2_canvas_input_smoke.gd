@@ -75,8 +75,8 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	var mouse_up: InputEventMouseButton = InputEventMouseButton.new()
 	mouse_up.button_index = MOUSE_BUTTON_LEFT
 	mouse_up.pressed = false
-	mouse_up.position = mouse_end
-	canvas.gui_input.emit(mouse_up)
+	mouse_up.position = canvas.size + Vector2(32.0, 32.0)
+	workspace.call("_input", mouse_up)
 	await process_frame
 
 	_expect(history.call("get_history_size") == 1, "mouse drag commits exactly one undoable stroke")
@@ -103,7 +103,7 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	canceled_up.pressed = false
 	canceled_up.canceled = true
 	canceled_up.position = canceled_position
-	canvas.gui_input.emit(canceled_up)
+	workspace.call("_input", canceled_up)
 	var canceled_metrics: Dictionary = workspace.call("get_canvas_input_metrics")
 	_expect(not bool(canceled_metrics["gesture_active"]), "canceled touch releases gesture ownership")
 	_expect(document.call("get_pixel", 0, "layer_hull", 4, 4) == "", "canceled touch does not mutate the document")
