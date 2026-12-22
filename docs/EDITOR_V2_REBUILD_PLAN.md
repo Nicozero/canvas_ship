@@ -270,6 +270,170 @@ Every batch must:
 - Godot 4.8 CI passed after the fix: all six fixtures, 432 regression assertions, compile checks, and configured smoke tests passed.
 - Updated the reference matrix with the actual compatibility coverage and its evidence limits.
 
+## Progress update — Editor v2 workspace shell
+
+- Added the isolated responsive workspace with stable frame/layer/tool selection, undo/redo controls, and a composited canvas preview.
+- Workspace smoke coverage exercises portrait and landscape layouts, action wiring, focus, and command availability.
+- The production editor remains the executable reference; no main-menu cutover has occurred.
+
+## Progress update — Canvas drawing input batch
+
+- Added a dedicated canvas input controller for left-mouse and single-touch drawing/erase gestures.
+- Canvas coordinates account for the TextureRect aspect-fit letterboxing; pointer movement is interpolated so fast drags do not leave gaps.
+- A completed gesture is one PixelStrokeCommand, preserving atomic undo/redo. The gesture snapshots its target document/frame/layer and respects locked layers and the session gesture owner.
+- Exposed input callback and command execution durations for diagnostics. These are software timings, not a measurement of photons-to-screen latency; actual device presentation latency still requires physical-device capture.
+- Added a headless smoke test that emits through the real canvas gui_input signal at portrait and landscape sizes, verifies mouse interpolation, touch erase, undo/redo, and timing fields.
+- CI now runs the canvas input smoke test after workspace validation.
+
 ## Immediate next task
 
-Phase 1 asset/project foundation and transient EditorSession are CI-verified. The current batch builds an isolated responsive Editor v2 workspace shell with frame/layer/tool selection, immediate undo/redo actions, and canvas preview. It is validated at 720×1280 and 1280×720 before any main-menu cutover. Next, add real pointer/touch drawing gestures and verify input-to-visible-frame latency; the production editor remains untouched.
+The canvas input batch passed the full Godot 4.8 workflow (run #815): import, all-script compilation, workspace and canvas-input smoke tests, persistence/compositor/command tests, legacy fixtures, regression tests, touch tests, responsive layout, and main-scene smoke all succeeded.
+
+## Progress update — Gesture safety and render timing
+
+- Added global pointer-release handling so a stroke can finish when the pointer leaves the canvas before release.
+- Canceled touch gestures discard pending edits and release the session gesture owner; pointer-downs outside the rendered artwork are rejected without leaving a stuck gesture.
+- Added pointer-down-to-RenderingServer.frame_post_draw timing after the refreshed canvas is submitted for a completed render frame. Headless CI captures the gesture start and verifies that the measurement is pending or completed; the headless renderer does not emit a completed draw callback, so actual frame-completion timing remains a desktop/device validation item. This metric is a renderer completion proxy, not physical display scan-out or Android presentation latency.
+- Extended the canvas input smoke test for canceled/out-of-bounds gestures, global release handling, and headless-aware frame-timing state.
+
+The gesture-safety and render-timing batch passed the full Godot 4.8 workflow (run #837), including the canvas input smoke at portrait and landscape sizes. CI confirms gesture cancellation, out-of-bounds rejection, global release routing, and timing instrumentation state. The dummy headless renderer leaves the post-draw measurement pending as expected; no physical presentation-latency claim is made.
+
+## Immediate next task
+
+The workspace timeline batch passed the complete Godot 4.8 workflow (run #857). The new Add Frame and Add Layer controls execute the existing reversible commands; undo/redo restore valid frame/layer selection; save/reload through ProjectRepository preserves original shared-cel references and newly created cel IDs.
+
+## Progress update — Workspace timeline actions
+
+- Added touch-sized Add Frame and Add Layer controls to the isolated workspace.
+- New frames receive unique empty cel IDs per layer; new layers receive unique empty cels per frame.
+- The workspace selects newly created IDs and refreshes only through the session change path, avoiding duplicate canvas recomposition.
+- Undo/redo now reconcile selection when a timeline command removes the currently selected frame or layer.
+- Added portrait workspace smoke coverage for button signal routing, add/select, undo/redo, project validation, and ProjectRepository save/reload parity for shared and independent cel identities.
+
+## Immediate next task
+
+The workspace export batch passed the complete Godot 4.8 workflow (run #865). The selected-frame export smoke verified the PNG can be loaded, preserves the document dimensions, and has pixel data identical to AssetCompositor output.
+
+## Progress update — Selected-frame export
+
+- Added a touch-sized Export control to the workspace header.
+- Export uses AssetCompositor, the same renderer used for the live canvas preview, avoiding visual parity drift between preview and output.
+- Supports a deterministic default path under user://editor_v2_exports and an explicit caller-supplied path; directory creation and export errors are handled.
+- Added a smoke test that selects a non-default frame, presses the real Export button, reloads the PNG, and compares dimensions and pixel bytes against the compositor result.
+
+## Immediate next task
+
+The project persistence and export batch passed the full Godot 4.8 workflow (run #876). The Save/Open menu test verified project replacement, stable shared-cel identity, and history clearing; the export and timeline round-trip tests also passed in the same run.
+
+## Progress update — Workspace project persistence
+
+- Added a compact File menu with Save Project and Open Project actions.
+- ProjectRepository, ProjectDtoAdapter, and the legacy asset normalizer are injected into the workspace; the view does not instantiate or own legacy normalization state.
+- Open Project binds a fresh project graph, resets transient session selection, and clears command history to prevent stale commands targeting replaced documents.
+- The default workspace project path is user://projects/dankyanz_project.json; explicit-path save/load methods remain available for app composition and tests.
+- Added a smoke test that saves through the actual File menu, mutates the live graph, opens the saved project, verifies stable shared-cel IDs, and confirms undo history is empty.
+
+## Immediate next task
+
+The Fill/Pick batch passed the full Godot 4.8 workflow (run #898). Four-connected fill, linked exposure updates, Make Unique isolation, color picking, selected-color brush drawing, and the pre-existing session/tool contract all pass.
+
+## Progress update — Fill, Pick, and active color
+
+- Added a reversible four-connected PixelFillCommand using packed linear-index queues and visited storage to keep allocations bounded.
+- Fill operates on the active layer exposure only; shared exposures update together by stable cel identity, while Make Unique isolates them.
+- Pick samples the visible composited frame, updates transient EditorSession.active_color, and synchronizes the toolbar ColorPickerButton.
+- Brush strokes now use the active session color instead of a hard-coded white value.
+- Added command-level coverage for fill bounds, no-op fills, undo/redo, shared-cel propagation, and post-Make-Unique isolation; canvas smoke verifies Pick/Brush/Fill through gui_input.
+- Preserved the extensible EditorSession.set_tool contract; tools not yet implemented by the canvas router remain selectable by the session but are not exposed in the current toolbar.
+
+## Immediate next task
+
+The Make Unique batch passed the full Godot 4.8 workflow (run #917), including all Editor v2, legacy regression, touch, responsive-layout, and main-scene smoke gates.
+
+## Progress update — Make Unique
+
+- Added AssetDocument APIs to count cel references and restore an exposure's cel ID while pruning only orphaned payloads.
+- Added MakeCelUniqueCommand; it snapshots the original ID only after a successful detach, restores it on undo, and recreates the same new ID on redo.
+- Added a touch-sized Unique control beside the layer controls. It is enabled only when the selected frame/layer cel is shared.
+- Added an end-to-end smoke test that invokes the real button, fills the detached exposure, verifies linked artwork remains unchanged, checks orphan cleanup, and confirms undo/redo preserve stable IDs.
+
+## Immediate next task
+
+The layer visibility/lock batch passed the full Godot 4.8 workflow (run #924), including all Editor v2, legacy regression, touch, responsive-layout, and main-scene smoke gates.
+
+## Progress update — Layer visibility and lock
+
+- Added validated AssetDocument accessors and reversible SetLayerFlagCommand for visibility and lock state.
+- Each layer row now has touch-sized visibility and lock controls; their pressed state is synchronized after edits and undo/redo.
+- Visibility changes recompose the canvas; lock changes update controls without forcing a pixel recomposition.
+- Brush and Fill reject hidden or locked layers; Pick remains available and samples the visible composite.
+- Added smoke coverage for compositor visibility, stable cel references, undo/redo, edit blocking, and color picking while locked.
+
+## Immediate next task
+
+The frame/layer structure batch passed the complete Godot 4.8 workflow (run #957), including every Editor v2 smoke test, legacy regression, touch, responsive-layout, and main-scene gate.
+
+## Progress update — Timeline reorder and removal
+
+- Added stable-ID frame and layer index lookup plus move operations that preserve all cel references.
+- Added reversible MoveFrameCommand and MoveLayerCommand actions exposed through per-item timeline menus.
+- Added reversible RemoveFrameCommand and RemoveLayerCommand with snapshots of frame/layer DTOs and affected cel payloads.
+- Restore paths reuse existing shared payload objects and recreate only payloads pruned as orphans; empty cel payloads are supported.
+- Undo/redo reconciles the active frame/layer after removal and refreshes the compositor once.
+- Added smoke coverage for frame/layer reordering, removal, shared-cel preservation, orphan cleanup, restoration, and preventing removal of the final frame/layer.
+
+## Immediate next task
+
+The frame duplication/duration batch passed the full Godot 4.8 workflow (run #985), including the entire legacy regression suite and all Editor v2 gates.
+
+## Progress update — Frame duplication and duration
+
+- Added `FrameExposure.set_duration_ticks` and AssetDocument duration accessors with a supported 1–24 tick range.
+- Added reversible SetFrameDurationCommand and a compact timeline SpinBox that follows the selected stable frame ID.
+- Added DuplicateFrameCommand and a per-frame Duplicate action; duplicates preserve duration and initially share the source cel IDs.
+- The new duplicate is selected immediately and can be detached with Make Unique; undo/redo preserves duplicate and detached-cel IDs.
+- Added DTO round-trip coverage for duration and linked/detached cel identity.
+
+## Immediate next task
+
+The animation preview batch passed the full Godot 4.8 workflow (run #1027), including all Editor v2 tests, legacy regressions, touch, responsive layout, and main-scene smoke gates.
+
+## Progress update — Animation playback and onion skin
+
+- Added transient session state for playback and onion-skin enablement; project replacement resets both.
+- Added a Play/Pause control that advances by each frame's duration ticks at the asset FPS and loops without creating history commands.
+- Cached the total animation cycle duration and per-frame preview textures to avoid repeated composition during playback.
+- Added previous/next onion-skin textures with low-opacity red/blue tints; these remain separate from the current frame and are never included in PNG export.
+- Playback stops on manual frame/layer selection, tool/color changes, canvas interaction, structural edits, duration edits, and undo/redo.
+- Fixed a playback interruption caused by programmatic duration SpinBox updates and verified canvas pointer input stops playback.
+- Added deterministic tests for duration timing, looping, cache reuse, onion opacity, export parity, and project replacement.
+
+## Immediate next task
+
+The transformed canvas viewport batch passed the full Godot 4.8 workflow (run #1073), including the legacy regression suite, mouse/touch drawing, responsive layout, and main-scene smoke.
+
+## Progress update — Canvas zoom, pan, and pixel grid
+
+- Replaced the centered TextureRect input surface with a clipped Control viewport and separately managed image/overlay textures.
+- Added nearest-neighbor zoom from 25% to 1600%, zoom buttons, Fit, and pointer-anchored mouse-wheel zoom.
+- Added middle-button panning and a touch-friendly Hand tool; pan gestures do not create document history.
+- Updated pointer-to-pixel mapping to use the exact same aspect-fit, zoom, and pan transform as rendering.
+- Added an optional pixel grid that appears only when the displayed pixel scale reaches eight screen pixels.
+- Kept onion-skin overlays aligned with the current image transform and preserved compositor-only PNG export.
+- Added smoke coverage for transform parity, transformed drawing/picking, mouse/touch pan, wheel-anchor stability, grid thresholds, and Fit reset.
+
+## Immediate next task
+
+The keyboard shortcut batch passed the full Godot 4.8 workflow (run #1094), including all Editor v2 tests, legacy regressions, touch gestures, responsive layout, and main-scene smoke.
+
+## Progress update — Keyboard shortcuts and focus
+
+- Added command/control undo and redo (`Ctrl/Cmd+Z`, `Ctrl/Cmd+Shift+Z`, `Ctrl/Cmd+Y`).
+- Added B/E/F/I/H tool selection, left/right frame stepping, Space playback toggle, equals/keypad-plus and minus/keypad-minus zoom, 0 Fit, G grid, and O onion-skin toggles.
+- Routed shortcuts through existing EditorSession, CommandHistory, and workspace actions; manual frame stepping stops playback.
+- Used Godot's shortcut input stage so GUI controls get first refusal, with an explicit LineEdit/TextEdit/SpinBox focus guard.
+- Made the duration SpinBox keyboard-focusable and added tests for command history, navigation, preview controls, focus protection, and key-repeat suppression.
+
+## Immediate next task
+
+Build a layer inspector for editable layer name, opacity, and blend mode. Each change must be a reversible command keyed by stable layer ID, must update the compositor only when a rendering property changes, and must survive project save/reload. Keep visibility/lock and layer reorder/remove behavior intact. Add tests for selection changes, undo/redo, opacity bounds, supported blend modes, and rendered pixel parity. The production editor remains untouched; physical device validation remains separate.

@@ -25,6 +25,15 @@ func load_dto(dto: Dictionary) -> bool:
 func get_cel_id(layer_id: String) -> String:
 	return str(cel_ids.get(layer_id, ""))
 
+
+## Frame timing is stored in integer ticks and bounded by the asset's supported range.
+func set_duration_ticks(ticks: int) -> bool:
+	var next_duration: int = clampi(ticks, 1, 24)
+	if duration_ticks == next_duration:
+		return false
+	duration_ticks = next_duration
+	return true
+
 func set_cel_id(layer_id: String, content_id: String) -> bool:
 	if layer_id.is_empty() or content_id.is_empty():
 		return false

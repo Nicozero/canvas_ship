@@ -7,40 +7,93 @@ signal document_changed
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
+const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
+const CanvasGridOverlayScript = preload("res://editor_v2/views/canvas_grid_overlay.gd")
+const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
+const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
+const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
+const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_flag_command.gd")
+const SetLayerPropertyCommandScript = preload("res://editor_v2/commands/set_layer_property_command.gd")
+const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_command.gd")
+const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
+const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
+const MoveLayerCommandScript = preload("res://editor_v2/commands/move_layer_command.gd")
+const DuplicateFrameCommandScript = preload("res://editor_v2/commands/duplicate_frame_command.gd")
+const SetFrameDurationCommandScript = preload("res://editor_v2/commands/set_frame_duration_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
 	{"id": "erase", "label": "Erase"},
 	{"id": "fill", "label": "Fill"},
 	{"id": "pick", "label": "Pick"},
+	{"id": "hand", "label": "Hand"},
 ]
 
 var session: RefCounted
 var history: RefCounted
 var _compositor: RefCounted = AssetCompositorScript.new()
+var _canvas_input: RefCounted = CanvasInputControllerScript.new()
 
 var _root_vbox: VBoxContainer
 var _header_panel: PanelContainer
 var _toolbar_panel: PanelContainer
 var _workspace: BoxContainer
 var _canvas_panel: PanelContainer
+var _canvas_viewport: Control
+var _canvas_grid_overlay: Control
 var _side_panel: PanelContainer
 var _timeline_panel: PanelContainer
 var _canvas_texture: TextureRect
+var _onion_previous_texture: TextureRect
+var _onion_next_texture: TextureRect
 var _canvas_placeholder: Label
 var _status_label: Label
 var _frame_row: HBoxContainer
+var _duration_spinbox: SpinBox
+var _onion_skin_button: Button
+var _play_button: Button
+var _timeline_title_label: Label
+var _zoom_out_button: Button
+var _zoom_in_button: Button
+var _zoom_fit_button: Button
+var _zoom_label: Label
+var _grid_button: Button
+var _updating_duration_spin: bool = false
+var _playback_elapsed_seconds: float = 0.0
+var _playback_cycle_duration: float = 0.0
+var _frame_texture_cache: Dictionary = {}
 var _layer_list: VBoxContainer
+var _layer_name_edit: LineEdit
+var _layer_opacity_spinbox: SpinBox
+var _layer_blend_option: OptionButton
+var _updating_layer_properties: bool = false
+var _layer_name_edit_target_id: String = ""
 var _undo_button: Button
 var _redo_button: Button
+var _add_frame_button: Button
+var _add_layer_button: Button
+var _make_unique_button: Button
+var _export_button: Button
+var _project_menu_button: MenuButton
+var _color_picker_button: ColorPickerButton
 var _profile_label: Label
+var _project_repository: RefCounted
+var _project_adapter: RefCounted
+var _asset_normalizer: Callable
+var _id_sequence: int = 0
 
 var _tool_buttons: Dictionary = {}
 var _frame_buttons: Dictionary = {}
+var _frame_menu_buttons: Dictionary = {}
 var _layer_buttons: Dictionary = {}
+var _layer_menu_buttons: Dictionary = {}
+var _layer_visibility_buttons: Dictionary = {}
+var _layer_lock_buttons: Dictionary = {}
 var _frame_signature: String = ""
 var _layer_signature: String = ""
 var _last_render_key: String = ""
+var _pending_frame_start_usec: int = 0
+var _last_input_to_frame_post_draw_usec: int = -1
 var _session_changed_callable: Callable
 
 
@@ -58,6 +111,7 @@ func bind(editor_session: RefCounted, command_history: RefCounted) -> bool:
 		session.disconnect("changed", _session_changed_callable)
 	session = editor_session
 	history = command_history
+	_canvas_input.bind(session, history)
 	_session_changed_callable = Callable(self, "_on_session_changed")
 	session.connect("changed", _session_changed_callable)
 	_refresh_ui(true)
@@ -71,12 +125,86 @@ func refresh_document() -> void:
 	_refresh_ui(true)
 
 
+## Injects persistence services at the composition boundary; the editor view never owns legacy normalization.
+func configure_project_persistence(repository: RefCounted, adapter: RefCounted, normalize_asset: Callable) -> bool:
+	if repository == null or adapter == null or not normalize_asset.is_valid():
+		return false
+	_project_repository = repository
+	_project_adapter = adapter
+	_asset_normalizer = normalize_asset
+	_project_menu_button.disabled = false
+	return true
+
+
+func get_default_project_path() -> String:
+	return "user://projects/dankyanz_project.json"
+
+
+## Saves the current ProjectDocument through the injected repository and DTO adapter.
+func save_project_to_path(path: String) -> Dictionary:
+	if session == null or _project_repository == null or _project_adapter == null:
+		return {"ok": false, "error": "Project persistence is not configured."}
+	var project: RefCounted = session.get("project") as RefCounted
+	var result: Dictionary = _project_repository.call("save_project", path, project, _project_adapter)
+	_set_project_status("SAVED", path, result)
+	return result
+
+
+## Loads a fresh project graph and clears history so commands cannot target the replaced document.
+func load_project_from_path(path: String) -> Dictionary:
+	if session == null or _project_repository == null or _project_adapter == null or not _asset_normalizer.is_valid():
+		return {"ok": false, "error": "Project persistence is not configured."}
+	var result: Dictionary = _project_repository.call("load_project", path, _project_adapter, _asset_normalizer)
+	if not bool(result.get("ok", false)):
+		_set_project_status("OPEN FAILED", path, result)
+		return result
+	var loaded_project: RefCounted = result.get("project") as RefCounted
+	_last_render_key = ""
+	_frame_texture_cache.clear()
+	if loaded_project == null or not bool(session.call("bind_project", loaded_project)):
+		result["ok"] = false
+		result["error"] = "Loaded project could not be bound to the editor session."
+		_set_project_status("OPEN FAILED", path, result)
+		return result
+	if history != null:
+		history.call("clear")
+	_canvas_input.bind(session, history)
+	_refresh_ui(false)
+	_set_project_status("OPENED", path, result)
+	document_changed.emit()
+	return result
+
+
 func get_undo_button() -> Button:
 	return _undo_button
 
 
 func get_redo_button() -> Button:
 	return _redo_button
+
+
+func get_add_frame_button() -> Button:
+	return _add_frame_button
+
+
+func get_add_layer_button() -> Button:
+	return _add_layer_button
+
+
+func get_make_unique_button() -> Button:
+	return _make_unique_button
+
+
+func get_export_button() -> Button:
+	return _export_button
+
+
+func get_project_menu_button() -> MenuButton:
+	return _project_menu_button
+
+
+func get_color_picker_button() -> ColorPickerButton:
+	return _color_picker_button
 
 
 func get_tool_button(tool_id: String) -> Button:
@@ -87,8 +215,56 @@ func get_frame_button(frame_id: String) -> Button:
 	return _frame_buttons.get(frame_id) as Button
 
 
+func get_frame_menu_button(frame_id: String) -> MenuButton:
+	return _frame_menu_buttons.get(frame_id) as MenuButton
+
+
+func get_frame_duration_spinbox() -> SpinBox:
+	return _duration_spinbox
+
+
+func get_onion_skin_button() -> Button:
+	return _onion_skin_button
+
+
+func get_play_button() -> Button:
+	return _play_button
+
+
+func get_onion_previous_texture() -> TextureRect:
+	return _onion_previous_texture
+
+
+func get_onion_next_texture() -> TextureRect:
+	return _onion_next_texture
+
+
 func get_layer_button(layer_id: String) -> Button:
 	return _layer_buttons.get(layer_id) as Button
+
+
+func get_layer_menu_button(layer_id: String) -> MenuButton:
+	return _layer_menu_buttons.get(layer_id) as MenuButton
+
+
+func get_layer_visibility_button(layer_id: String) -> Button:
+	return _layer_visibility_buttons.get(layer_id) as Button
+
+
+func get_layer_lock_button(layer_id: String) -> Button:
+	return _layer_lock_buttons.get(layer_id) as Button
+
+
+func get_layer_name_edit() -> LineEdit:
+	return _layer_name_edit
+
+
+func get_layer_opacity_spinbox() -> SpinBox:
+	return _layer_opacity_spinbox
+
+
+func get_layer_blend_option() -> OptionButton:
+	return _layer_blend_option
 
 
 func get_workspace() -> BoxContainer:
@@ -97,6 +273,42 @@ func get_workspace() -> BoxContainer:
 
 func get_canvas_panel() -> PanelContainer:
 	return _canvas_panel
+
+
+## Exposes the canvas Control for focused input tests and accessibility tooling.
+func get_canvas_control() -> Control:
+	return _canvas_viewport
+
+
+func get_canvas_texture() -> TextureRect:
+	return _canvas_texture
+
+
+func get_canvas_grid_overlay() -> Control:
+	return _canvas_grid_overlay
+
+
+func get_zoom_in_button() -> Button:
+	return _zoom_in_button
+
+
+func get_zoom_out_button() -> Button:
+	return _zoom_out_button
+
+
+func get_zoom_fit_button() -> Button:
+	return _zoom_fit_button
+
+
+func get_grid_button() -> Button:
+	return _grid_button
+
+
+func get_canvas_input_metrics() -> Dictionary:
+	var metrics: Dictionary = _canvas_input.get_metrics()
+	metrics["input_to_frame_post_draw_usec"] = _last_input_to_frame_post_draw_usec
+	metrics["frame_measurement_pending"] = _pending_frame_start_usec > 0
+	return metrics
 
 
 func get_side_panel() -> PanelContainer:
@@ -161,6 +373,19 @@ func _build_header() -> void:
 	_redo_button = _make_button("Redo", Vector2(68, 44))
 	_redo_button.pressed.connect(_on_redo_pressed)
 	row.add_child(_redo_button)
+	_export_button = _make_button("Export", Vector2(82, 44))
+	_export_button.pressed.connect(_on_export_pressed)
+	row.add_child(_export_button)
+	_project_menu_button = MenuButton.new()
+	_project_menu_button.text = "File"
+	_project_menu_button.custom_minimum_size = Vector2(54, 44)
+	_project_menu_button.focus_mode = Control.FOCUS_ALL
+	_project_menu_button.disabled = true
+	_project_menu_button.get_popup().add_item("Save Project", 1)
+	_project_menu_button.get_popup().add_item("Open Project", 2)
+	_project_menu_button.get_popup().id_pressed.connect(_on_project_menu_item_pressed)
+	ThemeFactory.style_button(_project_menu_button, false, ThemeFactory.ACCENT, 12, 8, 4)
+	row.add_child(_project_menu_button)
 
 
 func _build_toolbar() -> void:
@@ -169,9 +394,16 @@ func _build_toolbar() -> void:
 	ThemeFactory.style_panel(_toolbar_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_toolbar_panel)
 
+	var toolbar_scroll: ScrollContainer = ScrollContainer.new()
+	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_toolbar_panel.add_child(toolbar_scroll)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 5)
-	_toolbar_panel.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar_scroll.add_child(row)
 	for definition in TOOL_DEFINITIONS:
 		var tool_id: String = str(definition["id"])
 		var button: Button = _make_button(str(definition["label"]), Vector2(76, 44))
@@ -179,6 +411,13 @@ func _build_toolbar() -> void:
 		button.pressed.connect(_on_tool_pressed.bind(tool_id))
 		row.add_child(button)
 		_tool_buttons[tool_id] = button
+	_color_picker_button = ColorPickerButton.new()
+	_color_picker_button.color = Color("#ffffff")
+	_color_picker_button.custom_minimum_size = Vector2(48, 44)
+	_color_picker_button.tooltip_text = "Active drawing color"
+	_color_picker_button.focus_mode = Control.FOCUS_ALL
+	_color_picker_button.color_changed.connect(_on_color_picker_changed)
+	row.add_child(_color_picker_button)
 
 
 func _build_workspace() -> void:
@@ -195,23 +434,67 @@ func _build_workspace() -> void:
 	ThemeFactory.style_panel(_canvas_panel, ThemeFactory.BG_INPUT, ThemeFactory.BORDER_BRIGHT)
 	_workspace.add_child(_canvas_panel)
 
-	var canvas_center: CenterContainer = CenterContainer.new()
-	canvas_center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_canvas_panel.add_child(canvas_center)
+	var canvas_column: VBoxContainer = VBoxContainer.new()
+	canvas_column.add_theme_constant_override("separation", 4)
+	_canvas_panel.add_child(canvas_column)
+	var canvas_heading: HBoxContainer = HBoxContainer.new()
+	canvas_heading.add_theme_constant_override("separation", 4)
+	canvas_column.add_child(canvas_heading)
+	var canvas_title: Label = ThemeFactory.make_label("CANVAS", 12, ThemeFactory.TEXT_DIM)
+	canvas_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	canvas_heading.add_child(canvas_title)
+	_zoom_out_button = _make_button("−", Vector2(40, 40))
+	_zoom_out_button.tooltip_text = "Zoom out"
+	_zoom_out_button.pressed.connect(_on_zoom_out_pressed)
+	canvas_heading.add_child(_zoom_out_button)
+	_zoom_label = ThemeFactory.make_label("100%", 11, ThemeFactory.TEXT_DIM)
+	_zoom_label.custom_minimum_size = Vector2(44, 40)
+	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	canvas_heading.add_child(_zoom_label)
+	_zoom_in_button = _make_button("+", Vector2(40, 40))
+	_zoom_in_button.tooltip_text = "Zoom in"
+	_zoom_in_button.pressed.connect(_on_zoom_in_pressed)
+	canvas_heading.add_child(_zoom_in_button)
+	_zoom_fit_button = _make_button("Fit", Vector2(44, 40))
+	_zoom_fit_button.tooltip_text = "Fit canvas and reset pan"
+	_zoom_fit_button.pressed.connect(_on_zoom_fit_pressed)
+	canvas_heading.add_child(_zoom_fit_button)
+	_grid_button = _make_button("Grid", Vector2(48, 40))
+	_grid_button.toggle_mode = true
+	_grid_button.tooltip_text = "Show pixel grid at high zoom"
+	_grid_button.pressed.connect(_on_grid_pressed)
+	canvas_heading.add_child(_grid_button)
+
+	_canvas_viewport = Control.new()
+	_canvas_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_canvas_viewport.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_canvas_viewport.clip_contents = true
+	_canvas_viewport.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas_viewport.gui_input.connect(_on_canvas_gui_input)
+	_canvas_viewport.resized.connect(_apply_canvas_transform)
+	canvas_column.add_child(_canvas_viewport)
+
+	_onion_previous_texture = _make_onion_texture(Color(1.0, 0.25, 0.25, 0.28))
+	_canvas_viewport.add_child(_onion_previous_texture)
+	_onion_next_texture = _make_onion_texture(Color(0.25, 0.55, 1.0, 0.28))
+	_canvas_viewport.add_child(_onion_next_texture)
 	_canvas_texture = TextureRect.new()
 	_canvas_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_canvas_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_canvas_texture.stretch_mode = TextureRect.STRETCH_SCALE
 	_canvas_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_canvas_texture.custom_minimum_size = Vector2(128, 128)
-	_canvas_texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_canvas_texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	canvas_center.add_child(_canvas_texture)
+	_canvas_viewport.add_child(_canvas_texture)
+	_canvas_grid_overlay = CanvasGridOverlayScript.new()
+	_canvas_grid_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_viewport.add_child(_canvas_grid_overlay)
+	_canvas_input.stroke_committed.connect(_on_canvas_stroke_committed)
 	_canvas_placeholder = ThemeFactory.make_label("CREATE OR OPEN A SHIP", 14, ThemeFactory.TEXT_MUTED)
+	_canvas_placeholder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_canvas_placeholder.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	canvas_center.add_child(_canvas_placeholder)
+	_canvas_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_viewport.add_child(_canvas_placeholder)
 
 	_side_panel = PanelContainer.new()
 	_side_panel.custom_minimum_size = Vector2(224, 180)
@@ -222,11 +505,23 @@ func _build_workspace() -> void:
 	var side_column: VBoxContainer = VBoxContainer.new()
 	side_column.add_theme_constant_override("separation", 6)
 	_side_panel.add_child(side_column)
+	var layer_heading: HBoxContainer = HBoxContainer.new()
+	layer_heading.add_theme_constant_override("separation", 4)
+	side_column.add_child(layer_heading)
 	var side_title: Label = ThemeFactory.make_label("LAYERS", 12, ThemeFactory.TEXT_DIM)
-	side_column.add_child(side_title)
+	side_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_heading.add_child(side_title)
+	_add_layer_button = _make_button("+ Layer", Vector2(76, 44))
+	_add_layer_button.pressed.connect(_on_add_layer_pressed)
+	layer_heading.add_child(_add_layer_button)
+	_make_unique_button = _make_button("Unique", Vector2(68, 44))
+	_make_unique_button.tooltip_text = "Make selected cel unique"
+	_make_unique_button.pressed.connect(_on_make_unique_pressed)
+	layer_heading.add_child(_make_unique_button)
 	var layer_scroll: ScrollContainer = ScrollContainer.new()
 	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layer_scroll.custom_minimum_size = Vector2(0, 84)
 	layer_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	layer_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	side_column.add_child(layer_scroll)
@@ -234,6 +529,60 @@ func _build_workspace() -> void:
 	_layer_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_layer_list.add_theme_constant_override("separation", 4)
 	layer_scroll.add_child(_layer_list)
+
+	var inspector_separator: HSeparator = HSeparator.new()
+	side_column.add_child(inspector_separator)
+	var inspector_column: VBoxContainer = VBoxContainer.new()
+	inspector_column.add_theme_constant_override("separation", 4)
+	side_column.add_child(inspector_column)
+	var inspector_title: Label = ThemeFactory.make_label("LAYER PROPERTIES", 11, ThemeFactory.TEXT_DIM)
+	inspector_column.add_child(inspector_title)
+	var name_label: Label = ThemeFactory.make_label("NAME", 10, ThemeFactory.TEXT_MUTED)
+	inspector_column.add_child(name_label)
+	_layer_name_edit = LineEdit.new()
+	_layer_name_edit.placeholder_text = "Layer name"
+	_layer_name_edit.max_length = 48
+	_layer_name_edit.focus_mode = Control.FOCUS_ALL
+	_layer_name_edit.custom_minimum_size = Vector2(0, 40)
+	_layer_name_edit.text_submitted.connect(_on_layer_name_submitted)
+	_layer_name_edit.focus_entered.connect(_on_layer_name_focus_entered)
+	_layer_name_edit.focus_exited.connect(_on_layer_name_focus_exited)
+	inspector_column.add_child(_layer_name_edit)
+	var opacity_row: HBoxContainer = HBoxContainer.new()
+	opacity_row.add_theme_constant_override("separation", 6)
+	inspector_column.add_child(opacity_row)
+	var opacity_label: Label = ThemeFactory.make_label("OPACITY", 10, ThemeFactory.TEXT_MUTED)
+	opacity_label.custom_minimum_size = Vector2(54, 40)
+	opacity_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	opacity_row.add_child(opacity_label)
+	_layer_opacity_spinbox = SpinBox.new()
+	_layer_opacity_spinbox.min_value = 0.0
+	_layer_opacity_spinbox.max_value = 100.0
+	_layer_opacity_spinbox.step = 5.0
+	_layer_opacity_spinbox.value = 100.0
+	_layer_opacity_spinbox.format = "%d%%"
+	_layer_opacity_spinbox.select_all_on_focus = true
+	_layer_opacity_spinbox.focus_mode = Control.FOCUS_ALL
+	_layer_opacity_spinbox.custom_minimum_size = Vector2(0, 40)
+	_layer_opacity_spinbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_opacity_spinbox.value_changed.connect(_on_layer_opacity_changed)
+	opacity_row.add_child(_layer_opacity_spinbox)
+	var blend_row: HBoxContainer = HBoxContainer.new()
+	blend_row.add_theme_constant_override("separation", 6)
+	inspector_column.add_child(blend_row)
+	var blend_label: Label = ThemeFactory.make_label("BLEND", 10, ThemeFactory.TEXT_MUTED)
+	blend_label.custom_minimum_size = Vector2(54, 40)
+	blend_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	blend_row.add_child(blend_label)
+	_layer_blend_option = OptionButton.new()
+	_layer_blend_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_layer_blend_option.custom_minimum_size = Vector2(0, 40)
+	for blend_mode in ["normal", "multiply", "screen", "add"]:
+		var option_index: int = _layer_blend_option.item_count
+		_layer_blend_option.add_item(blend_mode.capitalize())
+		_layer_blend_option.set_item_metadata(option_index, blend_mode)
+	_layer_blend_option.item_selected.connect(_on_layer_blend_mode_selected)
+	blend_row.add_child(_layer_blend_option)
 
 
 func _build_timeline() -> void:
@@ -246,12 +595,36 @@ func _build_timeline() -> void:
 	column.add_theme_constant_override("separation", 5)
 	_timeline_panel.add_child(column)
 	var heading: HBoxContainer = HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 4)
 	column.add_child(heading)
-	heading.add_child(ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM))
+	_timeline_title_label = ThemeFactory.make_label("TIMELINE / FRAMES", 12, ThemeFactory.TEXT_DIM)
+	heading.add_child(_timeline_title_label)
 	_status_label = ThemeFactory.make_label("No project", 11, ThemeFactory.TEXT_MUTED)
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	heading.add_child(_status_label)
+	_duration_spinbox = SpinBox.new()
+	_duration_spinbox.min_value = 1.0
+	_duration_spinbox.max_value = 24.0
+	_duration_spinbox.step = 1.0
+	_duration_spinbox.value = 1.0
+	_duration_spinbox.focus_mode = Control.FOCUS_ALL
+	_duration_spinbox.custom_minimum_size = Vector2(76, 44)
+	_duration_spinbox.tooltip_text = "Selected frame duration in ticks"
+	_duration_spinbox.value_changed.connect(_on_frame_duration_changed)
+	heading.add_child(_duration_spinbox)
+	_onion_skin_button = _make_button("Onion", Vector2(60, 44))
+	_onion_skin_button.toggle_mode = true
+	_onion_skin_button.tooltip_text = "Show adjacent frames as editing guides"
+	_onion_skin_button.pressed.connect(_on_onion_skin_pressed)
+	heading.add_child(_onion_skin_button)
+	_play_button = _make_button("Play", Vector2(56, 44))
+	_play_button.toggle_mode = true
+	_play_button.pressed.connect(_on_play_pressed)
+	heading.add_child(_play_button)
+	_add_frame_button = _make_button("+ Frame", Vector2(92, 44))
+	_add_frame_button.pressed.connect(_on_add_frame_pressed)
+	heading.add_child(_add_frame_button)
 
 	var frame_scroll: ScrollContainer = ScrollContainer.new()
 	frame_scroll.custom_minimum_size = Vector2(0, 92)
@@ -280,6 +653,26 @@ func _apply_responsive_layout() -> void:
 	if _workspace == null:
 		return
 	var portrait: bool = size.y > size.x
+	var compact_header: bool = size.x < 520.0
+	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
+	_status_label.visible = not compact_header
+	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
+	_onion_skin_button.custom_minimum_size = Vector2(50 if compact_header else 60, 44)
+	_play_button.custom_minimum_size = Vector2(48 if compact_header else 56, 44)
+	_add_frame_button.custom_minimum_size = Vector2(76 if compact_header else 92, 44)
+	_undo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
+	_redo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
+	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
+	_project_menu_button.custom_minimum_size = Vector2(50 if compact_header else 54, 44)
+	_zoom_out_button.custom_minimum_size = Vector2(32 if compact_header else 40, 40)
+	_zoom_in_button.custom_minimum_size = Vector2(32 if compact_header else 40, 40)
+	_zoom_label.custom_minimum_size = Vector2(36 if compact_header else 44, 40)
+	_zoom_fit_button.custom_minimum_size = Vector2(38 if compact_header else 44, 40)
+	_grid_button.custom_minimum_size = Vector2(44 if compact_header else 48, 40)
+	for tool_button_variant in _tool_buttons.values():
+		var tool_button: Button = tool_button_variant as Button
+		tool_button.custom_minimum_size = Vector2(64 if compact_header else 76, 44)
+	_color_picker_button.custom_minimum_size = Vector2(44 if compact_header else 48, 44)
 	_workspace.vertical = portrait
 	if portrait:
 		_side_panel.custom_minimum_size = Vector2(0, 208)
@@ -296,21 +689,68 @@ func _apply_responsive_layout() -> void:
 
 
 func _on_session_changed() -> void:
+	if session != null and not bool(session.get("is_playing")):
+		_playback_elapsed_seconds = 0.0
+		_playback_cycle_duration = 0.0
 	_refresh_ui(false)
 
 
 func _refresh_ui(force_canvas: bool) -> void:
 	if session == null:
 		return
+	if force_canvas:
+		_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null:
 		return
-	_profile_label.text = "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
+	_profile_label.text = "DANKYANZ" if size.x < 520.0 else "DANKYANZ / %s" % str(session.get("active_profile_id")).to_upper()
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
-	_update_button_selection()
+	_update_button_selection(asset)
+	var active_frame_index: int = int(session.call("get_active_frame_index"))
+	var active_layer_id: String = str(session.get("active_layer_id"))
+	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
+	var active_layer_index: int = int(asset.call("get_layer_index", active_layer_id))
+	var active_layer: Object = null
+	if active_layer_index >= 0:
+		active_layer = (asset.get("layers") as Array)[active_layer_index] as Object
+	var has_active_layer: bool = active_layer != null
+	_layer_name_edit.editable = has_active_layer
+	_layer_opacity_spinbox.editable = has_active_layer
+	_layer_blend_option.disabled = not has_active_layer
+	_updating_layer_properties = true
+	if has_active_layer:
+		if not _layer_name_edit.has_focus():
+			_layer_name_edit.text = str(active_layer.get("name"))
+		_layer_opacity_spinbox.set_value_no_signal(roundi(float(active_layer.get("opacity")) * 100.0))
+		var selected_blend_index: int = 0
+		for blend_index in range(_layer_blend_option.item_count):
+			if str(_layer_blend_option.get_item_metadata(blend_index)) == str(active_layer.get("blend_mode")):
+				selected_blend_index = blend_index
+				break
+		_layer_blend_option.select(selected_blend_index)
+	else:
+		if not _layer_name_edit.has_focus():
+			_layer_name_edit.text = ""
+		_layer_opacity_spinbox.set_value_no_signal(0.0)
+		_layer_blend_option.select(0)
+	_updating_layer_properties = false
+	_updating_duration_spin = true
+	_duration_spinbox.value = float(asset.call("get_frame_duration", str(session.get("active_frame_id"))))
+	_updating_duration_spin = false
+	var active_color: Color = Color(str(session.get("active_color")))
+	if _color_picker_button.color != active_color:
+		_color_picker_button.color = active_color
 	_undo_button.disabled = history == null or not bool(history.call("can_undo"))
 	_redo_button.disabled = history == null or not bool(history.call("can_redo"))
+	var is_playing: bool = bool(session.get("is_playing"))
+	_play_button.button_pressed = is_playing
+	_play_button.text = "Pause" if is_playing else "Play"
+	_play_button.disabled = (asset.get("frames") as Array).size() <= 1
+	_onion_skin_button.disabled = (asset.get("frames") as Array).size() <= 1
+	_onion_skin_button.button_pressed = bool(session.get("onion_skin_enabled"))
+	_grid_button.button_pressed = bool(session.get("grid_enabled"))
+	_zoom_label.text = "%d%%" % roundi(float(session.get("zoom")) * 100.0)
 	_status_label.text = "%d × %d  ·  %d FPS" % [
 		int(asset.get("width")),
 		int(asset.get("height")),
@@ -323,6 +763,8 @@ func _refresh_ui(force_canvas: bool) -> void:
 	if force_canvas or render_key != _last_render_key:
 		_last_render_key = render_key
 		_render_active_frame(asset)
+	_render_onion_skin(asset)
+	_apply_canvas_transform()
 	queue_redraw()
 
 
@@ -335,17 +777,31 @@ func _ensure_frame_buttons(asset: RefCounted) -> void:
 	if signature == _frame_signature:
 		return
 	_frame_signature = signature
+	_frame_texture_cache.clear()
 	for child in _frame_row.get_children():
 		child.queue_free()
 	_frame_buttons.clear()
+	_frame_menu_buttons.clear()
 	for index in range(frames.size()):
 		var frame_id: String = ids[index]
+		var frame_row: HBoxContainer = HBoxContainer.new()
+		frame_row.add_theme_constant_override("separation", 2)
+		_frame_row.add_child(frame_row)
 		var button: Button = _make_button("F%d" % (index + 1), Vector2(58, 44))
 		button.toggle_mode = true
 		button.tooltip_text = "Select frame %d" % (index + 1)
 		button.pressed.connect(_on_frame_pressed.bind(frame_id))
-		_frame_row.add_child(button)
+		frame_row.add_child(button)
 		_frame_buttons[frame_id] = button
+		var menu_button: MenuButton = _make_menu_button("⋯", Vector2(38, 44))
+		menu_button.get_popup().add_item("Move Earlier", 1)
+		menu_button.get_popup().add_item("Move Later", 2)
+		menu_button.get_popup().add_item("Duplicate Frame", 3)
+		menu_button.get_popup().add_separator()
+		menu_button.get_popup().add_item("Remove Frame", 4)
+		menu_button.get_popup().id_pressed.connect(_on_frame_menu_item_pressed.bind(frame_id))
+		frame_row.add_child(menu_button)
+		_frame_menu_buttons[frame_id] = menu_button
 
 
 func _ensure_layer_buttons(asset: RefCounted) -> void:
@@ -360,19 +816,50 @@ func _ensure_layer_buttons(asset: RefCounted) -> void:
 	for child in _layer_list.get_children():
 		child.queue_free()
 	_layer_buttons.clear()
+	_layer_menu_buttons.clear()
+	_layer_visibility_buttons.clear()
+	_layer_lock_buttons.clear()
 	for layer in layers:
 		var layer_id: String = str((layer as Object).get("id"))
+		var layer_row: HBoxContainer = HBoxContainer.new()
+		layer_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		layer_row.add_theme_constant_override("separation", 4)
+		_layer_list.add_child(layer_row)
 		var button: Button = _make_button(str((layer as Object).get("name")), Vector2(0, 44))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.toggle_mode = true
 		button.pressed.connect(_on_layer_pressed.bind(layer_id))
-		_layer_list.add_child(button)
+		layer_row.add_child(button)
 		_layer_buttons[layer_id] = button
+		var visibility_button: Button = _make_button("Vis", Vector2(44, 44))
+		visibility_button.toggle_mode = true
+		visibility_button.tooltip_text = "Toggle layer visibility"
+		visibility_button.pressed.connect(_on_layer_flag_pressed.bind(layer_id, "visible"))
+		layer_row.add_child(visibility_button)
+		_layer_visibility_buttons[layer_id] = visibility_button
+		var lock_button: Button = _make_button("Edit", Vector2(48, 44))
+		lock_button.toggle_mode = true
+		lock_button.tooltip_text = "Toggle layer edit lock"
+		lock_button.pressed.connect(_on_layer_flag_pressed.bind(layer_id, "locked"))
+		layer_row.add_child(lock_button)
+		_layer_lock_buttons[layer_id] = lock_button
+		var menu_button: MenuButton = _make_menu_button("⋯", Vector2(38, 44))
+		menu_button.get_popup().add_item("Move Up", 1)
+		menu_button.get_popup().add_item("Move Down", 2)
+		menu_button.get_popup().add_separator()
+		menu_button.get_popup().add_item("Remove Layer", 3)
+		menu_button.get_popup().id_pressed.connect(_on_layer_menu_item_pressed.bind(layer_id))
+		layer_row.add_child(menu_button)
+		_layer_menu_buttons[layer_id] = menu_button
 
 
-func _update_button_selection() -> void:
+func _update_button_selection(asset: RefCounted) -> void:
 	for frame_id in _frame_buttons.keys():
 		var button: Button = _frame_buttons[frame_id] as Button
+		var frame_index: int = int(asset.call("get_frame_index", str(frame_id)))
+		var duration_ticks: int = int(asset.call("get_frame_duration", str(frame_id)))
+		button.text = "F%d\n%dt" % [frame_index + 1, duration_ticks]
+		button.tooltip_text = "Frame %d · %d ticks" % [frame_index + 1, duration_ticks]
 		var selected: bool = str(session.get("active_frame_id")) == str(frame_id)
 		if button.button_pressed != selected:
 			button.button_pressed = selected
@@ -380,11 +867,42 @@ func _update_button_selection() -> void:
 			button.focus_mode = Control.FOCUS_ALL
 	for layer_id in _layer_buttons.keys():
 		var button: Button = _layer_buttons[layer_id] as Button
+		var layer_index: int = int(asset.call("get_layer_index", str(layer_id)))
+		if layer_index >= 0:
+			var layer: Object = (asset.get("layers") as Array)[layer_index] as Object
+			button.text = str(layer.get("name"))
+			button.tooltip_text = "Layer %d · %s" % [layer_index + 1, str(layer.get("name"))]
 		var selected: bool = str(session.get("active_layer_id")) == str(layer_id)
 		if button.button_pressed != selected:
 			button.button_pressed = selected
 			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
 			button.focus_mode = Control.FOCUS_ALL
+	for frame_id in _frame_menu_buttons.keys():
+		var frame_index: int = int(asset.call("get_frame_index", str(frame_id)))
+		var popup: PopupMenu = (_frame_menu_buttons[frame_id] as MenuButton).get_popup()
+		popup.set_item_disabled(0, frame_index <= 0)
+		popup.set_item_disabled(1, frame_index >= (asset.get("frames") as Array).size() - 1)
+		popup.set_item_disabled(4, (asset.get("frames") as Array).size() <= 1)
+	for layer in (asset.get("layers") as Array):
+		var layer_id: String = str((layer as Object).get("id"))
+		var visibility_button: Button = _layer_visibility_buttons.get(layer_id) as Button
+		var is_visible: bool = bool((layer as Object).get("visible"))
+		if visibility_button != null:
+			visibility_button.button_pressed = is_visible
+			visibility_button.text = "Vis" if is_visible else "Off"
+			ThemeFactory.style_button(visibility_button, is_visible, ThemeFactory.ACCENT, 11, 6, 4)
+		var lock_button: Button = _layer_lock_buttons.get(layer_id) as Button
+		var is_locked: bool = bool((layer as Object).get("locked"))
+		if lock_button != null:
+			lock_button.button_pressed = is_locked
+			lock_button.text = "Lock" if is_locked else "Edit"
+			ThemeFactory.style_button(lock_button, is_locked, ThemeFactory.ACCENT, 11, 6, 4)
+		var layer_menu: MenuButton = _layer_menu_buttons.get(layer_id) as MenuButton
+		if layer_menu != null:
+			var layer_index: int = int(asset.call("get_layer_index", layer_id))
+			layer_menu.get_popup().set_item_disabled(0, layer_index <= 0)
+			layer_menu.get_popup().set_item_disabled(1, layer_index >= (asset.get("layers") as Array).size() - 1)
+			layer_menu.get_popup().set_item_disabled(3, (asset.get("layers") as Array).size() <= 1)
 	for tool_id in _tool_buttons.keys():
 		var button: Button = _tool_buttons[tool_id] as Button
 		var selected: bool = str(session.get("active_tool")) == str(tool_id)
@@ -396,31 +914,200 @@ func _update_button_selection() -> void:
 
 func _render_active_frame(asset: RefCounted) -> void:
 	var frame_index: int = int(session.call("get_active_frame_index"))
-	if frame_index < 0:
+	var texture: Texture2D = _get_frame_texture(asset, frame_index)
+	if texture == null:
 		_canvas_texture.texture = null
 		_canvas_placeholder.visible = true
 		return
-	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
-	if image == null:
-		_canvas_texture.texture = null
-		_canvas_placeholder.visible = true
-		return
-	_canvas_texture.texture = ImageTexture.create_from_image(image)
+	_canvas_texture.texture = texture
+	_canvas_texture.visible = true
 	_canvas_placeholder.visible = false
 
 
-func _on_undo_pressed() -> void:
+## Reuses frame textures during playback and onion-skin updates; force refresh clears this cache.
+func _get_frame_texture(asset: RefCounted, frame_index: int) -> Texture2D:
+	var frames: Array = asset.get("frames")
+	if frame_index < 0 or frame_index >= frames.size():
+		return null
+	var frame_id: String = str((frames[frame_index] as Object).get("id"))
+	var cache_key: String = "%s|%s" % [str(session.get("active_profile_id")), frame_id]
+	if _frame_texture_cache.has(cache_key):
+		return _frame_texture_cache[cache_key] as Texture2D
+	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
+	if image == null:
+		return null
+	var texture: Texture2D = ImageTexture.create_from_image(image)
+	_frame_texture_cache[cache_key] = texture
+	return texture
+
+
+func _render_onion_skin(asset: RefCounted) -> void:
+	var frames: Array = asset.get("frames")
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	var enabled: bool = bool(session.get("onion_skin_enabled"))
+	var previous_texture: Texture2D = _get_frame_texture(asset, frame_index - 1) if enabled and frame_index > 0 else null
+	var next_texture: Texture2D = _get_frame_texture(asset, frame_index + 1) if enabled and frame_index >= 0 and frame_index + 1 < frames.size() else null
+	_onion_previous_texture.texture = previous_texture
+	_onion_previous_texture.visible = previous_texture != null
+	_onion_next_texture.texture = next_texture
+	_onion_next_texture.visible = next_texture != null
+
+
+func _make_onion_texture(tint: Color) -> TextureRect:
+	var texture: TextureRect = TextureRect.new()
+	texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture.custom_minimum_size = Vector2.ZERO
+	texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture.modulate = tint
+	texture.visible = false
+	return texture
+
+
+func _process(delta: float) -> void:
+	if session == null or not bool(session.get("is_playing")):
+		return
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
-	if history != null and asset != null and bool(history.call("undo", asset)):
-		_refresh_ui(true)
+	if asset == null:
+		_stop_playback()
+		return
+	var frames: Array = asset.get("frames")
+	var fps: int = int(asset.get("fps"))
+	if frames.size() <= 1 or fps <= 0:
+		_stop_playback()
+		return
+	if _playback_cycle_duration <= 0.0:
+		_playback_cycle_duration = _calculate_playback_cycle_duration(asset)
+	if _playback_cycle_duration <= 0.0:
+		_stop_playback()
+		return
+	_playback_elapsed_seconds += maxf(delta, 0.0)
+	if _playback_elapsed_seconds >= _playback_cycle_duration:
+		_playback_elapsed_seconds = fposmod(_playback_elapsed_seconds, _playback_cycle_duration)
+	var steps: int = 0
+	while steps < frames.size():
+		var frame_index: int = int(session.call("get_active_frame_index"))
+		if frame_index < 0:
+			_stop_playback()
+			return
+		var duration_seconds: float = float((frames[frame_index] as Object).get("duration_ticks")) / float(fps)
+		if _playback_elapsed_seconds < duration_seconds:
+			break
+		_playback_elapsed_seconds -= duration_seconds
+		session.call("step_frame", 1)
+		steps += 1
+
+
+func _calculate_playback_cycle_duration(asset: RefCounted) -> float:
+	var frames: Array = asset.get("frames")
+	var fps: int = int(asset.get("fps"))
+	if fps <= 0:
+		return 0.0
+	var total_seconds: float = 0.0
+	for frame in frames:
+		total_seconds += float((frame as Object).get("duration_ticks")) / float(fps)
+	return total_seconds
+
+
+func _stop_playback() -> void:
+	_playback_elapsed_seconds = 0.0
+	_playback_cycle_duration = 0.0
+	if session != null and bool(session.get("is_playing")):
+		session.call("set_playing", false)
+	elif _play_button != null:
+		_play_button.button_pressed = false
+		_play_button.text = "Play"
+
+
+func _on_play_pressed() -> void:
+	if session == null:
+		return
+	var should_play: bool = _play_button.button_pressed
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if not should_play or asset == null or (asset.get("frames") as Array).size() <= 1:
+		_stop_playback()
+		return
+	_playback_elapsed_seconds = 0.0
+	_playback_cycle_duration = _calculate_playback_cycle_duration(asset)
+	if _playback_cycle_duration <= 0.0:
+		_stop_playback()
+		return
+	session.call("set_playing", true)
+
+
+func _on_onion_skin_pressed() -> void:
+	if session != null:
+		session.call("set_onion_skin_enabled", _onion_skin_button.button_pressed)
+
+
+func _on_undo_pressed() -> void:
+	_stop_playback()
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if history == null or asset == null:
+		return
+	var pending_command: RefCounted = history.call("get_undo_command") as RefCounted
+	var should_render: bool = _command_affects_rendering(pending_command)
+	if bool(history.call("undo", asset)):
+		if should_render:
+			_frame_texture_cache.clear()
+			_last_render_key = ""
+		_reconcile_session_selection(asset)
+		_refresh_ui(false)
 		document_changed.emit()
 
 
 func _on_redo_pressed() -> void:
+	_stop_playback()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
-	if history != null and asset != null and bool(history.call("redo", asset)):
-		_refresh_ui(true)
+	if history == null or asset == null:
+		return
+	var pending_command: RefCounted = history.call("get_redo_command") as RefCounted
+	var should_render: bool = _command_affects_rendering(pending_command)
+	if bool(history.call("redo", asset)):
+		if should_render:
+			_frame_texture_cache.clear()
+			_last_render_key = ""
+		_reconcile_session_selection(asset)
+		_refresh_ui(false)
 		document_changed.emit()
+
+
+func _command_affects_rendering(command: RefCounted) -> bool:
+	if command == null:
+		return true
+	if command.has_method("affects_rendering"):
+		return bool(command.call("affects_rendering"))
+	return true
+
+
+## Timeline undo can remove the selected frame/layer; restore a valid selection before drawing.
+func _reconcile_session_selection(asset: RefCounted) -> bool:
+	var selection_changed: bool = false
+	var frames: Array = asset.get("frames")
+	var active_frame_id: String = str(session.get("active_frame_id"))
+	var frame_exists: bool = false
+	for frame in frames:
+		if str((frame as Object).get("id")) == active_frame_id:
+			frame_exists = true
+			break
+	if not frame_exists and not frames.is_empty():
+		session.call("select_frame", str((frames[0] as Object).get("id")))
+		selection_changed = true
+
+	var layers: Array = asset.get("layers")
+	var active_layer_id: String = str(session.get("active_layer_id"))
+	var layer_exists: bool = false
+	for layer in layers:
+		if str((layer as Object).get("id")) == active_layer_id:
+			layer_exists = true
+			break
+	if not layer_exists and not layers.is_empty():
+		session.call("select_layer", str((layers[0] as Object).get("id")))
+		selection_changed = true
+	return selection_changed
 
 
 func _on_tool_pressed(tool_id: String) -> void:
@@ -433,3 +1120,521 @@ func _on_frame_pressed(frame_id: String) -> void:
 
 func _on_layer_pressed(layer_id: String) -> void:
 	session.call("select_layer", layer_id)
+
+
+
+func _on_canvas_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_at_position(mouse_button.position, 1.25)
+			_canvas_viewport.accept_event()
+			return
+		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_at_position(mouse_button.position, 0.8)
+			_canvas_viewport.accept_event()
+			return
+	if _canvas_input.handle_input(event, _canvas_viewport):
+		_canvas_viewport.accept_event()
+
+
+func _apply_canvas_transform() -> void:
+	if _canvas_viewport == null or _canvas_texture == null or _canvas_grid_overlay == null:
+		return
+	var asset: RefCounted = null
+	var zoom: float = 1.0
+	var pan_offset: Vector2 = Vector2.ZERO
+	var grid_enabled: bool = false
+	if session != null:
+		asset = session.call("get_active_asset") as RefCounted
+		zoom = float(session.get("zoom"))
+		pan_offset = session.get("pan")
+		grid_enabled = bool(session.get("grid_enabled"))
+	var document_width: int = int(asset.get("width")) if asset != null else 8
+	var document_height: int = int(asset.get("height")) if asset != null else 8
+	if document_width <= 0 or document_height <= 0 or _canvas_viewport.size.x <= 0.0 or _canvas_viewport.size.y <= 0.0:
+		return
+	var base_scale: float = minf(
+		_canvas_viewport.size.x / float(document_width),
+		_canvas_viewport.size.y / float(document_height)
+	)
+	var scale_factor: float = base_scale * zoom
+	var rendered_size: Vector2 = Vector2(document_width, document_height) * scale_factor
+	var image_origin: Vector2 = (_canvas_viewport.size - rendered_size) * 0.5 + pan_offset
+	for canvas_item in [_onion_previous_texture, _onion_next_texture, _canvas_texture, _canvas_grid_overlay]:
+		canvas_item.position = image_origin
+		canvas_item.size = rendered_size
+	_canvas_grid_overlay.call("configure", document_width, document_height, scale_factor, grid_enabled)
+
+
+func _zoom_at_position(position: Vector2, factor: float) -> void:
+	if session == null:
+		return
+	var old_zoom: float = float(session.get("zoom"))
+	var next_zoom: float = clampf(old_zoom * factor, 0.25, 16.0)
+	if is_equal_approx(old_zoom, next_zoom):
+		return
+	var pan_offset: Vector2 = session.get("pan")
+	var center: Vector2 = _canvas_viewport.size * 0.5
+	var local_from_center: Vector2 = position - center - pan_offset
+	var next_pan: Vector2 = pan_offset - local_from_center * (next_zoom / old_zoom - 1.0)
+	session.call("set_view", next_zoom, next_pan)
+
+
+func _on_zoom_in_pressed() -> void:
+	if session != null:
+		session.call("set_zoom", float(session.get("zoom")) * 1.25)
+
+
+func _on_zoom_out_pressed() -> void:
+	if session != null:
+		session.call("set_zoom", float(session.get("zoom")) / 1.25)
+
+
+func _on_zoom_fit_pressed() -> void:
+	if session != null:
+		session.call("set_view", 1.0, Vector2.ZERO)
+
+
+func _on_grid_pressed() -> void:
+	if session != null:
+		session.call("set_grid_enabled", _grid_button.button_pressed)
+
+
+func _on_canvas_stroke_committed(_pixel_count: int, _input_callback_usec: int, _command_usec: int) -> void:
+	_refresh_ui(true)
+	var input_metrics: Dictionary = _canvas_input.get_metrics()
+	_pending_frame_start_usec = int(input_metrics.get("stroke_started_usec", 0))
+	if _pending_frame_start_usec > 0 and not RenderingServer.frame_post_draw.is_connected(_on_canvas_frame_post_draw):
+		RenderingServer.frame_post_draw.connect(_on_canvas_frame_post_draw, CONNECT_ONE_SHOT)
+	document_changed.emit()
+
+
+## Measures from pointer-down through the first completed render frame after the canvas refresh.
+## This is a renderer completion proxy, not physical display scan-out/presentation latency.
+func _on_canvas_frame_post_draw() -> void:
+	if _pending_frame_start_usec <= 0:
+		return
+	_last_input_to_frame_post_draw_usec = Time.get_ticks_usec() - _pending_frame_start_usec
+	_pending_frame_start_usec = 0
+
+
+## Global release handling keeps a stroke from remaining active when the pointer leaves the canvas.
+func _input(event: InputEvent) -> void:
+	if not _canvas_input.is_gesture_active():
+		return
+	var is_pointer_release: bool = false
+	if event is InputEventMouseButton:
+		var mouse_button: InputEventMouseButton = event as InputEventMouseButton
+		is_pointer_release = mouse_button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE] and not mouse_button.pressed
+	elif event is InputEventScreenTouch:
+		var screen_touch: InputEventScreenTouch = event as InputEventScreenTouch
+		is_pointer_release = not screen_touch.pressed and screen_touch.index >= 0
+	if is_pointer_release and _canvas_input.handle_input(event, _canvas_viewport):
+		get_viewport().set_input_as_handled()
+
+
+## Keyboard shortcuts are processed only after focused GUI controls get first refusal.
+func _shortcut_input(event: InputEvent) -> void:
+	if handle_shortcut(event):
+		get_viewport().set_input_as_handled()
+
+
+## Public dispatcher keeps the real shortcut path directly testable.
+func handle_shortcut(event: InputEvent) -> bool:
+	if not event is InputEventKey:
+		return false
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo or key_event.alt_pressed or has_text_input_focus():
+		return false
+	var keycode: Key = key_event.keycode
+	var command_modifier: bool = key_event.is_command_or_control_pressed()
+	if command_modifier:
+		if keycode == KEY_Z:
+			if key_event.shift_pressed:
+				_on_redo_pressed()
+			else:
+				_on_undo_pressed()
+			return true
+		if keycode == KEY_Y:
+			_on_redo_pressed()
+			return true
+		return false
+	if key_event.ctrl_pressed or key_event.meta_pressed:
+		return false
+
+	match keycode:
+		KEY_B:
+			_select_tool_shortcut("brush")
+		KEY_E:
+			_select_tool_shortcut("erase")
+		KEY_F:
+			_select_tool_shortcut("fill")
+		KEY_I:
+			_select_tool_shortcut("pick")
+		KEY_H:
+			_select_tool_shortcut("hand")
+		KEY_LEFT:
+			_step_frame_shortcut(-1)
+		KEY_RIGHT:
+			_step_frame_shortcut(1)
+		KEY_SPACE:
+			_toggle_playback_shortcut()
+		KEY_EQUAL, KEY_KP_ADD:
+			_on_zoom_in_pressed()
+		KEY_MINUS, KEY_KP_SUBTRACT:
+			_on_zoom_out_pressed()
+		KEY_0, KEY_KP_0:
+			_on_zoom_fit_pressed()
+		KEY_G:
+			_grid_button.button_pressed = not _grid_button.button_pressed
+			_on_grid_pressed()
+		KEY_O:
+			_onion_skin_button.button_pressed = not _onion_skin_button.button_pressed
+			_on_onion_skin_pressed()
+		_:
+			return false
+	return true
+
+
+func has_text_input_focus() -> bool:
+	var focus_owner: Control = get_viewport().gui_get_focus_owner()
+	return focus_owner is LineEdit or focus_owner is TextEdit or focus_owner is SpinBox
+
+
+func _select_tool_shortcut(tool_id: String) -> void:
+	if session != null:
+		session.call("set_tool", tool_id)
+
+
+func _step_frame_shortcut(direction: int) -> void:
+	if session == null:
+		return
+	_stop_playback()
+	session.call("step_frame", direction)
+
+
+func _toggle_playback_shortcut() -> void:
+	if session == null:
+		return
+	_play_button.button_pressed = not bool(session.get("is_playing"))
+	_on_play_pressed()
+
+
+
+## Creates a blank exposure with independent cel IDs, then selects it as one undoable action.
+func _on_add_frame_pressed() -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var layers: Array = asset.get("layers")
+	if layers.is_empty():
+		return
+	var frame_id: String = _make_document_id(asset, "frame")
+	var content_ids_by_layer: Dictionary = {}
+	for layer in layers:
+		var layer_id: String = str((layer as Object).get("id"))
+		content_ids_by_layer[layer_id] = _make_document_id(asset, "cel")
+	var command: RefCounted = AddFrameCommandScript.new()
+	if not bool(command.call("configure", frame_id, content_ids_by_layer, -1, 1)):
+		return
+	if bool(history.call("execute", command, asset)):
+		session.call("select_frame", frame_id)
+		document_changed.emit()
+
+
+## Adds one persistent layer and creates a separate empty cel for every existing frame.
+func _on_add_layer_pressed() -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var frames: Array = asset.get("frames")
+	var layers: Array = asset.get("layers")
+	if frames.is_empty() or layers.is_empty():
+		return
+	var layer_id: String = _make_document_id(asset, "layer")
+	var content_ids_by_frame: Array[String] = []
+	for _frame in frames:
+		content_ids_by_frame.append(_make_document_id(asset, "cel"))
+	var layer_dto: Dictionary = {
+		"id": layer_id,
+		"name": "Layer %d" % (layers.size() + 1),
+		"visible": true,
+		"locked": false,
+		"opacity": 1.0,
+		"blend_mode": "normal",
+	}
+	var command: RefCounted = AddLayerCommandScript.new()
+	if not bool(command.call("configure", layer_dto, content_ids_by_frame, -1)):
+		return
+	if bool(history.call("execute", command, asset)):
+		session.call("select_layer", layer_id)
+		document_changed.emit()
+
+
+## IDs are stable after creation and unique within the relevant document collection.
+func _make_document_id(asset: RefCounted, prefix: String) -> String:
+	var candidate: String = ""
+	var collision: bool = true
+	while collision:
+		_id_sequence += 1
+		candidate = "%s_%d_%d" % [prefix, Time.get_ticks_usec(), _id_sequence]
+		collision = false
+		match prefix:
+			"frame":
+				for frame in (asset.get("frames") as Array):
+					if str((frame as Object).get("id")) == candidate:
+						collision = true
+						break
+			"layer":
+				for layer in (asset.get("layers") as Array):
+					if str((layer as Object).get("id")) == candidate:
+						collision = true
+						break
+			"cel":
+				collision = (asset.get("cel_contents") as Dictionary).has(candidate)
+	return candidate
+
+
+
+## Exports the selected frame through the same compositor used by the canvas preview.
+func export_active_frame(path: String) -> Error:
+	if session == null or path.is_empty():
+		return ERR_INVALID_PARAMETER
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return ERR_INVALID_PARAMETER
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	if frame_index < 0:
+		return ERR_INVALID_PARAMETER
+	var directory_path: String = path.get_base_dir()
+	if not directory_path.is_empty():
+		var directory_error: Error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory_path))
+		if directory_error != OK and directory_error != ERR_ALREADY_EXISTS:
+			return directory_error
+	var export_error: Error = int(_compositor.call("export_frame_png", path, asset, frame_index))
+	if export_error == OK and _status_label != null:
+		_status_label.text = "EXPORTED · %s" % path.get_file()
+	return export_error
+
+
+func get_default_export_path() -> String:
+	if session == null:
+		return ""
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	if asset == null or frame_index < 0:
+		return ""
+	return "user://editor_v2_exports/%s_frame_%03d.png" % [
+		str(asset.get("id")),
+		frame_index + 1,
+	]
+
+
+func _on_export_pressed() -> void:
+	var export_path: String = get_default_export_path()
+	if export_path.is_empty():
+		return
+	var export_error: Error = export_active_frame(export_path)
+	if export_error != OK and _status_label != null:
+		_status_label.text = "EXPORT FAILED · %d" % int(export_error)
+
+
+
+func _on_project_menu_item_pressed(item_id: int) -> void:
+	var path: String = get_default_project_path()
+	if item_id == 1:
+		save_project_to_path(path)
+	elif item_id == 2:
+		load_project_from_path(path)
+
+
+func _set_project_status(action: String, path: String, result: Dictionary) -> void:
+	if _status_label == null:
+		return
+	if bool(result.get("ok", false)):
+		_status_label.text = "%s · %s" % [action, path.get_file()]
+	else:
+		_status_label.text = "%s · %s" % [action, str(result.get("error", "Unknown error"))]
+
+
+
+func _on_color_picker_changed(color: Color) -> void:
+	if session != null:
+		session.call("set_active_color", "#" + color.to_html(false))
+
+
+
+## Detaches only the selected exposure and records the stable reference change as one command.
+func _on_make_unique_pressed() -> void:
+	_stop_playback()
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	var layer_id: String = str(session.get("active_layer_id"))
+	if int(asset.call("get_cel_reference_count", frame_index, layer_id)) <= 1:
+		return
+	var command: RefCounted = MakeCelUniqueCommandScript.new()
+	if not bool(command.call("configure", frame_index, layer_id, _make_document_id(asset, "cel"))):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
+
+
+
+## Layer flags are document commands; visibility refreshes pixels, lock only refreshes controls.
+func _on_layer_flag_pressed(layer_id: String, flag_name: String) -> void:
+	_stop_playback()
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var next_value: bool = not bool(asset.call("get_layer_flag", layer_id, flag_name))
+	var command: RefCounted = SetLayerFlagCommandScript.new()
+	if not bool(command.call("configure", layer_id, flag_name, next_value)):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(flag_name == "visible")
+		document_changed.emit()
+
+
+func _on_layer_name_focus_entered() -> void:
+	_layer_name_edit_target_id = str(session.get("active_layer_id")) if session != null else ""
+
+
+func _on_layer_name_submitted(value: String) -> void:
+	if _updating_layer_properties:
+		return
+	_layer_name_edit.text = value.strip_edges()
+	var target_layer_id: String = _layer_name_edit_target_id
+	if target_layer_id.is_empty() and session != null:
+		target_layer_id = str(session.get("active_layer_id"))
+	_commit_layer_property(target_layer_id, "name", _layer_name_edit.text)
+
+
+func _on_layer_name_focus_exited() -> void:
+	if _updating_layer_properties:
+		return
+	var target_layer_id: String = _layer_name_edit_target_id
+	if target_layer_id.is_empty() and session != null:
+		target_layer_id = str(session.get("active_layer_id"))
+	_commit_layer_property(target_layer_id, "name", _layer_name_edit.text.strip_edges())
+	_layer_name_edit_target_id = ""
+
+
+func _on_layer_opacity_changed(value: float) -> void:
+	if _updating_layer_properties or session == null:
+		return
+	_commit_layer_property(str(session.get("active_layer_id")), "opacity", value / 100.0)
+
+
+func _on_layer_blend_mode_selected(index: int) -> void:
+	if _updating_layer_properties or session == null or index < 0 or index >= _layer_blend_option.item_count:
+		return
+	var blend_mode: String = str(_layer_blend_option.get_item_metadata(index))
+	_commit_layer_property(str(session.get("active_layer_id")), "blend_mode", blend_mode)
+
+
+## Name changes refresh only labels; opacity and blend mode invalidate the pixel compositor cache.
+func _commit_layer_property(target_layer_id: String, property_name: String, value: Variant) -> void:
+	if target_layer_id.is_empty() or session == null or history == null:
+		return
+	_stop_playback()
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var command: RefCounted = SetLayerPropertyCommandScript.new()
+	if not bool(command.call("configure", target_layer_id, property_name, value)):
+		_refresh_ui(false)
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(property_name in ["opacity", "blend_mode"])
+		document_changed.emit()
+	else:
+		_refresh_ui(false)
+
+
+
+func _make_menu_button(label: String, minimum_size: Vector2) -> MenuButton:
+	var button: MenuButton = MenuButton.new()
+	button.text = label
+	button.custom_minimum_size = minimum_size
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	button.focus_mode = Control.FOCUS_ALL
+	ThemeFactory.style_button(button, false, ThemeFactory.ACCENT, 12, 6, 4)
+	return button
+
+
+func _on_frame_menu_item_pressed(item_id: int, frame_id: String) -> void:
+	_stop_playback()
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null or history == null:
+		return
+	var frame_index: int = int(asset.call("get_frame_index", frame_id))
+	if item_id == 1 or item_id == 2:
+		var target_index: int = frame_index + (-1 if item_id == 1 else 1)
+		var command: RefCounted = MoveFrameCommandScript.new()
+		if bool(command.call("configure", frame_id, target_index)) and bool(history.call("execute", command, asset)):
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 3:
+		var duplicate_id: String = _make_document_id(asset, "frame")
+		var command: RefCounted = DuplicateFrameCommandScript.new()
+		if bool(command.call("configure", frame_id, duplicate_id, frame_index + 1)) and bool(history.call("execute", command, asset)):
+			session.call("select_frame", duplicate_id)
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 4:
+		var command: RefCounted = RemoveFrameCommandScript.new()
+		if bool(command.call("configure", frame_id)) and bool(history.call("execute", command, asset)):
+			_reconcile_session_selection(asset)
+			_refresh_ui(false)
+			document_changed.emit()
+
+
+func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
+	_stop_playback()
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null or history == null:
+		return
+	var layer_index: int = int(asset.call("get_layer_index", layer_id))
+	if item_id == 1 or item_id == 2:
+		var target_index: int = layer_index + (-1 if item_id == 1 else 1)
+		var command: RefCounted = MoveLayerCommandScript.new()
+		if bool(command.call("configure", layer_id, target_index)) and bool(history.call("execute", command, asset)):
+			_last_render_key = ""
+			_frame_texture_cache.clear()
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 3:
+		var command: RefCounted = RemoveLayerCommandScript.new()
+		if bool(command.call("configure", layer_id)) and bool(history.call("execute", command, asset)):
+			_reconcile_session_selection(asset)
+			_last_render_key = ""
+			_frame_texture_cache.clear()
+			_refresh_ui(false)
+			document_changed.emit()
+
+
+
+func _on_frame_duration_changed(value: float) -> void:
+	if _updating_duration_spin or session == null or history == null:
+		return
+	_stop_playback()
+	var frame_id: String = str(session.get("active_frame_id"))
+	var command: RefCounted = SetFrameDurationCommandScript.new()
+	if not bool(command.call("configure", frame_id, int(value))):
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset != null and bool(history.call("execute", command, asset)):
+		_refresh_ui(false)
+		document_changed.emit()

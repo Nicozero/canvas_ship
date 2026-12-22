@@ -9,9 +9,12 @@ var active_frame_id: String = ""
 var active_layer_id: String = ""
 var selected_instance_id: String = ""
 var active_tool: String = "brush"
+var active_color: String = "#ffffff"
 var zoom: float = 1.0
 var pan: Vector2 = Vector2.ZERO
 var is_playing: bool = false
+var onion_skin_enabled: bool = false
+var grid_enabled: bool = false
 var gesture_owner: String = ""
 
 
@@ -25,9 +28,12 @@ func bind_project(next_project: RefCounted) -> bool:
 	active_profile_id = str(project.get("active_profile_id"))
 	_reset_profile_selection()
 	active_tool = "brush"
+	active_color = "#ffffff"
 	zoom = 1.0
 	pan = Vector2.ZERO
 	is_playing = false
+	onion_skin_enabled = false
+	grid_enabled = false
 	gesture_owner = ""
 	selected_instance_id = ""
 	changed.emit()
@@ -46,6 +52,7 @@ func select_profile(profile_id: String) -> bool:
 	if active_profile_id == profile_id:
 		return true
 	active_profile_id = profile_id
+	is_playing = false
 	selected_instance_id = ""
 	_reset_profile_selection()
 	changed.emit()
@@ -58,8 +65,10 @@ func select_frame(frame_id: String) -> bool:
 		return false
 	for frame in (asset.get("frames") as Array):
 		if str((frame as Object).get("id")) == frame_id:
-			active_frame_id = frame_id
-			changed.emit()
+			if active_frame_id != frame_id or is_playing:
+				is_playing = false
+				active_frame_id = frame_id
+				changed.emit()
 			return true
 	return false
 
@@ -70,8 +79,10 @@ func select_layer(layer_id: String) -> bool:
 		return false
 	for layer in (asset.get("layers") as Array):
 		if str((layer as Object).get("id")) == layer_id:
-			active_layer_id = layer_id
-			changed.emit()
+			if active_layer_id != layer_id or is_playing:
+				is_playing = false
+				active_layer_id = layer_id
+				changed.emit()
 			return true
 	return false
 
@@ -95,23 +106,74 @@ func select_instance(instance_id: String) -> bool:
 func set_tool(tool_id: String) -> bool:
 	if tool_id.is_empty():
 		return false
+	if active_tool == tool_id:
+		if is_playing:
+			is_playing = false
+			changed.emit()
+		return true
+	is_playing = false
 	active_tool = tool_id
 	changed.emit()
 	return true
 
 
+## Active color is transient session state; it is not serialized into the project document.
+func set_active_color(hex_color: String) -> bool:
+	if hex_color.is_empty():
+		return false
+	if active_color == hex_color:
+		if is_playing:
+			is_playing = false
+			changed.emit()
+		return true
+	is_playing = false
+	active_color = hex_color
+	changed.emit()
+	return true
+
+
 func set_zoom(value: float) -> void:
-	zoom = clampf(value, 0.25, 16.0)
+	var next_zoom: float = clampf(value, 0.25, 16.0)
+	if is_equal_approx(zoom, next_zoom):
+		return
+	zoom = next_zoom
 	changed.emit()
 
 
 func set_pan(value: Vector2) -> void:
+	if pan.is_equal_approx(value):
+		return
 	pan = value
 	changed.emit()
 
 
+func set_view(next_zoom: float, next_pan: Vector2) -> void:
+	var clamped_zoom: float = clampf(next_zoom, 0.25, 16.0)
+	if is_equal_approx(zoom, clamped_zoom) and pan.is_equal_approx(next_pan):
+		return
+	zoom = clamped_zoom
+	pan = next_pan
+	changed.emit()
+
+
+func set_grid_enabled(value: bool) -> void:
+	if grid_enabled == value:
+		return
+	grid_enabled = value
+	changed.emit()
+
+
 func set_playing(value: bool) -> void:
+	if is_playing == value:
+		return
 	is_playing = value
+	changed.emit()
+
+
+func set_onion_skin_enabled(value: bool) -> void:
+	if onion_skin_enabled == value:
+		return
+	onion_skin_enabled = value
 	changed.emit()
 
 
@@ -119,6 +181,7 @@ func set_playing(value: bool) -> void:
 func begin_gesture(owner: String) -> bool:
 	if owner.is_empty() or not gesture_owner.is_empty():
 		return false
+	is_playing = false
 	gesture_owner = owner
 	changed.emit()
 	return true
@@ -174,9 +237,12 @@ func get_session_snapshot() -> Dictionary:
 		"active_layer_id": active_layer_id,
 		"selected_instance_id": selected_instance_id,
 		"active_tool": active_tool,
+		"active_color": active_color,
 		"zoom": zoom,
 		"pan": pan,
 		"is_playing": is_playing,
+		"onion_skin_enabled": onion_skin_enabled,
+		"grid_enabled": grid_enabled,
 		"gesture_owner": gesture_owner,
 	}
 

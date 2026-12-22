@@ -13,7 +13,9 @@ func load_dto(dto: Dictionary) -> bool:
 	if next_id.is_empty():
 		return false
 	id = next_id
-	name = str(dto.get("name", "Layer"))
+	name = str(dto.get("name", "Layer")).strip_edges().left(48)
+	if name.is_empty():
+		name = "Layer"
 	visible = bool(dto.get("visible", true))
 	locked = bool(dto.get("locked", false))
 	opacity = clampf(float(dto.get("opacity", 1.0)), 0.0, 1.0)
