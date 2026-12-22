@@ -38,7 +38,7 @@ The repository currently has these foundations:
 - [x] Reusable libraries for guns, bullets, thrusters, accessories, and effects; gun-to-bullet references.
 - [x] Template cloning, custom asset duplication, live library search, and usage protection for referenced assets.
 - [x] Ship assembly preview, JSON persistence/import/export, PNG/spritesheet export, undo/redo, and playtest sandbox.
-- [x] Optional gyro steering in the playtest sandbox, with neutral-position calibration and touch/keyboard alternatives.
+- [x] Optional accelerometer-based tilt steering in the playtest sandbox, with neutral-position calibration and touch/keyboard alternatives.
 - [x] Stage 01 scripted playtest encounter with formations, a multi-phase boss, projectile-driven defeat, and a Stage Clear state.
 
 The Stage 01 encounter is currently a deterministic sandbox scenario in the playtest overlay. It is not yet a general stage-data system, full gameplay runtime, or Stage Editor.
