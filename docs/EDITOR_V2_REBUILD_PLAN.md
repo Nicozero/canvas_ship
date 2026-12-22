@@ -272,4 +272,15 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 complete: the typed RefCounted graph, six-fixture production DTO adapter, reversible command/history prototype, and repository save/load service are in place. Godot 4.8 CI passes the end-to-end vertical-slice smoke test, composing production DTO import, domain document creation, stroke execution, undo/redo, repository save/reload, production DTO export, production rendering, and PNG file export. The production editor UI and state model remain untouched. Evidence: PR #80 CI run 754 passed all 23 workflow steps, including import, full GDScript compilation, Editor v2 model/domain/repository/command/adapter checks, the vertical slice, existing regressions, touch, latency, layout, and main-scene smoke checks. This is headless CI evidence; physical Android and desktop interaction/performance validation remain outstanding.
+Phase 1 complete: the typed RefCounted graph, six-fixture production DTO adapter, reversible command/history prototype, and repository save/load service are in place. Godot 4.8 CI passes the end-to-end vertical-slice smoke test, composing production DTO import, domain document creation, stroke execution, undo/redo, repository save/reload, production DTO export, production rendering, and PNG file export. The production editor UI and state model remain untouched. Evidence: PR #80 GitHub Actions run `51055648793` passed all 23 workflow steps, including import, full GDScript compilation, Editor v2 model/domain/repository/command/adapter checks, the vertical slice, existing regressions, touch, latency, layout, and main-scene smoke checks. This is headless CI evidence; physical Android and desktop interaction/performance validation remain outstanding.
+
+
+## Progress update — Frame timeline domain commands
+
+- Added reversible blank-frame insertion, frame deletion, frame reordering, exposure-duration changes, and Make Unique commands to the Editor v2 domain command layer.
+- Frame/layer/content identity remains ID-based. Reordering moves the existing frame object; it does not duplicate cel payloads. Deletion prunes only content that no longer has an exposure reference, and undo snapshots retain only payloads that were actually pruned.
+- Added a dedicated headless test covering insertion/deletion undo and redo, stable IDs, selected-frame identity during reorder, duration bounds, Make Unique pixel preservation/isolation, and repository save/reload with shared references.
+- Added the new test to Godot CI. CI results for this batch are pending; no runtime success is claimed until the workflow completes.
+- The production editor UI remains unchanged. Physical Android and desktop interaction/performance validation remains outstanding.
+
+**Next domain batch:** layer insertion, deletion, reordering, and property edits with reversible commands. UI wiring remains gated on domain tests and persistence round trips.
