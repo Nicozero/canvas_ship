@@ -742,9 +742,13 @@ func test_mounted_component_canvas_hit_testing() -> bool:
 	var test_pixel: Vector2i = Vector2i(anchor_x - int(output_size.x / 2.0) + 1, anchor_y - int(output_size.y / 2.0) + 1)
 	var canvas = PixelCanvasScript.new()
 	canvas.setup(state)
+	var selected_bounds: Rect2i = canvas._placed_component_bounds(ship, placed, false)
+	_expect(selected_bounds.size == output_size, "selection outline bounds follow the rotated component footprint")
 	_expect(canvas._find_placed_slot_at_pixel(ship, test_pixel) == placed_id, "canvas hit testing finds a mounted component body")
 	if bool(placed.get("mirror_x", false)):
 		var mirrored_pixel: Vector2i = Vector2i(int(ship.get("width", 32)) - 1 - anchor_x - int(output_size.x / 2.0) + 1, anchor_y - int(output_size.y / 2.0) + 1)
+		var mirrored_bounds: Rect2i = canvas._placed_component_bounds(ship, placed, true)
+		_expect(mirrored_bounds.size == output_size and mirrored_bounds.position.x != selected_bounds.position.x, "mirrored selection outline follows the mirrored rotated footprint")
 		_expect(canvas._find_placed_slot_at_pixel(ship, mirrored_pixel) == placed_id, "canvas hit testing finds the mirrored component copy")
 	canvas.free()
 	return true
