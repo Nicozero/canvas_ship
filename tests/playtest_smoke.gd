@@ -22,7 +22,7 @@ func _initialize() -> void:
 		if not bool(ProjectSettings.get_setting("input_devices/sensors/enable_accelerometer", false)):
 			failed += 1
 			push_error("Playtest smoke: project accelerometer input is not enabled.")
-		var tilt_button: Button = overlay.get("_gyro_btn") as Button
+		var tilt_button: Button = overlay.get("_tilt_btn") as Button
 		if tilt_button == null or not tilt_button.text.begins_with("Tilt:"):
 			failed += 1
 			push_error("Playtest smoke: accelerometer steering control is not labeled as tilt.")
