@@ -10,6 +10,7 @@ signal context_requested(global_pos: Vector2)
 signal status_notice(msg: String)
 signal zoom_changed(zoom_val: float)
 signal slot_moved(placed_id: String, nx: int, ny: int)
+signal slot_selected(placed_id: String)
 
 var state: RefCounted = null
 var zoom: float = 1.0
@@ -370,6 +371,30 @@ func _update_pinch() -> void:
 	_update_grid_rect()
 	_pinch_last_center = center
 
+func _find_placed_slot_at_pixel(asset: Dictionary, pixel: Vector2i) -> String:
+	var placed: Array = asset.get("placed_slots", [])
+	var canvas_w: int = int(asset.get("width", 32))
+	for z_order in ["front", "back"]:
+		for index in range(placed.size() - 1, -1, -1):
+			var slot: Dictionary = placed[index]
+			if not bool(slot.get("visible", true)) or str(slot.get("z_order", "front")) != z_order:
+				continue
+			var component: Dictionary = state.get_placed_slot_asset(asset, slot)
+			if component.is_empty():
+				continue
+			var component_w: int = int(component.get("width", 16))
+			var component_h: int = int(component.get("height", 16))
+			var anchor_x: int = int(slot.get("x", 0))
+			var anchor_y: int = int(slot.get("y", 0))
+			var anchors: Array[Vector2i] = [Vector2i(anchor_x, anchor_y)]
+			if bool(slot.get("mirror_x", false)):
+				anchors.append(Vector2i(canvas_w - 1 - anchor_x, anchor_y))
+			for anchor in anchors:
+				var bounds: Rect2i = Rect2i(anchor.x - int(component_w / 2.0), anchor.y - int(component_h / 2.0), component_w, component_h)
+				if bounds.has_point(pixel):
+					return str(slot.get("id", ""))
+	return ""
+
 func _pointer_down(pos: Vector2) -> void:
 	var tool: String = str(state.active_tool)
 	if tool == "pan":
@@ -383,9 +408,16 @@ func _pointer_down(pos: Vector2) -> void:
 
 	if tool == "slot_move":
 		var asset: Dictionary = state.get_active_asset()
-		var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
+		var hit_id: String = _find_placed_slot_at_pixel(asset, px)
+		if hit_id.is_empty():
+			state.selected_placed_id = ""
+			slot_selected.emit("")
+			status_notice.emit("Tap a mounted component to select it.")
+			return
+		state.selected_placed_id = hit_id
+		slot_selected.emit(hit_id)
+		var sd: Dictionary = state.get_placed_slot(asset, hit_id)
 		if sd.is_empty():
-			status_notice.emit("Select a placed slot in the Slots tab first.")
 			return
 		state.push_undo()
 		_dragging_slot = true
