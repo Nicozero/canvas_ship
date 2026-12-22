@@ -62,6 +62,9 @@ var _perf_full_sync_count: int = 0
 var _perf_scoped_sync_count: int = 0
 var _perf_last_sync_ms: float = 0.0
 var _perf_max_sync_ms: float = 0.0
+var _perf_domain_counts: Dictionary = {}
+var _perf_domain_last_ms: Dictionary = {}
+var _perf_domain_max_ms: Dictionary = {}
 
 # Restarted on each save request; one JSON write occurs after edits settle.
 var _save_timer: Timer
@@ -169,8 +172,19 @@ func _get_performance_snapshot() -> Dictionary:
 		"full_sync_count": _perf_full_sync_count,
 		"scoped_sync_count": _perf_scoped_sync_count,
 		"last_sync_ms": _perf_last_sync_ms,
-		"max_sync_ms": _perf_max_sync_ms
+		"max_sync_ms": _perf_max_sync_ms,
+		"domain_counts": _perf_domain_counts.duplicate(),
+		"domain_last_ms": _perf_domain_last_ms.duplicate(),
+		"domain_max_ms": _perf_domain_max_ms.duplicate()
 	}
+
+func _record_perf_domain(domain_name: String, started_usec: int) -> void:
+	if _performance_overlay == null:
+		return
+	var elapsed_ms: float = float(Time.get_ticks_usec() - started_usec) / 1000.0
+	_perf_domain_counts[domain_name] = int(_perf_domain_counts.get(domain_name, 0)) + 1
+	_perf_domain_last_ms[domain_name] = elapsed_ms
+	_perf_domain_max_ms[domain_name] = maxf(float(_perf_domain_max_ms.get(domain_name, 0.0)), elapsed_ms)
 
 ## Debounce repeated persistence requests while keeping the state model scene-tree independent.
 func _queue_project_save() -> void:
@@ -782,20 +796,32 @@ func _flush_queued_sync_domains() -> void:
 	if (domains & SYNC_OBJECT_BAR) != 0:
 		_sync_obj_bar()
 	if (domains & SYNC_FRAME_STRIP) != 0:
+		var frame_strip_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_rebuild_frame_strip()
+		_record_perf_domain("frame_strip", frame_strip_started)
 	if (domains & SYNC_FRAME_STRIP_PIXELS) != 0:
+		var frame_pixels_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_asset_thumbnail_cache.clear()
 		_inspector_view.invalidate_structure()
 		_frame_strip_view.clear_thumbnail_cache()
 		_frame_strip_view.refresh_all_thumbnails()
+		_record_perf_domain("frame_pixels", frame_pixels_started)
 	if (domains & SYNC_TIMELINE) != 0:
+		var timeline_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_rebuild_timeline()
+		_record_perf_domain("timeline", timeline_started)
 	if (domains & SYNC_INSPECTOR) != 0:
+		var inspector_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_rebuild_inspector()
+		_record_perf_domain("inspector", inspector_started)
 	if (domains & SYNC_CANVAS) != 0:
+		var canvas_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_pixel_canvas.refresh_textures()
+		_record_perf_domain("canvas", canvas_started)
 	if (domains & SYNC_PREVIEW) != 0:
+		var preview_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 		_refresh_preview_texture()
+		_record_perf_domain("preview", preview_started)
 	if (domains & SYNC_LAYOUT) != 0:
 		_apply_layout_orientation()
 	if _performance_overlay != null:
@@ -828,11 +854,21 @@ func _sync_all() -> void:
 	_sync_header()
 	_sync_radials()
 	_sync_obj_bar()
+	var frame_strip_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 	_rebuild_frame_strip()
+	_record_perf_domain("frame_strip", frame_strip_started)
+	var timeline_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 	_rebuild_timeline()
+	_record_perf_domain("timeline", timeline_started)
+	var inspector_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 	_rebuild_inspector()
+	_record_perf_domain("inspector", inspector_started)
+	var canvas_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 	_pixel_canvas.refresh_textures()
+	_record_perf_domain("canvas", canvas_started)
+	var preview_started: int = Time.get_ticks_usec() if _performance_overlay != null else 0
 	_refresh_preview_texture()
+	_record_perf_domain("preview", preview_started)
 	_apply_layout_orientation()
 	if _performance_overlay != null:
 		_perf_last_sync_ms = float(Time.get_ticks_usec() - sync_started_usec) / 1000.0
