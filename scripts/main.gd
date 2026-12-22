@@ -475,6 +475,7 @@ func _build_side_panel(parent: Control) -> void:
 	_tab_slots_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tab_slots_btn.custom_minimum_size = Vector2(0, 40)
 	_bind_btn(_tab_slots_btn, "Slots Tab", "Tap Thruster, Gun, or Accessory directly to browse and attach parts.", func() -> void:
+		_cel_link_pick_layer_id = ""
 		_inspector_tab = "slots"
 		_rebuild_inspector()
 	)
@@ -665,9 +666,28 @@ func _rebuild_frame_strip() -> void:
 		frame_item.add_theme_constant_override("separation", 2)
 		frame_panel.add_child(frame_item)
 
+		var fb: Button = Button.new()
+		# The entire thumbnail is the frame selector; no numeric frame labels.
+		fb.text = ""
+		fb.custom_minimum_size = Vector2(76, 76)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.tooltip_text = "Select frame"
+		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
+		fb.tooltip_text += " · %.3fs" % frame_seconds
+		if exposure_ticks > 1:
+			fb.tooltip_text += " (%d exposure ticks)" % exposure_ticks
+		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
+		fb.pressed.connect(func() -> void:
+			_on_frame_strip_pressed(i)
+		)
+		frame_item.add_child(fb)
+
 		var thumbnail: TextureRect = TextureRect.new()
-		thumbnail.custom_minimum_size = Vector2(68, 48)
-		thumbnail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		thumbnail.set_anchors_preset(Control.PRESET_FULL_RECT)
+		thumbnail.offset_left = 3
+		thumbnail.offset_top = 3
+		thumbnail.offset_right = -3
+		thumbnail.offset_bottom = -3
 		thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumbnail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -675,24 +695,13 @@ func _rebuild_frame_strip() -> void:
 		var frame_image: Image = state.render_asset_frame_image(asset, i)
 		if frame_image != null and not frame_image.is_empty():
 			thumbnail.texture = ImageTexture.create_from_image(frame_image)
-		frame_item.add_child(thumbnail)
+		fb.add_child(thumbnail)
 
-		var fb: Button = Button.new()
-		# The thumbnail represents the frame; do not print frame numbers.
-		fb.text = "▶" if is_act else ""
-		_frame_buttons.append(fb)
-		fb.tooltip_text = "Frame %d" % (i + 1)
-		var frame_seconds: float = float(exposure_ticks) / maxf(1.0, float(asset.get("fps", 8)))
-		fb.tooltip_text += " · %.3fs" % frame_seconds
-		if exposure_ticks > 1:
-			fb.tooltip_text += " (%d exposure ticks)" % exposure_ticks
-		fb.custom_minimum_size = Vector2(76, 28)
-		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ThemeFactory.style_button(fb, is_act, ThemeFactory.ACCENT, 11, 3, 2)
-		fb.pressed.connect(func() -> void:
-			_on_frame_strip_pressed(i)
-		)
-		frame_item.add_child(fb)
+		if is_act:
+			var active_mark: Label = ThemeFactory.make_label("▶", 11, ThemeFactory.ACCENT)
+			active_mark.position = Vector2(5, 3)
+			active_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			fb.add_child(active_mark)
 
 	# Keep the active frame visible after adding, switching, or reordering frames.
 	if state.active_frame_idx >= 0 and state.active_frame_idx < _frame_buttons.size():
