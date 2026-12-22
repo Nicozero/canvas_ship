@@ -88,12 +88,16 @@ func _run() -> void:
 			_expect(shared_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "all frames sharing the edited cel refresh after drawing")
 
 	var inspector_after_pixels: int = inspector_list.get_child(0).get_instance_id()
+	var radial_tools_signature_before: String = str(main.get("_radial_tools_signature"))
+	var radial_palette_signature_before: String = str(main.get("_radial_palette_signature"))
 	var frame_buttons_before_symmetry: Array = main.get("_frame_buttons")
 	var frame_button_id_before_symmetry: int = (frame_buttons_before_symmetry[0] as Button).get_instance_id()
 	studio_state.toggle_active_symmetry("x")
 	await process_frame
 	await process_frame
 	_expect(inspector_list.get_child(0).get_instance_id() == inspector_after_pixels, "unrelated symmetry changes do not rebuild the inspector")
+	_expect(str(main.get("_radial_tools_signature")) == radial_tools_signature_before, "unrelated changes do not reconfigure the tool radial")
+	_expect(str(main.get("_radial_palette_signature")) == radial_palette_signature_before, "unrelated changes do not reconfigure the palette radial")
 	var frame_buttons_after_symmetry: Array = main.get("_frame_buttons")
 	_expect((frame_buttons_after_symmetry[0] as Button).get_instance_id() == frame_button_id_before_symmetry, "unrelated symmetry changes reuse frame-strip controls")
 
