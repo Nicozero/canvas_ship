@@ -31,6 +31,9 @@ const SYNC_LAYOUT := StudioState.UI_LAYOUT
 const SYNC_FRAME_STRIP_PIXELS := StudioState.UI_FRAME_STRIP_PIXELS
 
 signal startup_completed(duration_ms: float)
+signal startup_diagnostics_completed(phases: Dictionary)
+
+var _startup_phase_timings: Dictionary = {}
 
 const TOOL_ITEMS: Array = [
 	{"id": "brush", "label": "Draw"},
@@ -151,8 +154,13 @@ func _ready() -> void:
 	if get_tree().root.has_meta("editor_transition_started_usec"):
 		transition_started_usec = int(get_tree().root.get_meta("editor_transition_started_usec"))
 		get_tree().root.remove_meta("editor_transition_started_usec")
+	var theme_started_usec: int = Time.get_ticks_usec()
 	theme = ThemeFactory.make_app_theme()
+	_record_startup_phase("theme", theme_started_usec)
+	var state_started_usec: int = Time.get_ticks_usec()
 	state = StudioState.new()
+	_record_startup_phase("state_load_and_normalize", state_started_usec)
+	var services_started_usec: int = Time.get_ticks_usec()
 	_save_timer = Timer.new()
 	_save_timer.one_shot = true
 	_save_timer.wait_time = 0.45
@@ -169,6 +177,7 @@ func _ready() -> void:
 	state.state_changed.connect(_queue_sync_all)
 	state.ui_invalidated.connect(_queue_sync_domains)
 	state.status_message.connect(_show_toast)
+	_record_startup_phase("timers_and_signals", services_started_usec)
 
 	var bg: ColorRect = ColorRect.new()
 	bg.color = ThemeFactory.BG_ROOT
@@ -176,10 +185,17 @@ func _ready() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
+	var overlays_started_usec: int = Time.get_ticks_usec()
 	_init_overlays()
+	_record_startup_phase("overlay_construction", overlays_started_usec)
+	var workspace_started_usec: int = Time.get_ticks_usec()
 	_build_ui()
+	_record_startup_phase("workspace_construction", workspace_started_usec)
+	var performance_started_usec: int = Time.get_ticks_usec()
 	_setup_performance_overlay()
+	_record_startup_phase("performance_overlay", performance_started_usec)
 	resized.connect(_apply_layout_orientation)
+	var layout_started_usec: int = Time.get_ticks_usec()
 	_apply_layout_orientation()
 	# Let nested Containers settle, then make the canvas available before building
 	# artwork-heavy secondary views. Each phase gets a render frame so the editor
@@ -188,10 +204,13 @@ func _ready() -> void:
 	await get_tree().process_frame
 	if not is_inside_tree():
 		return
+	_record_startup_phase("layout_settle", layout_started_usec)
 
+	var controls_started_usec: int = Time.get_ticks_usec()
 	_sync_header()
 	_sync_radials()
 	_sync_obj_bar()
+	_record_startup_phase("initial_controls", controls_started_usec)
 	var canvas_started_usec: int = Time.get_ticks_usec()
 	_pixel_canvas.refresh_textures()
 	_record_perf_domain("canvas", canvas_started_usec)
@@ -228,6 +247,7 @@ func _ready() -> void:
 	var startup_duration_ms: float = float(Time.get_ticks_usec() - transition_started_usec) / 1000.0
 	print("DANKYANZ_EDITOR_STARTUP: %.1f ms (editor ready)" % startup_duration_ms)
 	startup_completed.emit(startup_duration_ms)
+	startup_diagnostics_completed.emit(_startup_phase_timings.duplicate())
 
 ## Captures pointer input before Control GUI routing.
 ## The corresponding button callback records input-to-handler latency.
@@ -240,6 +260,12 @@ func _input(event: InputEvent) -> void:
 		if mouse_button.device == -1 or mouse_button.button_index != MOUSE_BUTTON_LEFT:
 			return
 		_last_pointer_down_usec = Time.get_ticks_usec() if mouse_button.pressed else 0
+
+func _record_startup_phase(phase_name: String, started_usec: int) -> void:
+	var elapsed_ms: float = float(Time.get_ticks_usec() - started_usec) / 1000.0
+	_startup_phase_timings[phase_name] = elapsed_ms
+	print("DANKYANZ_STARTUP_PHASE: %s %.1f ms" % [phase_name, elapsed_ms])
+
 
 func _record_input_to_callback_latency(elapsed_ms: float) -> void:
 	_perf_input_to_callback_count += 1
@@ -479,7 +505,8 @@ func _build_canvas_host(parent: Control) -> void:
 	_pixel_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pixel_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame_panel.add_child(_pixel_canvas)
-	_pixel_canvas.setup(state)
+	# The first composite is performed after the canvas has its final container size.
+	_pixel_canvas.setup(state, true)
 	_pixel_canvas.pixels_modified.connect(_on_pixels_modified)
 	_pixel_canvas.color_picked.connect(func(_hex: String) -> void: _sync_radials())
 	_pixel_canvas.context_requested.connect(_open_canvas_context_menu)
