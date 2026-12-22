@@ -9,6 +9,17 @@ const LEGACY_SAVE_PATHS := [
 const SCHEMA_VERSION := 3
 const MAX_UNDO := 40
 
+# UI invalidation domains. Unknown/rare operations keep the full state_changed fallback.
+const UI_HEADER := 1 << 0
+const UI_RADIALS := 1 << 1
+const UI_OBJECT_BAR := 1 << 2
+const UI_FRAME_STRIP := 1 << 3
+const UI_TIMELINE := 1 << 4
+const UI_INSPECTOR := 1 << 5
+const UI_CANVAS := 1 << 6
+const UI_PREVIEW := 1 << 7
+const UI_LAYOUT := 1 << 8
+
 const Presets = preload("res://scripts/core/presets.gd")
 const AssetRenderer = preload("res://scripts/core/asset_renderer.gd")
 const CelStore = preload("res://scripts/core/cel_store.gd")
@@ -16,6 +27,7 @@ const ProjectMigrator = preload("res://scripts/core/project_migrator.gd")
 const ProjectPersistence = preload("res://scripts/core/project_persistence.gd")
 
 signal state_changed
+signal ui_invalidated(domains: int)
 signal status_message(text: String)
 
 var profiles: Dictionary = {}
@@ -78,6 +90,9 @@ func _init() -> void:
 	_project_persistence.setup(self, SAVE_PATH, LEGACY_SAVE_PATHS, SCHEMA_VERSION)
 	init_defaults()
 	load_from_disk()
+
+func _emit_ui_invalidated(domains: int) -> void:
+	ui_invalidated.emit(domains)
 
 func next_id(prefix: String) -> String:
 	_id_counter += 1
@@ -233,7 +248,7 @@ func set_layer_blend_mode(layer_id: String, blend_mode: String) -> bool:
 			push_undo()
 			layer["blend_mode"] = blend_mode
 			save_to_disk()
-			state_changed.emit()
+			_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 			return true
 	return false
 
@@ -249,7 +264,7 @@ func set_layer_opacity(layer_id: String, opacity: float) -> bool:
 			push_undo()
 			layer["opacity"] = clamped_opacity
 			save_to_disk()
-			state_changed.emit()
+			_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 			return true
 	return false
 
@@ -264,7 +279,7 @@ func set_layer_locked(layer_id: String, locked: bool) -> bool:
 			push_undo()
 			layer["locked"] = locked
 			save_to_disk()
-			state_changed.emit()
+			_emit_ui_invalidated(UI_HEADER | UI_INSPECTOR)
 			return true
 	return false
 
@@ -305,7 +320,7 @@ func set_active_frame_exposure_ticks(value: int) -> bool:
 	push_undo()
 	frame["duration_ticks"] = next_value
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_PREVIEW)
 	return true
 
 func activate_profile(profile_id: String) -> bool:
@@ -389,7 +404,7 @@ func paste_active_cel() -> bool:
 	_set_cel_pixels(asset, active_frame_idx, layer_id, clipped_pixels)
 	_prune_cel_contents(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 ## Copies every layer cel and frame exposure into the editor's frame clipboard.
@@ -433,7 +448,7 @@ func paste_frame_from_clipboard(frame_idx: int) -> bool:
 	_prune_cel_contents(asset)
 	ensure_frame_layers(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 
@@ -494,7 +509,7 @@ func link_active_cel_to_frame(source_idx: int) -> bool:
 	_set_cel_content_id(asset, active_frame_idx, layer_id, source_content_id)
 	_prune_cel_contents(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func share_active_cel_with_frames(target_indices: Array[int]) -> int:
@@ -523,7 +538,7 @@ func share_active_cel_with_frames(target_indices: Array[int]) -> int:
 		_set_cel_content_id(asset, target_idx, layer_id, source_content_id)
 	_prune_cel_contents(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return targets.size()
 
 func clear_active_cel() -> bool:
@@ -540,7 +555,7 @@ func clear_active_cel() -> bool:
 	_set_cel_pixels(asset, active_frame_idx, layer_id, {})
 	_prune_cel_contents(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func make_active_cel_unique() -> bool:
@@ -555,7 +570,7 @@ func make_active_cel_unique() -> bool:
 	_set_cel_pixels(asset, active_frame_idx, layer_id, independent_pixels)
 	_prune_cel_contents(asset)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 # Backward-compatible name for callers from the previous link workflow.
@@ -1037,7 +1052,7 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 	(asset["placed_slots"] as Array).append(p)
 	selected_placed_id = str(p["id"])
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_OBJECT_BAR | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return p
 
 func bake_placed_slot(placed_id: String) -> bool:
@@ -1153,7 +1168,7 @@ func toggle_active_symmetry(axis: String) -> void:
 	else:
 		return
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_CANVAS | UI_PREVIEW)
 
 func get_effective_bullet_id(placed_gun: Dictionary) -> String:
 	var ov: String = str(placed_gun.get("bullet_override_id", ""))
@@ -1223,7 +1238,7 @@ func add_layer() -> void:
 	ensure_frame_layers(asset)
 	active_layer_idx = 0
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func move_layer(idx: int, delta: int) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1242,7 +1257,7 @@ func move_layer(idx: int, delta: int) -> void:
 	elif idx > active_layer_idx and target <= active_layer_idx:
 		active_layer_idx += 1
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func duplicate_layer(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1259,7 +1274,7 @@ func duplicate_layer(idx: int) -> void:
 		_set_cel_pixels(asset, frame_idx, new_id, resolved_pixels)
 	active_layer_idx = idx
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func merge_layer_down(idx: int) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1294,7 +1309,7 @@ func merge_layer_down(idx: int) -> void:
 	_prune_cel_contents(asset)
 	active_layer_idx = clampi(idx, 0, layers.size() - 1)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func delete_layer(idx: int) -> bool:
 	var asset: Dictionary = get_active_asset()
@@ -1316,7 +1331,7 @@ func delete_layer(idx: int) -> bool:
 		active_layer_idx = mini(idx, layers.size() - 1)
 	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func shift_active_layer(dx: int, dy: int) -> void:
@@ -1343,7 +1358,7 @@ func shift_active_layer(dx: int, dy: int) -> void:
 	for key in moved.keys():
 		src[key] = moved[key]
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func flip_active_layer(horizontal: bool) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1370,7 +1385,7 @@ func flip_active_layer(horizontal: bool) -> void:
 	for key in flipped.keys():
 		src[key] = flipped[key]
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func add_frame(duplicate_current: bool = false) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1395,7 +1410,7 @@ func add_frame(duplicate_current: bool = false) -> void:
 		ensure_frame_layers(asset)
 	set_active_frame(active_frame_idx + 1, false)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func reverse_frames() -> bool:
 	var asset: Dictionary = get_active_asset()
@@ -1411,7 +1426,7 @@ func reverse_frames() -> bool:
 		active_frame_idx = 0
 	asset["frame_idx"] = active_frame_idx
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func duplicate_frame_sequence() -> bool:
@@ -1438,7 +1453,7 @@ func duplicate_frame_sequence() -> bool:
 	active_frame_idx = original_count
 	asset["frame_idx"] = active_frame_idx
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func delete_frame(idx: int) -> bool:
@@ -1456,7 +1471,7 @@ func delete_frame(idx: int) -> bool:
 		active_frame_idx = mini(idx, frames.size() - 1)
 	set_active_frame(active_frame_idx, false)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func move_frame(idx: int, delta: int) -> bool:
@@ -1478,7 +1493,7 @@ func move_frame(idx: int, delta: int) -> bool:
 		active_frame_idx += 1
 	asset["frame_idx"] = active_frame_idx
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 	return true
 
 func rename_layer(idx: int, new_name: String) -> void:
@@ -1492,7 +1507,7 @@ func rename_layer(idx: int, new_name: String) -> void:
 	push_undo()
 	(layers[idx] as Dictionary)["name"] = trimmed
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_TIMELINE | UI_INSPECTOR)
 
 func rename_profile(pid: String, new_name: String) -> void:
 	if not profiles.has(pid):
@@ -1502,7 +1517,7 @@ func rename_profile(pid: String, new_name: String) -> void:
 		return
 	(profiles[pid] as Dictionary)["name"] = trimmed
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER)
 
 func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1515,7 +1530,7 @@ func swap_placed_slot(s_idx: int, new_item_id: String) -> void:
 	(placed[s_idx] as Dictionary)["name"] = str(item.get("name", "Part"))
 	(placed[s_idx] as Dictionary).erase("asset_override")
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_OBJECT_BAR | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func resize_active_asset(new_w: int, new_h: int, anchor: String = "center") -> void:
 	var asset: Dictionary = get_active_asset()
@@ -1549,7 +1564,7 @@ func resize_active_asset(new_w: int, new_h: int, anchor: String = "center") -> v
 		slot["x"] = clampi(int(slot.get("x", 0)) + dx, 0, cw - 1)
 		slot["y"] = clampi(int(slot.get("y", 0)) + dy, 0, ch - 1)
 	save_to_disk()
-	state_changed.emit()
+	_emit_ui_invalidated(UI_HEADER | UI_OBJECT_BAR | UI_FRAME_STRIP | UI_TIMELINE | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
 
 func add_custom_profile(prof_name: String, w: int, h: int, fps: int = 8) -> String:
 	var pid: String = next_id("prof")
