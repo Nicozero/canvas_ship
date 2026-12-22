@@ -215,6 +215,28 @@ func _scroll_to_selection() -> void:
 			call_deferred("ensure_control_visible", cell_data["button"])
 			return
 
+## Refreshes pixel-presence indicators without rebuilding timeline controls.
+## Pixel edits do not change the timeline structure or cel relationships.
+func refresh_pixel_state() -> void:
+	if state == null:
+		return
+	var asset: Dictionary = state.get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	var frames: Array = asset.get("frames", [])
+	for cell_data in _cell_buttons:
+		var frame_index: int = int(cell_data.get("frame", -1))
+		var layer_index: int = int(cell_data.get("layer", -1))
+		if frame_index < 0 or frame_index >= frames.size() or layer_index < 0 or layer_index >= layers.size():
+			continue
+		var layer: Dictionary = layers[layer_index]
+		var layer_id: String = str(layer.get("id", ""))
+		var cell: Button = cell_data.get("button") as Button
+		if cell == null or not is_instance_valid(cell):
+			continue
+		var linked: bool = state.is_cel_linked(asset, frame_index, layer_id)
+		var populated: bool = state.has_cel_pixels(asset, frame_index, layer_id)
+		cell.text = "↗" if linked else ("●" if populated else "·")
+
 func update_selection() -> void:
 	if state == null:
 		return
