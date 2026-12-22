@@ -75,6 +75,8 @@ var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _timeline_rows: VBoxContainer
+var _timeline_frame_buttons: Array[Button] = []
+var _timeline_layer_buttons: Array[Button] = []
 var _timeline_cell_buttons: Array[Dictionary] = []
 var _frame_add_btn: Button
 var _frame_more_btn: Button
@@ -729,13 +731,16 @@ func _update_frame_strip_selection() -> void:
 		var is_active: bool = (i == state.active_frame_idx)
 		fb.text = "▶" if is_active else ""
 		ThemeFactory.style_button(fb, is_active, ThemeFactory.ACCENT, 11, 3, 2)
-	_rebuild_timeline()
+	_update_timeline_selection()
 
 func _rebuild_timeline() -> void:
 	if _timeline_rows == null:
 		return
 	for child in _timeline_rows.get_children():
 		child.queue_free()
+	_timeline_frame_buttons.clear()
+	_timeline_layer_buttons.clear()
+	_timeline_cell_buttons.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	var layers: Array = asset.get("layers", [])
@@ -752,6 +757,7 @@ func _rebuild_timeline() -> void:
 		ThemeFactory.style_button(frame_label, frame_index == state.active_frame_idx, ThemeFactory.ACCENT, 10, 1, 1)
 		frame_label.pressed.connect(func() -> void: _select_frame_for_edit(frame_index))
 		header.add_child(frame_label)
+		_timeline_frame_buttons.append(frame_label)
 	_timeline_rows.add_child(header)
 
 	for layer_index in range(layers.size()):
@@ -771,6 +777,7 @@ func _rebuild_timeline() -> void:
 			_rebuild_inspector()
 		)
 		row.add_child(layer_button)
+		_timeline_layer_buttons.append(layer_button)
 
 		for frame_index in range(frames.size()):
 			var linked: bool = state.is_cel_linked(asset, frame_index, layer_id)
@@ -786,7 +793,21 @@ func _rebuild_timeline() -> void:
 				_rebuild_inspector()
 			)
 			row.add_child(cell)
+			_timeline_cell_buttons.append({"button": cell, "frame": frame_index, "layer": layer_index})
 		_timeline_rows.add_child(row)
+	_update_timeline_selection()
+
+func _update_timeline_selection() -> void:
+	for frame_index in range(_timeline_frame_buttons.size()):
+		var frame_button: Button = _timeline_frame_buttons[frame_index]
+		ThemeFactory.style_button(frame_button, frame_index == state.active_frame_idx, ThemeFactory.ACCENT, 10, 1, 1)
+	for layer_index in range(_timeline_layer_buttons.size()):
+		var layer_button: Button = _timeline_layer_buttons[layer_index]
+		ThemeFactory.style_button(layer_button, layer_index == state.active_layer_idx, ThemeFactory.ACCENT, 10, 2, 1)
+	for cell_data in _timeline_cell_buttons:
+		var cell: Button = cell_data["button"]
+		var selected: bool = int(cell_data["frame"]) == state.active_frame_idx and int(cell_data["layer"]) == state.active_layer_idx
+		ThemeFactory.style_button(cell, selected, ThemeFactory.ACCENT, 12, 1, 1)
 
 func _open_cel_share_menu(anchor: Control, layer_id: String) -> void:
 	var frames: Array = state.get_active_asset().get("frames", [])
