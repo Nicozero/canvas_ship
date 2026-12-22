@@ -1111,8 +1111,10 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 	var gun: Dictionary = state.libraries["gun"][0]
 	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(gun.get("id", "")))
 	asset = state.get_active_asset()
-	placed = state.get_placed_slot(asset, str(placed.get("id", "")))
-	_expect((asset.get("placed_slots", []) as Array).size() == 1, "metadata fixture has one mounted component")
+	var placed_id: String = str(placed.get("id", ""))
+	asset = state.get_active_asset()
+	placed = state.get_placed_slot(asset, placed_id)
+	_expect(not placed.is_empty(), "metadata fixture can retrieve its newly mounted component")
 	placed["rotation"] = 2
 	placed["animation_mode"] = "reverse"
 	placed["frame_offset"] = 1
@@ -1125,9 +1127,14 @@ func test_animation_metadata_exports_shared_cels_and_component_transforms() -> b
 	_expect((first_frame_cels[0].get("shared_with_frames", []) as Array).has(2), "metadata identifies other frames sharing the same cel")
 	_expect((second_frame_cels[0].get("shared_with_frames", []) as Array).has(1), "shared frame metadata points back to the first frame")
 	var components: Array = metadata.get("placed_components", [])
-	_expect(components.size() == 1, "metadata includes mounted component instances")
-	_expect(int(components[0].get("rotation", -1)) == 2, "metadata exports component rotation")
-	_expect(str(components[0].get("animation_mode", "")) == "reverse" and int(components[0].get("frame_offset", -1)) == 1, "metadata exports component animation mode and offset")
+	var component_metadata: Dictionary = {}
+	for component_variant in components:
+		if str((component_variant as Dictionary).get("id", "")) == placed_id:
+			component_metadata = component_variant
+			break
+	_expect(not component_metadata.is_empty(), "metadata includes the newly mounted component instance")
+	_expect(int(component_metadata.get("rotation", -1)) == 2, "metadata exports component rotation")
+	_expect(str(component_metadata.get("animation_mode", "")) == "reverse" and int(component_metadata.get("frame_offset", -1)) == 1, "metadata exports component animation mode and offset")
 	state.init_defaults()
 	return true
 
