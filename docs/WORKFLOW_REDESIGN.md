@@ -133,7 +133,8 @@ The redesign must retain:
 - [x] Add batch frame operations to reverse the sequence and duplicate the full sequence with independent cel payloads.
 - [x] Add configurable previous/next onion-skin frame ranges and distance-faded opacity, including rotated/mirrored component editing contexts.
 - Improve animation clips, exposure controls, preview, and additional batch timeline operations.
-- Improve asset browser, templates, and export workflows.
+- [x] Add live asset-library search by name or stable asset ID.
+- Improve asset browser organization, templates, and export workflows.
 
 ### Phase 5 — Validation and cleanup
 - Remove obsolete UI paths only after their replacements work.

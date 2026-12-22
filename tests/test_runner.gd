@@ -2,6 +2,7 @@ extends SceneTree
 
 const StateScript = preload("res://scripts/core/state.gd")
 const PixelCanvasScript = preload("res://scripts/ui/pixel_canvas.gd")
+const SlotPickerModalScript = preload("res://scripts/ui/slot_picker_modal.gd")
 
 var passed: int = 0
 var failed: int = 0
@@ -13,6 +14,7 @@ func _initialize() -> void:
 
 	var test_names: Array[String] = [
 		"test_default_editor_palette_and_radial",
+		"test_asset_browser_search_matches_name_and_id",
 		"test_mounted_component_in_canvas_edit_context",
 		"test_mounted_component_canvas_hit_testing",
 		"test_component_rotation_transform_and_bake",
@@ -1034,5 +1036,17 @@ func test_multi_frame_onion_skin_range_and_fade() -> bool:
 	_expect(canvas._onion_tex != null and canvas._onion_next_tex != null, "single-frame compatibility textures remain available")
 	canvas.free()
 	state.init_defaults()
+	return true
+
+
+func test_asset_browser_search_matches_name_and_id() -> bool:
+	var browser = SlotPickerModalScript.new()
+	var item: Dictionary = {"name": "Pulse Orb", "id": "bullet_pulse_orb"}
+	_expect(browser._item_matches_search(item, ""), "empty asset search shows every item")
+	_expect(browser._item_matches_search(item, "pulse"), "asset search matches names case-insensitively")
+	_expect(browser._item_matches_search(item, "PULSE ORB"), "asset search matches full names")
+	_expect(browser._item_matches_search(item, "bullet_pulse"), "asset search can match stable asset IDs")
+	_expect(not browser._item_matches_search(item, "thruster"), "asset search excludes non-matching items")
+	browser.free()
 	return true
 

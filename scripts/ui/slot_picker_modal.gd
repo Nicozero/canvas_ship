@@ -16,6 +16,7 @@ var _overlay: ColorRect
 var _title_lbl: Label
 var _tab_premade: Button
 var _tab_custom: Button
+var _search_input: LineEdit
 var _grid: VBoxContainer
 var _slot_type: String = "thruster"
 var _tab: String = "premade"
@@ -91,6 +92,16 @@ func _ready() -> void:
 	tab_row.add_child(new_btn)
 	vb.add_child(tab_row)
 
+	_search_input = LineEdit.new()
+	_search_input.placeholder_text = "Search assets by name…"
+	_search_input.clear_button_enabled = true
+	_search_input.custom_minimum_size = Vector2(0, 38)
+	_search_input.text_changed.connect(func(_text: String) -> void:
+		_confirm_del_id = ""
+		_rebuild()
+	)
+	vb.add_child(_search_input)
+
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -116,6 +127,8 @@ func open_browser(slot_type: String) -> void:
 	_confirm_del_id = ""
 	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"label": slot_type.capitalize()})
 	_title_lbl.text = "%s Library" % str(meta.get("label", "Slot"))
+	_search_input.text = ""
+	_search_input.placeholder_text = "Search %s assets…" % str(meta.get("label", "slot")).to_lower()
 	_overlay.visible = true
 	_rebuild()
 
@@ -128,6 +141,8 @@ func open_swap_browser(slot_type: String, on_selected: Callable) -> void:
 	_confirm_del_id = ""
 	var meta: Dictionary = Presets.SLOT_META.get(slot_type, {"label": slot_type.capitalize()})
 	_title_lbl.text = "Swap %s" % str(meta.get("label", "Slot"))
+	_search_input.text = ""
+	_search_input.placeholder_text = "Search %s assets…" % str(meta.get("label", "slot")).to_lower()
 	_overlay.visible = true
 	_rebuild()
 
@@ -139,6 +154,8 @@ func open_bullet_linker(title_text: String, on_selected: Callable) -> void:
 	_swap_callback = Callable()
 	_confirm_del_id = ""
 	_title_lbl.text = title_text
+	_search_input.text = ""
+	_search_input.placeholder_text = "Search bullet assets…"
 	_overlay.visible = true
 	_rebuild()
 
@@ -187,22 +204,34 @@ func _rebuild() -> void:
 
 	var all_items: Array = state.libraries.get(_slot_type, [])
 	var shown: int = 0
+	var query: String = _search_input.text.strip_edges().to_lower()
 	for it in all_items:
 		var item: Dictionary = it
 		var is_pre: bool = bool(item.get("premade", false))
 		if (_tab == "premade" and not is_pre) or (_tab == "custom" and is_pre):
 			continue
+		if not _item_matches_search(item, query):
+			continue
 		shown += 1
 		_add_item_card(item)
 
 	if shown == 0:
+		var empty_message: String = "No assets match \"%s\"." % query if not query.is_empty() else "No custom items yet. Tap + NEW or Clone a premade."
+		if _tab == "premade" and query.is_empty():
+			empty_message = "No premade assets in this category."
 		var empty_lbl: Label = ThemeFactory.make_label(
-			"No custom items yet. Tap + NEW or Clone a premade.",
+			empty_message,
 			14, ThemeFactory.TEXT_DIM
 		)
 		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_grid.add_child(empty_lbl)
+
+func _item_matches_search(item: Dictionary, query: String) -> bool:
+	if query.is_empty():
+		return true
+	var searchable: String = "%s %s" % [str(item.get("name", "")), str(item.get("id", ""))]
+	return searchable.to_lower().contains(query.to_lower())
 
 func _add_item_card(item: Dictionary) -> void:
 	var iid: String = str(item.get("id", ""))
