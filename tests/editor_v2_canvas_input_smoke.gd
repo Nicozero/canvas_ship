@@ -74,14 +74,16 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	for pixel_x in range(2, 11):
 		_expect(document.call("get_pixel", 0, "layer_hull", pixel_x, 3) == "#ffffff", "mouse interpolation fills pixel %d" % pixel_x)
 
-	workspace.call("get_undo_button").pressed.emit()
+	var undo_button: Button = workspace.call("get_undo_button") as Button
+	var redo_button: Button = workspace.call("get_redo_button") as Button
+	undo_button.pressed.emit()
 	_expect(document.call("get_pixel", 0, "layer_hull", 2, 3) == "", "workspace undo reverses the mouse stroke")
-	workspace.call("get_redo_button").pressed.emit()
+	redo_button.pressed.emit()
 	_expect(document.call("get_pixel", 0, "layer_hull", 10, 3) == "#ffffff", "workspace redo restores the mouse stroke")
 
 	# Touch follows the same command path and erase writes an empty pixel value.
 	session.call("set_tool", "erase")
-	var touch_position: Vector2 = _canvas_position(canvas, 5, 6)
+	var touch_position: Vector2 = _canvas_position(canvas, 5, 3)
 	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch_down.index = 0
 	touch_down.pressed = true
@@ -93,7 +95,7 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	touch_up.position = touch_position
 	canvas.gui_input.emit(touch_up)
 	await process_frame
-	_expect(document.call("get_pixel", 0, "layer_hull", 5, 6) == "", "touch erase gesture commits through the canvas")
+	_expect(document.call("get_pixel", 0, "layer_hull", 5, 3) == "", "touch erase gesture commits through the canvas")
 	_expect(history.call("get_history_size") == 2, "touch gesture is one additional history entry")
 
 	var metrics: Dictionary = workspace.call("get_canvas_input_metrics")
