@@ -56,6 +56,7 @@ var _top_more_btn: Button
 var _edit_banner: PanelContainer
 var _edit_name_input: LineEdit
 var _edit_bullet_chip: Button
+var _edit_mode_lbl: Label
 
 # Canvas & floating widgets
 var _pixel_canvas: PixelCanvas
@@ -251,6 +252,10 @@ func _build_edit_banner(parent: Control) -> void:
 	_bind_btn(done_b, "Finish Editing Slot", "Save changes to this slot item and return to your ship.", func() -> void: state.finish_edit_slot())
 	hb.add_child(done_b)
 
+	_edit_mode_lbl = ThemeFactory.make_label("SHARED", 10, ThemeFactory.WARN)
+	_edit_mode_lbl.custom_minimum_size = Vector2(54, 0)
+	hb.add_child(_edit_mode_lbl)
+
 	_edit_name_input = LineEdit.new()
 	_edit_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_edit_name_input.custom_minimum_size = Vector2(0, 40)
@@ -350,8 +355,8 @@ func _build_canvas_host(parent: Control) -> void:
 	_obj_bar = PanelContainer.new()
 	_obj_bar.visible = false
 	_obj_bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_obj_bar.offset_left = -140
-	_obj_bar.offset_right = 140
+	_obj_bar.offset_left = -176
+	_obj_bar.offset_right = 176
 	_obj_bar.offset_bottom = -14
 	_obj_bar.offset_top = -62
 	ThemeFactory.style_panel(_obj_bar, Color(0.05, 0.08, 0.14, 0.94), ThemeFactory.WARN, 10, 6, 4)
@@ -373,6 +378,14 @@ func _build_canvas_host(parent: Control) -> void:
 		var dv: Vector2i = spec[1]
 		nb.pressed.connect(func() -> void: _nudge_selected_slot(dv))
 		ob_hb.add_child(nb)
+
+	var ob_edit: Button = Button.new()
+	ob_edit.text = "Edit"
+	ob_edit.custom_minimum_size = Vector2(48, 34)
+	ThemeFactory.style_button(ob_edit, false, ThemeFactory.WARN, 11, 3, 2)
+	ob_edit.tooltip_text = "Edit the shared component or make an instance-specific variant"
+	ob_edit.pressed.connect(func() -> void: _open_selected_component_edit_menu(ob_edit))
+	ob_hb.add_child(ob_edit)
 
 	var ob_done: Button = Button.new()
 	ob_done.text = "Done"
@@ -623,6 +636,7 @@ func _sync_all() -> void:
 	_edit_banner.visible = state.is_editing_slot()
 	if state.is_editing_slot():
 		_edit_name_input.text = str(asset.get("name", ""))
+		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "SHARED"
 		var st: String = str(state.editing_slot.get("slot_type", ""))
 		_edit_bullet_chip.visible = (st == "gun")
 		if st == "gun":
