@@ -1503,6 +1503,15 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 	var current_blend_mode: String = str((layers[idx] as Dictionary).get("blend_mode", "normal"))
 	var blend_mode_callback: Callable = func(mode: String) -> void:
 		state.set_layer_blend_mode(str((layers[idx] as Dictionary).get("id", "")), mode)
+	var cb_flip_horizontal: Callable = func() -> void:
+		_invalidate_frame_strip_render_cache()
+		state.flip_active_layer(true)
+	var cb_flip_vertical: Callable = func() -> void:
+		_invalidate_frame_strip_render_cache()
+		state.flip_active_layer(false)
+	var cb_shift_layer: Callable = func(dv: Vector2i) -> void:
+		_invalidate_frame_strip_render_cache()
+		state.shift_active_layer(dv.x, dv.y)
 	var entries: Array = [
 		{"type": "header", "label": str((layers[idx] as Dictionary).get("name", "Layer"))},
 		{"type": "stepper", "label": "Opacity", "display": "%d%%" % roundi(layer_opacity * 100.0), "callback": cb_opacity},
@@ -1514,19 +1523,10 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 		{"label": "Rename Layer...", "callback": cb_rename_layer},
 		{"label": "Duplicate Layer", "callback": func() -> void: state.duplicate_layer(idx)},
 		{"label": "Merge Down", "disabled": idx >= layers.size() - 1 or merge_locked, "callback": func() -> void: state.merge_layer_down(idx)},
-		{"label": "Flip Horizontal", "disabled": layer_locked, "callback": func() -> void:
-			_invalidate_frame_strip_render_cache()
-			state.flip_active_layer(true)
-		},
-		{"label": "Flip Vertical", "disabled": layer_locked, "callback": func() -> void:
-			_invalidate_frame_strip_render_cache()
-			state.flip_active_layer(false)
-		},
+		{"label": "Flip Horizontal", "disabled": layer_locked, "callback": cb_flip_horizontal},
+		{"label": "Flip Vertical", "disabled": layer_locked, "callback": cb_flip_vertical},
 		{"type": "header", "label": "Shift Layer 1px"},
-		{"type": "dpad", "disabled": layer_locked, "callback": func(dv: Vector2i) -> void:
-			_invalidate_frame_strip_render_cache()
-			state.shift_active_layer(dv.x, dv.y)
-		},
+		{"type": "dpad", "disabled": layer_locked, "callback": cb_shift_layer},
 		{"type": "divider"},
 		{"type": "danger", "label": "Delete Layer", "disabled": layers.size() <= 1, "callback": func() -> void: state.delete_layer(idx)},
 	]
