@@ -88,14 +88,28 @@ func _run() -> void:
 			_expect(shared_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "all frames sharing the edited cel refresh after drawing")
 
 	var inspector_after_pixels: int = inspector_list.get_child(0).get_instance_id()
+	var frame_buttons_before_symmetry: Array = main.get("_frame_buttons")
+	var frame_button_id_before_symmetry: int = (frame_buttons_before_symmetry[0] as Button).get_instance_id()
 	studio_state.toggle_active_symmetry("x")
 	await process_frame
 	await process_frame
 	_expect(inspector_list.get_child(0).get_instance_id() == inspector_after_pixels, "unrelated symmetry changes do not rebuild the inspector")
+	var frame_buttons_after_symmetry: Array = main.get("_frame_buttons")
+	_expect((frame_buttons_after_symmetry[0] as Button).get_instance_id() == frame_button_id_before_symmetry, "unrelated symmetry changes reuse frame-strip controls")
+
+	var inspector_after_symmetry: int = inspector_list.get_child(0).get_instance_id()
+	studio_state.set_layer_opacity(layer_id, 0.9)
+	await process_frame
+	await process_frame
+	var frame_buttons_after_opacity: Array = main.get("_frame_buttons")
+	_expect((frame_buttons_after_opacity[0] as Button).get_instance_id() != frame_button_id_before_symmetry, "render-affecting layer changes rebuild frame thumbnails")
+	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_symmetry, "layer opacity changes rebuild the inspector")
+
+	var inspector_after_opacity: int = inspector_list.get_child(0).get_instance_id()
 	studio_state.set_layer_locked(layer_id, true)
 	await process_frame
 	await process_frame
-	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_pixels, "layer property changes rebuild the inspector")
+	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_opacity, "layer lock changes rebuild the inspector")
 
 	main.queue_free()
 	await process_frame
