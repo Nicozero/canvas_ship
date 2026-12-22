@@ -107,7 +107,7 @@ func _advance_id_counter_from_value(value: Variant) -> void:
 		for key in data.keys():
 			if str(key) == "id":
 				var id_parts: PackedStringArray = str(data[key]).split("_")
-				if id_parts.size() >= 3 and id_parts[id_parts.size() - 1].is_valid_int():
+				if id_parts.size() >= 2 and id_parts[id_parts.size() - 1].is_valid_int():
 					_id_counter = maxi(_id_counter, id_parts[id_parts.size() - 1].to_int())
 			else:
 				_advance_id_counter_from_value(data[key])
