@@ -17,6 +17,7 @@ var _capture_request_id: int = 0
 var _captured_scene_paths: Dictionary = {}
 var _captures: Array[Dictionary] = []
 var _startup_scene_status: String = "PENDING"
+var _startup_scene_path: String = "unavailable"
 var _scene_transition_count: int = 0
 var _frame_count: int = 0
 var _frame_time_total_ms: float = 0.0
@@ -73,7 +74,13 @@ func _capture_startup_scene() -> void:
 		_startup_scene_status = "FAIL"
 		_write_report()
 		return
+	_startup_scene_path = startup_scene.scene_file_path
+	var expected_startup_scene: String = str(
+		ProjectSettings.get_setting("application/run/main_scene", "")
+	)
 	_startup_scene_status = "PASS"
+	if _startup_scene_path != expected_startup_scene:
+		_startup_scene_status = "FAIL"
 	_request_scene_capture(startup_scene)
 
 
@@ -204,9 +211,14 @@ func _write_report() -> void:
 	report += "## Automatic checks\n\n"
 	report += "| Check | Result | Evidence |\n"
 	report += "|---|---|---|\n"
-	var startup_evidence: String = "Current scene available after startup."
+	var expected_startup_scene: String = str(
+		ProjectSettings.get_setting("application/run/main_scene", "")
+	)
+	var startup_evidence: String = "Loaded %s." % _startup_scene_path
 	if _startup_scene_status != "PASS":
-		startup_evidence = "No startup scene was available."
+		startup_evidence = "Expected %s, got %s." % [
+			expected_startup_scene, _startup_scene_path
+		]
 	report += "| Startup scene loaded | %s | %s |\n" % [
 		_startup_scene_status, startup_evidence
 	]
