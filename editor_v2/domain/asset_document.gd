@@ -107,6 +107,17 @@ func validate() -> Array[String]:
 		errors.append("Asset FPS must be between 1 and 24.")
 	if layers.is_empty() or frames.is_empty():
 		errors.append("An asset must contain at least one layer and one frame.")
+	for layer in layers:
+		var layer_object: Object = layer as Object
+		var layer_name: String = str(layer_object.get("name")).strip_edges()
+		var layer_opacity: float = float(layer_object.get("opacity"))
+		var layer_blend_mode: String = str(layer_object.get("blend_mode"))
+		if layer_name.is_empty() or layer_name.length() > 48:
+			errors.append("Layer names must contain between 1 and 48 characters.")
+		if not is_finite(layer_opacity) or layer_opacity < 0.0 or layer_opacity > 1.0:
+			errors.append("Layer opacity must be finite and between 0 and 1.")
+		if layer_blend_mode not in ["normal", "multiply", "screen", "add"]:
+			errors.append("Layer blend mode is not supported.")
 	errors.append_array(_validate_graph(layers, frames, cel_contents))
 	return errors
 
