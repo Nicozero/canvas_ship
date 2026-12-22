@@ -828,7 +828,8 @@ func get_effective_bullet_id(placed_gun: Dictionary) -> String:
 	var ov: String = str(placed_gun.get("bullet_override_id", ""))
 	if not ov.is_empty() and not find_library_item("bullet", ov).is_empty():
 		return ov
-	var gun_item: Dictionary = find_library_item("gun", str(placed_gun.get("item_id", "")))
+	var override_asset: Variant = placed_gun.get("asset_override", {})
+	var gun_item: Dictionary = override_asset if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty() else find_library_item("gun", str(placed_gun.get("item_id", "")))
 	var bid: String = str(gun_item.get("bullet_id", "pulse_orb"))
 	if not find_library_item("bullet", bid).is_empty():
 		return bid
