@@ -204,15 +204,26 @@ func _write_report() -> void:
 	report += "## Automatic checks\n\n"
 	report += "| Check | Result | Evidence |\n"
 	report += "|---|---|---|\n"
-	report += "| Startup scene loaded | %s | %s |\n" % [_startup_scene_status, "Current scene available after startup." if _startup_scene_status == "PASS" else "No startup scene was available."]
+	var startup_evidence: String = "Current scene available after startup."
+	if _startup_scene_status != "PASS":
+		startup_evidence = "No startup scene was available."
+	report += "| Startup scene loaded | %s | %s |\\n" % [
+		_startup_scene_status, startup_evidence
+	]
 	var navigation_status: String = "PASS" if _scene_transition_count > 0 else "NOT EXERCISED"
-	report += "| Scene navigation | %s | %d scene change signal(s). |\n" % [navigation_status, _scene_transition_count]
+	report += "| Scene navigation | %s | %d scene change signal(s). |\\n" % [
+		navigation_status, _scene_transition_count
+	]
 	var capture_status: String = "FAIL"
 	if not _captures.is_empty() and capture_failures == 0:
 		capture_status = "PASS"
-	report += "| Screenshot capture | %s | %d captured, %d failed. |\n" % [capture_status, _captures.size() - capture_failures, capture_failures]
-	report += "| Gameplay/editor behavior | NOT AUTOMATED | Requires interaction-level assertions; no pass is inferred from screenshots. |\n"
-	report += "| Engine debugger errors | NOT AVAILABLE | GDScript cannot read the complete Godot Output/Debugger log. |\n\n"
+	report += "| Screenshot capture | %s | %d captured, %d failed. |\\n" % [
+		capture_status, _captures.size() - capture_failures, capture_failures
+	]
+	report += "| Gameplay/editor behavior | NOT AUTOMATED | "
+	report += "Requires interaction-level assertions; screenshots do not imply a pass. |\\n"
+	report += "| Engine debugger errors | NOT AVAILABLE | "
+	report += "GDScript cannot read the complete Godot Output/Debugger log. |\\n\\n"
 
 	report += "## Runtime performance\n\n"
 	report += "- **Frames observed:** %d\n" % _frame_count
@@ -224,7 +235,8 @@ func _write_report() -> void:
 	report += "- **Current static memory:** %.1f MiB\n" % (_memory_current_bytes / 1048576.0)
 	report += "- **Peak sampled static memory:** %.1f MiB\n" % (_memory_peak_bytes / 1048576.0)
 	report += "- **Current object count:** %.0f\n\n" % _object_count
-	report += "Performance values are observational samples, not pass/fail thresholds. Minimum/maximum FPS are derived from observed frame times.\n\n"
+	report += "Performance values are observations, not pass/fail thresholds. "
+	report += "Minimum/maximum FPS are derived from observed frame times.\\n\\n"
 
 	report += "## Scene captures\n\n"
 	if _captures.is_empty():
@@ -241,7 +253,9 @@ func _write_report() -> void:
 		report += "\n"
 
 	report += "## Interpretation\n\n"
-	report += "A PASS confirms only the specific automatic check in its evidence column. It does not certify drawing, undo/redo, playback, persistence, touch accuracy, or overall gameplay.\n"
+	report += "A PASS confirms only the specific automatic check in its evidence column. "
+	report += "It does not certify drawing, undo/redo, playback, persistence, touch accuracy, "
+	report += "or overall gameplay.\\n"
 	report_file.store_string(report)
 	report_file.close()
 
