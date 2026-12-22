@@ -567,6 +567,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_play_button.button_pressed = is_playing
 	_play_button.text = "Pause" if is_playing else "Play"
 	_play_button.disabled = (asset.get("frames") as Array).size() <= 1
+	_onion_skin_button.disabled = (asset.get("frames") as Array).size() <= 1
 	_onion_skin_button.button_pressed = bool(session.get("onion_skin_enabled"))
 	_status_label.text = "%d × %d  ·  %d FPS" % [
 		int(asset.get("width")),
@@ -593,6 +594,7 @@ func _ensure_frame_buttons(asset: RefCounted) -> void:
 	if signature == _frame_signature:
 		return
 	_frame_signature = signature
+	_frame_texture_cache.clear()
 	for child in _frame_row.get_children():
 		child.queue_free()
 	_frame_buttons.clear()
