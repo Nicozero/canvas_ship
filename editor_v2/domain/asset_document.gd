@@ -361,6 +361,117 @@ func remove_layer(layer_id: String) -> bool:
 	return true
 
 
+## Stable-ID lookup helpers keep session selection independent of timeline order.
+func get_frame_index(frame_id: String) -> int:
+	for index in range(frames.size()):
+		if str(frames[index].get("id")) == frame_id:
+			return index
+	return -1
+
+
+func get_layer_index(layer_id: String) -> int:
+	for index in range(layers.size()):
+		if str(layers[index].get("id")) == layer_id:
+			return index
+	return -1
+
+
+## Reorders a frame without changing its stable ID or any cel references.
+func move_frame(frame_id: String, target_index: int) -> bool:
+	var source_index: int = get_frame_index(frame_id)
+	if source_index < 0 or target_index < 0 or target_index >= frames.size() or source_index == target_index:
+		return false
+	var exposure: RefCounted = frames.pop_at(source_index) as RefCounted
+	frames.insert(target_index, exposure)
+	if frame_idx == source_index:
+		frame_idx = target_index
+	elif source_index < frame_idx and target_index >= frame_idx:
+		frame_idx -= 1
+	elif source_index > frame_idx and target_index <= frame_idx:
+		frame_idx += 1
+	return true
+
+
+## Reorders a layer track; exposures remain keyed by the same stable layer ID.
+func move_layer(layer_id: String, target_index: int) -> bool:
+	var source_index: int = get_layer_index(layer_id)
+	if source_index < 0 or target_index < 0 or target_index >= layers.size() or source_index == target_index:
+		return false
+	var layer: RefCounted = layers.pop_at(source_index) as RefCounted
+	layers.insert(target_index, layer)
+	return true
+
+
+## Restores a removed frame and only recreates cel payloads that became orphaned.
+func restore_frame_snapshot(frame_dto: Dictionary, content_dtos: Dictionary, insert_index: int) -> bool:
+	if insert_index < 0 or insert_index > frames.size():
+		return false
+	var frame_id: String = str(frame_dto.get("id", ""))
+	if frame_id.is_empty() or get_frame_index(frame_id) >= 0:
+		return false
+	var exposure: RefCounted = FrameExposureScript.new()
+	if not bool(exposure.call("load_dto", frame_dto)):
+		return false
+	var cels: Dictionary = exposure.get("cel_ids")
+	if cels.size() != layers.size():
+		return false
+	var pending_contents: Dictionary = {}
+	for layer in layers:
+		var layer_id: String = str(layer.get("id"))
+		var content_id: String = str(cels.get(layer_id, ""))
+		if content_id.is_empty():
+			return false
+		if cel_contents.has(content_id) or pending_contents.has(content_id):
+			continue
+		var content_dto: Dictionary = content_dtos.get(content_id, {})
+		if content_dto.is_empty():
+			return false
+		var content: RefCounted = CelContentScript.new()
+		if not bool(content.call("load_dto", content_dto)):
+			return false
+		pending_contents[content_id] = content
+	for content_id in pending_contents.keys():
+		cel_contents[content_id] = pending_contents[content_id]
+	frames.insert(insert_index, exposure)
+	if frame_idx >= insert_index:
+		frame_idx += 1
+	return true
+
+
+## Restores a removed layer and its per-frame cel references without duplicating shared payloads.
+func restore_layer_snapshot(layer_dto: Dictionary, content_ids_by_frame: Array, content_dtos: Dictionary, insert_index: int) -> bool:
+	if insert_index < 0 or insert_index > layers.size() or content_ids_by_frame.size() != frames.size():
+		return false
+	var layer: RefCounted = LayerTrackScript.new()
+	if not bool(layer.call("load_dto", layer_dto)):
+		return false
+	var layer_id: String = str(layer.get("id"))
+	if layer_id.is_empty() or get_layer_index(layer_id) >= 0:
+		return false
+	var pending_contents: Dictionary = {}
+	var normalized_ids: Array[String] = []
+	for raw_content_id in content_ids_by_frame:
+		var content_id: String = str(raw_content_id)
+		if content_id.is_empty():
+			return false
+		normalized_ids.append(content_id)
+		if cel_contents.has(content_id) or pending_contents.has(content_id):
+			continue
+		var content_dto: Dictionary = content_dtos.get(content_id, {})
+		if content_dto.is_empty():
+			return false
+		var content: RefCounted = CelContentScript.new()
+		if not bool(content.call("load_dto", content_dto)):
+			return false
+		pending_contents[content_id] = content
+	for content_id in pending_contents.keys():
+		cel_contents[content_id] = pending_contents[content_id]
+	layers.insert(insert_index, layer)
+	for frame_index in range(frames.size()):
+		frames[frame_index].call("set_cel_id", layer_id, normalized_ids[frame_index])
+	return true
+
+
 func _prune_orphan_cel_contents() -> void:
 	var referenced_ids: Dictionary = {}
 	for exposure in frames:
