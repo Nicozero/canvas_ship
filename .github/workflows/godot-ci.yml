@@ -146,6 +146,15 @@ jobs:
             exit 1
           fi
           grep -Eq '^Editor layout smoke: 0 failed$' editor-layout.log
+      - name: Smoke test interactive title menu
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/title_menu_smoke.gd 2>&1 | tee title-menu.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' title-menu.log; then
+            exit 1
+          fi
+          grep -Eq '^Title menu smoke: 0 failed$' title-menu.log
+
       - name: Smoke test main scene
         run: |
           set -euo pipefail
