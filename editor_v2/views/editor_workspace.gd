@@ -40,7 +40,11 @@ var _redo_button: Button
 var _add_frame_button: Button
 var _add_layer_button: Button
 var _export_button: Button
+var _project_menu_button: MenuButton
 var _profile_label: Label
+var _project_repository: RefCounted
+var _project_adapter: RefCounted
+var _asset_normalizer: Callable
 var _id_sequence: int = 0
 
 var _tool_buttons: Dictionary = {}
@@ -82,6 +86,55 @@ func refresh_document() -> void:
 	_refresh_ui(true)
 
 
+## Injects persistence services at the composition boundary; the editor view never owns legacy normalization.
+func configure_project_persistence(repository: RefCounted, adapter: RefCounted, normalize_asset: Callable) -> bool:
+	if repository == null or adapter == null or not normalize_asset.is_valid():
+		return false
+	_project_repository = repository
+	_project_adapter = adapter
+	_asset_normalizer = normalize_asset
+	_project_menu_button.disabled = false
+	return true
+
+
+func get_default_project_path() -> String:
+	return "user://projects/dankyanz_project.json"
+
+
+## Saves the current ProjectDocument through the injected repository and DTO adapter.
+func save_project_to_path(path: String) -> Dictionary:
+	if session == null or _project_repository == null or _project_adapter == null:
+		return {"ok": false, "error": "Project persistence is not configured."}
+	var project: RefCounted = session.get("project") as RefCounted
+	var result: Dictionary = _project_repository.call("save_project", path, project, _project_adapter)
+	_set_project_status("SAVED", path, result)
+	return result
+
+
+## Loads a fresh project graph and clears history so commands cannot target the replaced document.
+func load_project_from_path(path: String) -> Dictionary:
+	if session == null or _project_repository == null or _project_adapter == null or not _asset_normalizer.is_valid():
+		return {"ok": false, "error": "Project persistence is not configured."}
+	var result: Dictionary = _project_repository.call("load_project", path, _project_adapter, _asset_normalizer)
+	if not bool(result.get("ok", false)):
+		_set_project_status("OPEN FAILED", path, result)
+		return result
+	var loaded_project: RefCounted = result.get("project") as RefCounted
+	_last_render_key = ""
+	if loaded_project == null or not bool(session.call("bind_project", loaded_project)):
+		result["ok"] = false
+		result["error"] = "Loaded project could not be bound to the editor session."
+		_set_project_status("OPEN FAILED", path, result)
+		return result
+	if history != null:
+		history.call("clear")
+	_canvas_input.bind(session, history)
+	_refresh_ui(false)
+	_set_project_status("OPENED", path, result)
+	document_changed.emit()
+	return result
+
+
 func get_undo_button() -> Button:
 	return _undo_button
 
@@ -100,6 +153,10 @@ func get_add_layer_button() -> Button:
 
 func get_export_button() -> Button:
 	return _export_button
+
+
+func get_project_menu_button() -> MenuButton:
+	return _project_menu_button
 
 
 func get_tool_button(tool_id: String) -> Button:
@@ -199,6 +256,16 @@ func _build_header() -> void:
 	_export_button = _make_button("Export", Vector2(82, 44))
 	_export_button.pressed.connect(_on_export_pressed)
 	row.add_child(_export_button)
+	_project_menu_button = MenuButton.new()
+	_project_menu_button.text = "File"
+	_project_menu_button.custom_minimum_size = Vector2(54, 44)
+	_project_menu_button.focus_mode = Control.FOCUS_ALL
+	_project_menu_button.disabled = true
+	_project_menu_button.get_popup().add_item("Save Project", 1)
+	_project_menu_button.get_popup().add_item("Open Project", 2)
+	_project_menu_button.get_popup().id_pressed.connect(_on_project_menu_item_pressed)
+	ThemeFactory.style_button(_project_menu_button, false, ThemeFactory.ACCENT, 12, 8, 4)
+	row.add_child(_project_menu_button)
 
 
 func _build_toolbar() -> void:
@@ -674,3 +741,21 @@ func _on_export_pressed() -> void:
 	var export_error: Error = export_active_frame(export_path)
 	if export_error != OK and _status_label != null:
 		_status_label.text = "EXPORT FAILED · %d" % int(export_error)
+
+
+
+func _on_project_menu_item_pressed(item_id: int) -> void:
+	var path: String = get_default_project_path()
+	if item_id == 1:
+		save_project_to_path(path)
+	elif item_id == 2:
+		load_project_from_path(path)
+
+
+func _set_project_status(action: String, path: String, result: Dictionary) -> void:
+	if _status_label == null:
+		return
+	if bool(result.get("ok", false)):
+		_status_label.text = "%s · %s" % [action, path.get_file()]
+	else:
+		_status_label.text = "%s · %s" % [action, str(result.get("error", "Unknown error"))]
