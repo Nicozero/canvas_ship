@@ -1998,12 +1998,4 @@ func _apply_bundle(d: Dictionary) -> void:
 		if typeof(profiles[pid]) == TYPE_DICTIONARY:
 			var profile_asset: Dictionary = profiles[pid]
 			ensure_frame_layers(profile_asset)
-	for slot_type in libraries.keys():
-		if typeof(libraries[slot_type]) != TYPE_ARRAY:
-			continue
-		var library_items: Array = libraries[slot_type]
-		for item_variant in library_items:
-			if typeof(item_variant) == TYPE_DICTIONARY:
-				var library_asset: Dictionary = item_variant
-				ensure_frame_layers(library_asset)
 	_restore_active_frame_index()
