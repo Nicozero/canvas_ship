@@ -1019,7 +1019,15 @@ func _on_canvas_gui_input(event: InputEvent) -> void:
 func _apply_canvas_transform() -> void:
 	if _canvas_viewport == null or _canvas_texture == null or _canvas_grid_overlay == null:
 		return
-	var asset: RefCounted = session.call("get_active_asset") as RefCounted if session != null else null
+	var asset: RefCounted = null
+	var zoom: float = 1.0
+	var pan_offset: Vector2 = Vector2.ZERO
+	var grid_enabled: bool = false
+	if session != null:
+		asset = session.call("get_active_asset") as RefCounted
+		zoom = float(session.get("zoom"))
+		pan_offset = session.get("pan")
+		grid_enabled = bool(session.get("grid_enabled"))
 	var document_width: int = int(asset.get("width")) if asset != null else 8
 	var document_height: int = int(asset.get("height")) if asset != null else 8
 	if document_width <= 0 or document_height <= 0 or _canvas_viewport.size.x <= 0.0 or _canvas_viewport.size.y <= 0.0:
@@ -1028,15 +1036,13 @@ func _apply_canvas_transform() -> void:
 		_canvas_viewport.size.x / float(document_width),
 		_canvas_viewport.size.y / float(document_height)
 	)
-	var zoom: float = float(session.get("zoom")) if session != null else 1.0
 	var scale_factor: float = base_scale * zoom
 	var rendered_size: Vector2 = Vector2(document_width, document_height) * scale_factor
-	var pan_offset: Vector2 = session.get("pan") if session != null else Vector2.ZERO
 	var image_origin: Vector2 = (_canvas_viewport.size - rendered_size) * 0.5 + pan_offset
 	for canvas_item in [_onion_previous_texture, _onion_next_texture, _canvas_texture, _canvas_grid_overlay]:
 		canvas_item.position = image_origin
 		canvas_item.size = rendered_size
-	_canvas_grid_overlay.call("configure", document_width, document_height, scale_factor, bool(session.get("grid_enabled")) if session != null else false)
+	_canvas_grid_overlay.call("configure", document_width, document_height, scale_factor, grid_enabled)
 
 
 func _zoom_at_position(position: Vector2, factor: float) -> void:
