@@ -80,8 +80,8 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	var timeline_heading: Control = workspace.call("get_timeline_heading") as Control
 	var toolbar_row: Control = workspace.call("get_toolbar_row") as Control
 	var frame_scroll: ScrollContainer = workspace.call("get_frame_scroll") as ScrollContainer
-	if compact_landscape:
-		_expect(not timeline_heading.visible, "compact landscape hides the tall timeline heading")
+	if compact_portrait or compact_landscape:
+		_expect(not timeline_heading.visible, "compact screens hide the wide timeline heading")
 		for timeline_control in [
 			workspace.get("_duration_spinbox"),
 			workspace.get("_onion_skin_button"),
@@ -89,9 +89,9 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 			workspace.get("_add_frame_button"),
 		]:
 			_expect((timeline_control as Control).get_parent() == toolbar_row, "compact landscape moves timeline actions into the scrollable toolbar")
-		_expect(frame_scroll.size.y >= 44.0, "compact landscape preserves touch-sized frame buttons")
+		_expect(frame_scroll.size.y >= 44.0, "compact screens preserve touch-sized frame buttons")
 	else:
-		_expect(timeline_heading.visible, "timeline heading returns outside compact landscape")
+		_expect(timeline_heading.visible, "timeline heading returns outside compact layouts")
 		_expect((workspace.get("_play_button") as Control).get_parent() == timeline_heading, "timeline actions return to the timeline heading")
 	var canvas: Control = workspace.call("get_canvas_panel") as Control
 	var side: Control = workspace.call("get_side_panel") as Control
