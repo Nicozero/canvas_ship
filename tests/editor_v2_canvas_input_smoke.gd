@@ -51,6 +51,15 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 		await process_frame
 		return
 
+	# A pointer-down in the TextureRect letterbox must not retain gesture ownership.
+	var outside_down: InputEventMouseButton = InputEventMouseButton.new()
+	outside_down.button_index = MOUSE_BUTTON_LEFT
+	outside_down.pressed = true
+	outside_down.position = Vector2(-2.0, -2.0)
+	canvas.gui_input.emit(outside_down)
+	var initial_metrics: Dictionary = workspace.call("get_canvas_input_metrics")
+	_expect(not bool(initial_metrics["gesture_active"]), "out-of-bounds pointer-down is rejected without retaining the gesture")
+
 	# Mouse down + motion + up must create one continuous, single-history stroke.
 	var mouse_start: Vector2 = _canvas_position(canvas, 2, 3)
 	var mouse_end: Vector2 = _canvas_position(canvas, 10, 3)
@@ -81,6 +90,25 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	redo_button.pressed.emit()
 	_expect(document.call("get_pixel", 0, "layer_hull", 10, 3) == "#ffffff", "workspace redo restores the mouse stroke")
 
+	# A canceled touch discards its uncommitted pixels and releases the gesture owner.
+	session.call("set_tool", "brush")
+	var canceled_position: Vector2 = _canvas_position(canvas, 4, 4)
+	var canceled_down: InputEventScreenTouch = InputEventScreenTouch.new()
+	canceled_down.index = 1
+	canceled_down.pressed = true
+	canceled_down.position = canceled_position
+	canvas.gui_input.emit(canceled_down)
+	var canceled_up: InputEventScreenTouch = InputEventScreenTouch.new()
+	canceled_up.index = 1
+	canceled_up.pressed = false
+	canceled_up.canceled = true
+	canceled_up.position = canceled_position
+	canvas.gui_input.emit(canceled_up)
+	var canceled_metrics: Dictionary = workspace.call("get_canvas_input_metrics")
+	_expect(not bool(canceled_metrics["gesture_active"]), "canceled touch releases gesture ownership")
+	_expect(document.call("get_pixel", 0, "layer_hull", 4, 4) == "", "canceled touch does not mutate the document")
+	_expect(history.call("get_history_size") == 1, "canceled touch does not create history")
+
 	# Touch follows the same command path and erase writes an empty pixel value.
 	session.call("set_tool", "erase")
 	var touch_position: Vector2 = _canvas_position(canvas, 5, 3)
@@ -95,12 +123,14 @@ func _verify_canvas_input(viewport_size: Vector2i) -> void:
 	touch_up.position = touch_position
 	canvas.gui_input.emit(touch_up)
 	await process_frame
+	await process_frame
 	_expect(document.call("get_pixel", 0, "layer_hull", 5, 3) == "", "touch erase gesture commits through the canvas")
 	_expect(history.call("get_history_size") == 2, "touch gesture is one additional history entry")
 
 	var metrics: Dictionary = workspace.call("get_canvas_input_metrics")
 	_expect(metrics.has("input_callback_usec") and int(metrics["input_callback_usec"]) >= 0, "input callback duration is exposed")
 	_expect(metrics.has("command_usec") and int(metrics["command_usec"]) >= 0, "command duration is exposed")
+	_expect(metrics.has("input_to_frame_post_draw_usec") and int(metrics["input_to_frame_post_draw_usec"]) >= 0, "pointer-to-rendered-frame completion is measured")
 	_expect(not bool(metrics["gesture_active"]), "completed pointer gesture releases canvas ownership")
 
 	workspace.queue_free()
