@@ -99,6 +99,21 @@ func next_id(prefix: String) -> String:
 	_id_counter += 1
 	return "%s_%d_%d" % [prefix, Time.get_ticks_msec() % 10000, _id_counter]
 
+## Recover the highest persisted numeric ID suffix for older projects that predate id_counter.
+func _advance_id_counter_from_value(value: Variant) -> void:
+	if typeof(value) == TYPE_DICTIONARY:
+		var data: Dictionary = value
+		for key in data.keys():
+			if str(key) == "id":
+				var id_parts: PackedStringArray = str(data[key]).split("_")
+				if id_parts.size() >= 3 and id_parts[id_parts.size() - 1].is_valid_int():
+					_id_counter = maxi(_id_counter, id_parts[id_parts.size() - 1].to_int())
+			else:
+				_advance_id_counter_from_value(data[key])
+	elif typeof(value) == TYPE_ARRAY:
+		for item in value as Array:
+			_advance_id_counter_from_value(item)
+
 func init_defaults() -> void:
 	palette = Presets.DEFAULT_PALETTE.duplicate(true)
 	active_color = "#22d3ee"
@@ -177,6 +192,8 @@ func get_canvas_display_asset() -> Dictionary:
 		return context["ship"]
 	return get_active_asset()
 
+## Read-only lookup for the current editing target.
+## Normalization is performed when projects/assets enter the state model, not during UI reads.
 func get_active_asset() -> Dictionary:
 	if is_editing_slot():
 		if str(editing_slot.get("edit_mode", "library")) == "instance":
@@ -186,43 +203,43 @@ func get_active_asset() -> Dictionary:
 			var placed_slot: Dictionary = get_placed_slot(ship, placed_id)
 			var override_asset: Variant = placed_slot.get("asset_override", {})
 			if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
-				ensure_frame_layers(override_asset)
 				return override_asset
 		else:
-			var st: String = str(editing_slot.get("slot_type", ""))
-			var iid: String = str(editing_slot.get("item_id", ""))
-			var found: Dictionary = find_library_item(st, iid)
-			if not found.is_empty():
-				return found
-		editing_slot = {}
-	if not profiles.has(active_profile_id) or typeof(profiles.get(active_profile_id)) != TYPE_DICTIONARY:
-		var fallback_id: String = ""
-		for candidate in profile_order:
-			var candidate_id: String = str(candidate)
-			if profiles.has(candidate_id) and typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
-				fallback_id = candidate_id
-				break
-		if fallback_id.is_empty():
-			for candidate in profiles.keys():
-				var candidate_id: String = str(candidate)
-				if typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
-					fallback_id = candidate_id
-					break
-		if fallback_id.is_empty():
-			init_defaults()
-		else:
-			active_profile_id = fallback_id
-	var p: Dictionary = profiles[active_profile_id]
-	ensure_frame_layers(p)
-	return p
+			var slot_type: String = str(editing_slot.get("slot_type", ""))
+			var item_id: String = str(editing_slot.get("item_id", ""))
+			var items_variant: Variant = libraries.get(slot_type, [])
+			if typeof(items_variant) == TYPE_ARRAY:
+				for item_variant in items_variant as Array:
+					if typeof(item_variant) == TYPE_DICTIONARY:
+						var item: Dictionary = item_variant
+						if str(item.get("id", "")) == item_id:
+							return item
 
+	if profiles.has(active_profile_id) and typeof(profiles[active_profile_id]) == TYPE_DICTIONARY:
+		return profiles[active_profile_id]
+
+	for candidate in profile_order:
+		var candidate_id: String = str(candidate)
+		if profiles.has(candidate_id) and typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+			return profiles[candidate_id]
+	for candidate in profiles.keys():
+		var candidate_id: String = str(candidate)
+		if typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
+			return profiles[candidate_id]
+	return {}
+
+## Returns the selected layer without changing the stored selection index.
 func get_active_layer_dict(asset: Dictionary) -> Dictionary:
-	ensure_frame_layers(asset)
-	var layers: Array = asset["layers"]
+	var layers_variant: Variant = asset.get("layers", [])
+	if typeof(layers_variant) != TYPE_ARRAY:
+		return {}
+	var layers: Array = layers_variant
 	if layers.is_empty():
 		return {}
-	active_layer_idx = clampi(active_layer_idx, 0, layers.size() - 1)
-	return layers[active_layer_idx]
+	var safe_index: int = clampi(active_layer_idx, 0, layers.size() - 1)
+	if typeof(layers[safe_index]) != TYPE_DICTIONARY:
+		return {}
+	return layers[safe_index]
 
 func is_layer_locked(asset: Dictionary, layer_id: String) -> bool:
 	for layer_variant in (asset.get("layers", []) as Array):
@@ -300,12 +317,18 @@ func set_layer_locked(layer_id: String, locked: bool) -> bool:
 			return true
 	return false
 
+## Returns the selected frame without mutating the asset or editor selection.
 func get_active_frame_dict(asset: Dictionary) -> Dictionary:
-	ensure_frame_layers(asset)
-	var frames: Array = asset["frames"]
-	active_frame_idx = clampi(active_frame_idx, 0, frames.size() - 1)
-	asset["frame_idx"] = active_frame_idx
-	return frames[active_frame_idx]
+	var frames_variant: Variant = asset.get("frames", [])
+	if typeof(frames_variant) != TYPE_ARRAY:
+		return {}
+	var frames: Array = frames_variant
+	if frames.is_empty():
+		return {}
+	var safe_index: int = clampi(active_frame_idx, 0, frames.size() - 1)
+	if typeof(frames[safe_index]) != TYPE_DICTIONARY:
+		return {}
+	return frames[safe_index]
 
 func set_active_color(hex_color: String) -> void:
 	if hex_color != active_color:
@@ -778,9 +801,15 @@ func _make_snapshot() -> Dictionary:
 	}
 
 func _apply_snapshot(snap: Dictionary) -> void:
-	var data: Dictionary = (snap["data"] as Dictionary).duplicate(true)
+	var raw_data: Variant = snap.get("data", null)
+	if typeof(raw_data) != TYPE_DICTIONARY:
+		return
+	var data: Dictionary = (raw_data as Dictionary).duplicate(true)
 	if bool(snap.get("is_slot", false)):
-		var ref: Dictionary = snap["slot_ref"]
+		var raw_ref: Variant = snap.get("slot_ref", {})
+		if typeof(raw_ref) != TYPE_DICTIONARY or (raw_ref as Dictionary).is_empty():
+			return
+		var ref: Dictionary = raw_ref
 		if str(ref.get("edit_mode", "library")) == "instance":
 			var return_profile: String = str(ref.get("return_profile", active_profile_id))
 			var ship: Dictionary = profiles.get(return_profile, {})
@@ -1261,6 +1290,9 @@ func add_layer() -> void:
 
 func move_layer(idx: int, delta: int) -> void:
 	var asset: Dictionary = get_active_asset()
+	if asset.is_empty():
+		return
+	ensure_frame_layers(asset)
 	var layers: Array = asset.get("layers", [])
 	var target: int = idx + delta
 	if delta == 0 or idx < 0 or idx >= layers.size() or target < 0 or target >= layers.size():
@@ -1952,6 +1984,15 @@ func _apply_bundle(d: Dictionary) -> void:
 		layout_override = str(d["layout_override"])
 	if d.has("radial_config") and typeof(d["radial_config"]) == TYPE_DICTIONARY:
 		radial_config = d["radial_config"]
+	# Keep IDs monotonic across restarts and recover legacy projects without a saved counter.
+	_id_counter = maxi(_id_counter, int(d.get("id_counter", 100)))
+	_advance_id_counter_from_value(profiles)
+	_advance_id_counter_from_value(libraries)
+	_advance_id_counter_from_value(custom_templates)
 	for pid in profiles.keys():
 		ensure_frame_layers(profiles[pid])
+	for slot_type in libraries.keys():
+		for item in libraries[slot_type] as Array:
+			if typeof(item) == TYPE_DICTIONARY:
+				ensure_frame_layers(item)
 	_restore_active_frame_index()
