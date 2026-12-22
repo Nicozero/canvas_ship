@@ -20,6 +20,7 @@ func _initialize() -> void:
 		"test_premade_template_clone_is_independent_and_custom",
 		"test_layer_lock_blocks_pixel_and_cel_mutations",
 		"test_public_cel_pixel_query",
+		"test_frame_clipboard_state_api",
 		"test_layer_opacity_compositing_and_merge_safety",
 		"test_undo_restores_editor_selection_and_tool",
 		"test_layer_blend_modes_composite_and_persist",
@@ -1186,6 +1187,32 @@ func test_premade_template_clone_is_independent_and_custom() -> bool:
 	state.init_defaults()
 	return true
 
+
+func test_frame_clipboard_state_api() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	state.ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if frames.size() < 2:
+		state.add_frame(false)
+		frames = asset.get("frames", [])
+	state.set_active_frame(0, false)
+	var pixels: Dictionary = state.get_active_pixel_map(asset)
+	pixels.clear()
+	pixels["1,2"] = "#abcdef"
+	_expect(state.set_active_frame_exposure_ticks(4), "frame clipboard source exposure is configured")
+	_expect(state.copy_frame_to_clipboard(0), "frame can be copied through the state API")
+	state.set_active_frame(1, false)
+	var target_pixels: Dictionary = state.get_active_pixel_map(asset)
+	target_pixels.clear()
+	_expect(state.paste_frame_from_clipboard(1), "frame clipboard can be pasted through the state API")
+	_expect(str(state.get_active_pixel_map(asset).get("1,2", "")) == "#abcdef", "frame paste restores pixel content")
+	_expect(state.get_frame_exposure_ticks((asset.get("frames", []) as Array)[1]) == 4, "frame paste restores exposure timing")
+	_expect(not state.is_cel_linked(asset, 1, str(state.get_active_layer_dict(asset).get("id", ""))), "frame paste creates independent cel content")
+	_expect(state.undo(), "frame paste can be undone")
+	_expect(state.get_active_pixel_map(asset).is_empty(), "undo restores target frame pixels")
+	_expect(state.get_frame_exposure_ticks((asset.get("frames", []) as Array)[1]) == 1, "undo restores target exposure")
+	return true
 
 func test_public_cel_pixel_query() -> bool:
 	state.init_defaults()
