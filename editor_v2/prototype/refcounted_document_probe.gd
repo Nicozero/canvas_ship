@@ -20,7 +20,7 @@ func load_dto(dto: Dictionary) -> void:
 	exposures = (dto.get("exposures", {}) as Dictionary).duplicate(true)
 
 func duplicate_document() -> RefCounted:
-	var copy: RefCountedDocumentProbe = RefCountedDocumentProbe.new()
+	var copy: RefCounted = get_script().new() as RefCounted
 	copy.schema_version = schema_version
 	copy.cel_contents = cel_contents.duplicate(true)
 	copy.exposures = exposures.duplicate(true)
