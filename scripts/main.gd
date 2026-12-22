@@ -636,7 +636,7 @@ func _sync_all() -> void:
 	_edit_banner.visible = state.is_editing_slot()
 	if state.is_editing_slot():
 		_edit_name_input.text = str(asset.get("name", ""))
-		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "SHARED"
+		_edit_mode_lbl.text = "INSTANCE" if str(state.editing_slot.get("edit_mode", "library")) == "instance" else "LIBRARY"
 		var st: String = str(state.editing_slot.get("slot_type", ""))
 		_edit_bullet_chip.visible = (st == "gun")
 		if st == "gun":
