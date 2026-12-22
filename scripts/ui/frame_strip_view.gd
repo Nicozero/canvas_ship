@@ -121,6 +121,7 @@ func rebuild() -> void:
 
 	var shared_frame_indices: Array[int] = _get_shared_frame_indices(asset)
 	for frame_index in range(frames.size()):
+		var frame_data: Dictionary = frames[frame_index]
 		var is_active: bool = frame_index == state.active_frame_idx
 		var is_shared: bool = shared_frame_indices.has(frame_index)
 
