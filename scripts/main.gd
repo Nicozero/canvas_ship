@@ -41,6 +41,9 @@ var studio_dialog: StudioDialog
 # Collapse multiple state notifications into one expensive UI synchronization pass.
 var _sync_all_pending: bool = false
 
+# Restarted on each save request; one JSON write occurs after edits settle.
+var _save_timer: Timer
+
 # Root layout containers
 var _root_vb: VBoxContainer
 var _workspace: BoxContainer # Swaps orientation via BoxContainer.vertical
@@ -115,6 +118,13 @@ var _last_layout_is_land: bool = false
 func _ready() -> void:
 	theme = ThemeFactory.make_app_theme()
 	state = StudioState.new()
+	_save_timer = Timer.new()
+	_save_timer.one_shot = true
+	_save_timer.wait_time = 0.45
+	_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_save_timer.timeout.connect(_flush_project_save)
+	add_child(_save_timer)
+	state.set_save_scheduler(Callable(self, "_queue_project_save"))
 	state.state_changed.connect(_queue_sync_all)
 	state.status_message.connect(_show_toast)
 
@@ -129,6 +139,22 @@ func _ready() -> void:
 	resized.connect(_apply_layout_orientation)
 	_apply_layout_orientation()
 	_sync_all()
+
+## Debounce repeated persistence requests while keeping the state model scene-tree independent.
+func _queue_project_save() -> void:
+	if _save_timer != null and is_instance_valid(_save_timer):
+		_save_timer.start(0.45)
+
+func _flush_project_save() -> void:
+	if state != null:
+		state.flush_save_to_disk()
+
+func _notification(what: int) -> void:
+	# Mobile suspension may happen without a normal window-close event.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if _save_timer != null and is_instance_valid(_save_timer):
+			_save_timer.stop()
+		_flush_project_save()
 
 func _init_overlays() -> void:
 	tooltips = TooltipManager.new()
