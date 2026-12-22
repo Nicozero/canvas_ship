@@ -137,3 +137,8 @@ The main editor switches between a horizontal canvas/inspector arrangement in la
 ## Editor implementation policy
 
 The production editor under `scripts/` and `scenes/main.tscn` is the sole supported editor implementation. The parallel Editor v2 prototype was retired because it was not integrated into the application entry flow and duplicated document, command, rendering, persistence, and test infrastructure. Its design record is preserved in `docs/archive/EDITOR_V2_RETIREMENT.md`; do not reintroduce a second editor architecture without an explicit migration plan and acceptance gate.
+
+
+## Android Termux bridge
+
+`tools/termux_bridge.py` is an optional, standard-library Python agent for Android Termux. It polls GitHub issues in `Nicozero/canvas_ship` as a task queue, filters by an explicitly configured GitHub author and a fixed command allowlist, runs local device/repository checks, then posts bounded results and closes the issue. It stores its fine-grained token outside the repository in `~/.config/dankyanz-bridge/config.json` with owner-only permissions. It does not use an OpenAI API, expose an inbound port, or execute arbitrary issue-provided shell commands. Setup, token permissions, supported operations, and Android/Godot limitations are documented in `docs/TERMUX_GITHUB_BRIDGE.md`.
