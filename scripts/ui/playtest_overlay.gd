@@ -459,8 +459,9 @@ func _process(raw_dt: float) -> void:
 
 	if not _game_over:
 		var gyro_axis: Vector2 = _read_gyro_input()
-		if gyro_axis != Vector2.ZERO:
-			_ship_pos += gyro_axis * 230.0 * dt
+		_gyro_input = _gyro_input.lerp(gyro_axis, minf(1.0, dt * 10.0))
+		if not _dragging and _gyro_input != Vector2.ZERO:
+			_ship_pos += _gyro_input * 230.0 * dt
 		var k_spd: float = 230.0
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
 			_ship_pos.x -= k_spd * dt
