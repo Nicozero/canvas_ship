@@ -1486,6 +1486,9 @@ func shift_active_layer(dx: int, dy: int) -> void:
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
+	if bool(ld.get("locked", false)):
+		status_message.emit("Unlock the active layer before shifting it.")
+		return
 	var lid: String = str(ld["id"])
 	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
@@ -1509,6 +1512,9 @@ func flip_active_layer(horizontal: bool) -> void:
 	var w: int = int(asset.get("width", 32))
 	var h: int = int(asset.get("height", 32))
 	var ld: Dictionary = get_active_layer_dict(asset)
+	if bool(ld.get("locked", false)):
+		status_message.emit("Unlock the active layer before flipping it.")
+		return
 	var lid: String = str(ld["id"])
 	var src: Dictionary = _resolve_cel_map(asset, active_frame_idx, lid)
 	push_undo()
