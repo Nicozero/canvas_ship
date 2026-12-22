@@ -214,6 +214,11 @@ func _get_cached_frame_thumbnail(asset: Dictionary, frame_data: Dictionary, fram
 		_thumbnail_cache[cache_key] = frame_texture
 	return frame_texture
 
+## Refreshes cached artwork in existing controls after in-place pixel mutations.
+func refresh_all_thumbnails() -> void:
+	for frame_index in range(thumbnails.size()):
+		refresh_thumbnail(frame_index)
+
 func refresh_thumbnail(frame_index: int) -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
