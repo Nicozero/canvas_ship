@@ -1,71 +1,63 @@
 # Editor v2 Data Model Decision
 
-**Status:** Provisional decision — RefCounted for mutable document/session entities  
+**Status:** RefCounted selected for mutable domain entities; document graph prototype under validation  
 **Date:** 2026-12-22  
-**Baseline:** `13c6100cb00936acffd56a4c5bc4a710d1a56231`
+**Engine:** Godot 4.8
 
 ## Existing persistence contract
 
-The current project is a mutable document model held in Dictionaries and Arrays. The stable cel-content IDs and exposure references are serialized directly as JSON-compatible data. Persistence writes a versioned bundle, and migration code translates older project formats into the current bundle shape.
+The current editor stores mutable project data in Dictionaries and Arrays. Asset interchange is `dankyanz.asset.v2`, full-project interchange is `dankyanz.bundle.v2`, and disk persistence writes a versioned project bundle. Legacy `starforge` formats are migrated before they enter the current document model.
 
-The important contract is the document graph and its stable IDs, not the current GDScript container type. Editor v2 must keep project data separate from scene-tree nodes and preserve JSON interchange compatibility.
+Stable cel-content IDs and exposure references are the important compatibility contract. A frame exposure references content by ID; the pixel payload belongs to the cel content, not to the frame.
 
-## Prototype
+## Runtime ownership decision
 
-Two minimal containers model the same document:
-
-- `editor_v2/prototype/resource_document_probe.gd`: custom Resource with exported document fields and deep duplication.
-- `editor_v2/prototype/refcounted_document_probe.gd`: RefCounted document with explicit deep-copy behavior.
-- `tests/editor_v2_data_model_probe.gd`: compares nested pixel-copy isolation, stable shared-cel references, JSON DTO round-trip, and reports deep-copy timings for an identical 64×64 payload.
-
-The probe intentionally does not use ResourceSaver or .tres files. The existing product contract is JSON project interchange, so both candidates must be evaluated through the same DTO boundary.
-
-## Preliminary architectural assessment
-
-| Concern | Resource | RefCounted |
-|---|---|---|
-| Mutable in-memory document ownership | Supported | Supported |
-| Nested data copy | `duplicate(true)` | Explicit copy method required |
-| JSON project interchange | Requires DTO conversion | Requires DTO conversion |
-| Native .tres serialization | Available, but not required by current contract | Not available |
-| Resource cache/path identity | Additional engine semantics to manage | No resource-path/cache semantics |
-| Explicit document lifecycle | Supported | Supported |
-| Risk of accidental shared nested data | Must understand Resource duplication rules | Must implement/test copy rules |
-
-## Provisional direction
-
-Prefer **RefCounted domain objects with explicit DTO serialization** for the mutable Editor v2 document unless the Godot 4.8 prototype reveals a concrete Resource advantage.
+Use **RefCounted domain objects for mutable Editor v2 document/session entities**. Use Resources for immutable built-in templates, themes, icons, and other static Godot-authored data.
 
 Reasons:
-- User documents are runtime-owned mutable sessions, not static project-authored .tres assets.
-- The canonical persistence/interchange boundary is versioned JSON.
-- Stable IDs should express shared cel and component relationships; implicit Resource object references are not needed.
-- An explicit copy/command contract makes transaction and undo behavior visible rather than relying on generic Resource duplication.
+- User documents are runtime-owned mutable sessions, not static `.tres` assets.
+- The canonical interchange boundary is explicit versioned JSON.
+- Stable IDs express shared cel and component relationships without implicit object-identity semantics.
+- Explicit copying and command transactions are easier to test than relying on generic Resource duplication.
 - Avoiding Resource path/cache semantics reduces accidental sharing risks for mutable user documents.
 
-Resources remain appropriate for immutable built-in templates, theme assets, icons, and other static data where Godot's native resource workflow is useful.
+The Godot 4.8 Resource-vs-RefCounted probe passed on CI. In its single 64×64 dictionary-pixel sample, RefCounted explicit deep copy was faster than Resource deep duplication. This is supporting evidence only, not a production benchmark or an Android performance claim.
 
-## Prototype result
+## Document graph prototype
 
-GitHub Actions run [51049082762](https://github.com/Nicozero/canvas_ship/actions/runs/51049082762) for commit `c8d9acdf0dcccda47276fcf95f38ebe856c5a0e8` completed successfully on Godot 4.8:
+The first typed graph prototype lives under `editor_v2/domain/`:
 
-- Resource: 20 deep copies of the 64×64 document payload — **16.441 ms**.
-- RefCounted: 20 explicit deep copies of the same payload — **9.247 ms**.
-- JSON DTO size — **72,590 bytes**.
-- Probe assertions — **0 failed**.
-- Existing regression runner — **432 passed, 0 failed**.
+- `cel_content.gd`: one mutable pixel payload with a stable content ID.
+- `layer_track.gd`: persistent layer identity and rendering properties.
+- `frame_exposure.gd`: frame identity, exposure duration, and layer-to-cel ID references.
+- `asset_document.gd`: validates and owns the graph, performs pixel edits, Make Unique, DTO conversion, and explicit deep duplication.
 
-This is one headless CI run, not a statistically controlled benchmark and not a target-device measurement. Treat the timing as supporting evidence only.
+Ownership and invariants:
+- Domain scripts extend RefCounted and have no scene-tree, Control, viewport, Texture, or file-system dependency.
+- Each layer and frame has a non-empty unique ID.
+- Every frame references exactly one existing cel payload per layer.
+- Cel references are stable IDs; multiple exposures can share one payload.
+- Orphan cel payloads and references to unknown layers/content are rejected.
+- `make_cel_unique` clones the payload and changes only the selected exposure's reference.
+- A failed `load_dto` does not replace the currently loaded document.
+- Frame DTOs contain cel IDs only; they do not duplicate pixel dictionaries.
 
-## Decision
+The prototype DTO is `dankyanz.editor_v2.asset.v1`. It is deliberately separate from the production `dankyanz.asset.v2` serializer until a repository adapter is implemented and tested. The current editor remains unchanged.
 
-Use **RefCounted domain objects for mutable Editor v2 document/session entities**, with explicit deep-copy/command behavior and a versioned JSON DTO boundary. Use Resources for immutable built-in assets where native resource loading/authoring is useful.
+## Validation
 
-Reasons:
-- Both candidates passed the same nested-copy and JSON round-trip checks.
-- The current product's user documents are runtime-owned and JSON-persisted; native `.tres` serialization is not required.
-- Explicit copy behavior is a clearer foundation for transactional edits and undo/redo.
-- The probe's RefCounted copy path was faster, although this result is not sufficient to claim production performance gains.
-- Stable IDs, not object-reference identity, remain the contract for cel sharing.
+`tests/editor_v2_domain_smoke.gd` verifies:
+- valid graph loading and invariant checks;
+- shared exposure identity;
+- Make Unique pixel preservation and isolation;
+- in-bounds pixel edits;
+- JSON DTO round-trip;
+- deep-copy isolation;
+- rejection of missing references and orphan content;
+- atomic failure behavior.
 
-Do not convert the current production state yet. First add domain-invariant tests and representative project fixtures. No Android performance claim can be made from a GitHub-hosted headless run.
+The CI test is headless Godot 4.8 evidence. It does not prove production UI behavior, Android input, or target-device performance.
+
+## Next architecture gate
+
+Before implementing the UI, add a repository adapter that converts the existing asset DTO into the typed domain graph and back, then compare stable IDs, reference relationships, and rendered pixels against all six committed reference fixtures. Only after that adapter passes should the first create/draw/undo/save/reload vertical slice begin.

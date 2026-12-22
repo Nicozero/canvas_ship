@@ -3,7 +3,7 @@
 **Status:** Architecture decision and implementation gate  
 **Date:** 2026-12-22  
 **Engine:** Godot 4.8  
-**Repository baseline:** `2bcb874034e267654591a441440f889ccea517c6`  
+**Repository baseline:** `c29639c98bde75afc9e3530c102450f28b541d04`  
 **Product:** Dankyanz — shmup asset editor
 
 ## Decision
@@ -262,6 +262,14 @@ Every batch must:
 - Added and ran the Resource-vs-RefCounted prototype in Godot 4.8 CI. Both candidates passed nested-copy and JSON DTO round-trip checks; the current provisional choice is RefCounted for mutable document/session entities.
 - The full configured CI suite passed on commit `c8d9acdf0dcccda47276fcf95f38ebe856c5a0e8`: 432 regression assertions plus all configured smoke tests. The model probe reported zero failures. This is headless evidence only.
 
+## Progress update — Phase 0 complete
+
+- Existing current-format fixtures cover minimal animation, multiple layers, and shared exposures. Their verifier compares deterministic JSON, rendered pixels, and full disk save/reload results.
+- Added legacy asset and bundle fixtures for forward-linked frames, cyclic-link recovery, and mounted component assembly.
+- The fixture suite exposed and fixed a real import defect: legacy v3 asset import retained the destination asset's cel store. The import path now clears that stale store before rebuilding shared content from legacy links.
+- Godot 4.8 CI passed after the fix: all six fixtures, 432 regression assertions, compile checks, and configured smoke tests passed.
+- Updated the reference matrix with the actual compatibility coverage and its evidence limits.
+
 ## Immediate next task
 
-Finish Phase 0 by adding legacy-format and malformed-input fixtures plus full disk save/reload tests. Then build the typed RefCounted domain prototype and invariant tests without touching the production editor UI. Do not begin the full UI rebuild or convert production state until the document graph, JSON boundary, and migration parity are proven.
+Phase 1 is underway. Build and validate the UI-independent RefCounted domain graph. Then implement a repository adapter that translates the existing production asset DTO into that graph and back, proving ID/reference/render parity against all six fixtures. Only then start the create/draw/undo/save/reload vertical slice. Do not modify the production editor UI or cut over the current state model yet.

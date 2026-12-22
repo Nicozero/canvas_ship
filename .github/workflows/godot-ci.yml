@@ -57,6 +57,16 @@ jobs:
           fi
           grep -Fq 'Editor v2 data-model probe: 0 failed' editor-v2-model.log
 
+      - name: Verify Editor v2 domain invariants
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/editor_v2_domain_smoke.gd 2>&1 | tee editor-v2-domain.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' editor-v2-domain.log; then
+            exit 1
+          fi
+          grep -Fq 'Editor v2 domain smoke: ' editor-v2-domain.log
+          grep -Fq ', 0 failed' editor-v2-domain.log
+
       - name: Verify Editor v1 reference fixtures
         run: |
           set -euo pipefail
