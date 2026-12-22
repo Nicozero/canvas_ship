@@ -1451,7 +1451,13 @@ func _open_layer_menu(anchor: Control, idx: int) -> void:
 			_show_toast("Layer → %s" % new_nm)
 		studio_dialog.open_rename("Rename Layer", cur_nm, on_layer_renamed)
 	var layer_locked: bool = bool((layers[idx] as Dictionary).get("locked", false))
-	var merge_locked: bool = layer_locked or not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or (idx < layers.size() - 1 and (bool((layers[idx + 1] as Dictionary).get("locked", false)) or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0)))
+	var layer_blend_mode: String = str((layers[idx] as Dictionary).get("blend_mode", "normal"))
+	var next_layer_merge_blocked: bool = idx < layers.size() - 1 and (
+		bool((layers[idx + 1] as Dictionary).get("locked", false))
+		or not is_equal_approx(float((layers[idx + 1] as Dictionary).get("opacity", 1.0)), 1.0)
+		or str((layers[idx + 1] as Dictionary).get("blend_mode", "normal")) != "normal"
+	)
+	var merge_locked: bool = layer_locked or not is_equal_approx(float((layers[idx] as Dictionary).get("opacity", 1.0)), 1.0) or layer_blend_mode != "normal" or next_layer_merge_blocked
 	var cb_opacity: Callable = func(d: int) -> void:
 		var current_opacity: float = float((layers[idx] as Dictionary).get("opacity", 1.0))
 		state.set_layer_opacity(str((layers[idx] as Dictionary).get("id", "")), clampf(current_opacity + float(d) * 0.05, 0.0, 1.0))
