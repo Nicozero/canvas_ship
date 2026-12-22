@@ -111,7 +111,9 @@ The redesign must retain:
 - [x] Migrate legacy frame links while preserving rendered pixels; remove legacy `links` after conversion.
 - [x] Add shared-content linking and Make Unique operations.
 - [x] Preserve shared references through frame deletion/reorder, layer duplication/merge/deletion, resize, undo/redo, and JSON roundtrip.
-- [ ] Add UI actions for sharing a cel with multiple frames and showing all frames using shared content.
+- [x] Add UI actions to share the selected cel with any frame or all frames in one operation.
+- [x] Add Make Unique and Clear Cel actions; clearing a shared cel detaches only the selected frame.
+- [x] Mark every frame that references the selected cel content in the frame strip.
 
 ### Phase 2 — Timeline-first editing
 - [x] Add a first layer-by-frame timeline matrix with per-frame headers, per-layer rows, empty/populated/shared cel indicators, and direct frame/layer selection.

@@ -886,20 +886,45 @@ func _update_timeline_selection() -> void:
 		ThemeFactory.style_button(component_cell, selected_component, ThemeFactory.WARN, 11, 1, 1)
 
 func _open_cel_share_menu(anchor: Control) -> void:
-	var frames: Array = state.get_active_asset().get("frames", [])
+	var asset: Dictionary = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
 	if frames.size() <= 1:
 		_show_toast("Add another frame before sharing a cel.")
 		return
+	var layer: Dictionary = state.get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var shared_frames: Array[int] = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id)
 	var menu: PopupMenu = PopupMenu.new()
 	add_child(menu)
+	menu.add_item("Share this cel with all frames", -1)
+	menu.set_item_disabled(0, shared_frames.size() >= frames.size() - 1)
+	menu.add_separator()
 	for frame_index in range(frames.size()):
-		if frame_index != state.active_frame_idx:
-			menu.add_item("Use Frame %d cel here" % (frame_index + 1), frame_index)
-	menu.id_pressed.connect(func(target_frame: int) -> void:
-		if state.link_active_cel_to_frame(target_frame):
-			_show_toast("Cel shared with Frame %d." % (target_frame + 1))
+		if frame_index == state.active_frame_idx:
+			continue
+		var already_shared: bool = shared_frames.has(frame_index)
+		menu.add_item(("✓ " if already_shared else "") + "Share with Frame %d" % (frame_index + 1), frame_index + 1)
+		menu.set_item_disabled(menu.item_count - 1, already_shared)
+	if state.is_cel_linked(asset, state.active_frame_idx, layer_id):
+		menu.add_separator()
+		menu.add_item("Make Unique (preserve artwork)", -2)
+	menu.add_item("Clear Active Cel", -3)
+	menu.id_pressed.connect(func(choice: int) -> void:
+		if choice == -1:
+			var targets: Array[int] = []
+			for frame_index in range(frames.size()):
+				if frame_index != state.active_frame_idx:
+					targets.append(frame_index)
+			var shared_count: int = state.share_active_cel_with_frames(targets)
+			_show_toast("Cel shared with %d frame(s)." % shared_count if shared_count > 0 else "All frames already share this cel.")
+		elif choice == -2:
+			_show_toast("Cel made unique." if state.make_active_cel_unique() else "Could not make this cel unique.")
+		elif choice == -3:
+			_show_toast("Cel cleared." if state.clear_active_cel() else "Cel is already empty.")
 		else:
-			_show_toast("Could not share cel with that frame.")
+			var target_frame: int = choice - 1
+			var changed: int = state.share_active_cel_with_frames([target_frame])
+			_show_toast("Cel shared with Frame %d." % (target_frame + 1) if changed > 0 else "That frame already shares this cel.")
 		_rebuild_timeline()
 		_rebuild_frame_strip()
 		_rebuild_inspector()
@@ -970,19 +995,13 @@ func _build_layers_list() -> void:
 		var active_frame: int = state.active_frame_idx
 		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
-		link_b.text = "Unique" if cel_linked else "Share…"
-		link_b.tooltip_text = "Make this frame independent while preserving its pixels" if cel_linked else "Choose a specific frame to share this cel with"
-		link_b.custom_minimum_size = Vector2(62, 38)
+		link_b.text = "Shared…" if cel_linked else "Share…"
+		link_b.tooltip_text = "Share this cel with more frames, make it unique, or clear it"
+		link_b.custom_minimum_size = Vector2(68, 38)
 		ThemeFactory.style_button(link_b, cel_linked, ThemeFactory.ACCENT, 12, 2, 2)
 		link_b.pressed.connect(func() -> void:
 			state.active_layer_idx = i
-			if cel_linked:
-				if state.make_active_cel_unique():
-					_show_toast("Cel made unique; artwork preserved.")
-				else:
-					_show_toast("Could not make this cel unique.")
-			else:
-				_open_cel_share_menu(link_b)
+			_open_cel_share_menu(link_b)
 			_rebuild_frame_strip()
 			_rebuild_timeline()
 			_rebuild_inspector()
@@ -1293,13 +1312,17 @@ func _open_frame_menu() -> void:
 		state.save_to_disk()
 		state.state_changed.emit()
 	var cb_link_previous: Callable = func() -> void:
-		if state.link_active_cel_to_frame(fi - 1):
-			_show_toast("Layer cel linked to previous frame.")
+		var targets: Array[int] = [fi - 1]
+		if state.share_active_cel_with_frames(targets) > 0:
+			_show_toast("Active cel shared with previous frame.")
 		else:
-			_show_toast("Could not link this cel.")
+			_show_toast("Previous frame already shares this cel.")
 	var cb_unlink: Callable = func() -> void:
-		if state.unlink_active_cel():
+		if state.make_active_cel_unique():
 			_show_toast("Cel is now independent.")
+	var cb_clear_cel: Callable = func() -> void:
+		if state.clear_active_cel():
+			_show_toast("Active cel cleared.")
 	var entries: Array = [
 		{"type": "header", "label": "Frame %d / %d" % [fi + 1, frames.size()]},
 		{"type": "stepper", "label": "FPS", "display": str(int(asset.get("fps", 8))), "callback": cb_fps},
@@ -1309,6 +1332,7 @@ func _open_frame_menu() -> void:
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
 		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
+		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty(), "callback": cb_clear_cel},
 		{"label": "Copy Frame", "callback": cb_copy},
 		{"label": "Paste Frame", "disabled": state.clipboard_frame.is_empty(), "callback": cb_paste},
 		{"label": "Move Left ◄", "disabled": fi == 0, "callback": func() -> void: state.move_frame(fi, -1)},

@@ -491,6 +491,47 @@ func link_active_cel_to_frame(source_idx: int) -> bool:
 	state_changed.emit()
 	return true
 
+func share_active_cel_with_frames(target_indices: Array[int]) -> int:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if active_frame_idx < 0 or active_frame_idx >= frames.size():
+		return 0
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	var source_content_id: String = _get_cel_content_id(asset, active_frame_idx, layer_id)
+	if source_content_id.is_empty():
+		return 0
+	var targets: Array[int] = []
+	for target_idx in target_indices:
+		if target_idx < 0 or target_idx >= frames.size() or target_idx == active_frame_idx or targets.has(target_idx):
+			continue
+		if _get_cel_content_id(asset, target_idx, layer_id) != source_content_id:
+			targets.append(target_idx)
+	if targets.is_empty():
+		return 0
+	push_undo()
+	for target_idx in targets:
+		_set_cel_content_id(asset, target_idx, layer_id, source_content_id)
+	_prune_cel_contents(asset)
+	save_to_disk()
+	state_changed.emit()
+	return targets.size()
+
+func clear_active_cel() -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var layer: Dictionary = get_active_layer_dict(asset)
+	var layer_id: String = str(layer.get("id", ""))
+	if _resolve_cel_map(asset, active_frame_idx, layer_id).is_empty():
+		return false
+	push_undo()
+	_set_cel_pixels(asset, active_frame_idx, layer_id, {})
+	_prune_cel_contents(asset)
+	save_to_disk()
+	state_changed.emit()
+	return true
+
 func make_active_cel_unique() -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
