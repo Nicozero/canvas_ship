@@ -10,6 +10,8 @@ var session: RefCounted
 var _compositor: RefCounted = AssetCompositorScript.new()
 var _preview_texture: ImageTexture
 var _preview_key: String = ""
+var _last_zoom: float = -1.0
+var _last_pan: Vector2 = Vector2.INF
 
 
 func _ready() -> void:
@@ -49,7 +51,12 @@ func refresh_preview(force: bool = false) -> void:
 	var frame_id: String = str(session.get("active_frame_id"))
 	var next_key: String = "%s:%s" % [str(asset.get("id")), frame_id]
 	if not force and next_key == _preview_key:
-		queue_redraw()
+		var current_zoom: float = float(session.get("zoom"))
+		var current_pan: Vector2 = session.get("pan") as Vector2
+		if not is_equal_approx(current_zoom, _last_zoom) or not current_pan.is_equal_approx(_last_pan):
+			_last_zoom = current_zoom
+			_last_pan = current_pan
+			queue_redraw()
 		return
 
 	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
@@ -60,6 +67,8 @@ func refresh_preview(force: bool = false) -> void:
 	else:
 		_preview_texture.update(image)
 	_preview_key = next_key
+	_last_zoom = float(session.get("zoom"))
+	_last_pan = session.get("pan") as Vector2
 	queue_redraw()
 
 
