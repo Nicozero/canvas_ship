@@ -71,6 +71,13 @@ func _test_malformed_link_recovery() -> void:
 	var asset: Dictionary = state.get_active_asset()
 	var first_id: String = state._get_cel_content_id(asset, 0, "layer_1")
 	var second_id: String = state._get_cel_content_id(asset, 1, "layer_1")
+	print("Cycle recovery diagnostic: ids=%s/%s frame0=%s frame1=%s contents=%s" % [
+		first_id,
+		second_id,
+		state._resolve_cel_map(asset, 0, "layer_1"),
+		state._resolve_cel_map(asset, 1, "layer_1"),
+		asset.get("cel_contents", {}),
+	])
 	_expect(not first_id.is_empty() and first_id == second_id, "cyclic references recover to one deterministic cel")
 	_expect(
 		str(state._resolve_cel_map(asset, 0, "layer_1").get("8,8", "")) == "#00ff00",
