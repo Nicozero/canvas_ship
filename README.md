@@ -28,6 +28,10 @@ The workflow specification records the inspected baseline, target timeline/cel b
 
 Open [`tools/colab_graphics_test.ipynb`](tools/colab_graphics_test.ipynb) in Google Colab to run the automated checks and capture scene screenshots for visual review. See [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) for setup and limitations.
 
+## Android Termux Bridge
+
+Use the [GitHub-backed Termux bridge](docs/TERMUX_GITHUB_BRIDGE.md) to request allowlisted device checks and test commands from ChatGPT through GitHub, without an OpenAI API key. The Android agent polls GitHub outbound and never exposes an inbound shell.
+
 ## Run Validation (Godot 4.8)
 
 Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
