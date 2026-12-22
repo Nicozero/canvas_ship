@@ -41,7 +41,8 @@ project.godot
 | scripts/core/theme_factory.gd | Shared theme colors and reusable styling helpers. |
 | scripts/ui/timeline_view.gd | Layer-by-frame timeline controls, cel/component indicators, selection styling, and timeline scrolling. |
 | scripts/ui/frame_strip_view.gd | Animation frame strip controls, selection/shared-exposure styling, thumbnail caching, and horizontal scrolling. |
-| scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. |
+| scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
+| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, and editor synchronization diagnostics; hidden by default and toggled with F3 or the Studio menu. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. |
 | scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
