@@ -47,6 +47,8 @@ var _front_slots_tex: ImageTexture = null
 var _mirrored_component_tex: ImageTexture = null
 var _onion_tex: ImageTexture = null
 var _onion_next_tex: ImageTexture = null
+var _mirrored_onion_tex: ImageTexture = null
+var _mirrored_onion_next_tex: ImageTexture = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -198,18 +200,34 @@ func refresh_textures() -> void:
 			_build_checker_texture(ship_w, ship_h)
 		_refresh_component_context_texture()
 		var component_frames: Array = component.get("frames", [])
+		var rotation: int = int(slot.get("rotation", 0))
+		var mirror_pair: bool = bool(slot.get("mirror_x", false))
 		if state.onion_skin and component_frames.size() > 1:
 			if state.active_frame_idx > 0:
-				_onion_tex = _update_cached_texture(_onion_tex, state.render_asset_frame_image(component, state.active_frame_idx - 1, false))
+				var previous_image: Image = state.render_asset_frame_image(component, state.active_frame_idx - 1, false)
+				_onion_tex = _update_cached_texture(_onion_tex, state.transform_component_image(previous_image, rotation))
+				if mirror_pair:
+					_mirrored_onion_tex = _update_cached_texture(_mirrored_onion_tex, state.transform_component_image(previous_image, rotation, true))
+				else:
+					_mirrored_onion_tex = null
 			else:
 				_onion_tex = null
+				_mirrored_onion_tex = null
 			if state.active_frame_idx < component_frames.size() - 1:
-				_onion_next_tex = _update_cached_texture(_onion_next_tex, state.render_asset_frame_image(component, state.active_frame_idx + 1, false))
+				var next_image: Image = state.render_asset_frame_image(component, state.active_frame_idx + 1, false)
+				_onion_next_tex = _update_cached_texture(_onion_next_tex, state.transform_component_image(next_image, rotation))
+				if mirror_pair:
+					_mirrored_onion_next_tex = _update_cached_texture(_mirrored_onion_next_tex, state.transform_component_image(next_image, rotation, true))
+				else:
+					_mirrored_onion_next_tex = null
 			else:
 				_onion_next_tex = null
+				_mirrored_onion_next_tex = null
 		else:
 			_onion_tex = null
 			_onion_next_tex = null
+			_mirrored_onion_tex = null
+			_mirrored_onion_next_tex = null
 		_update_grid_rect()
 		queue_redraw()
 		return
@@ -224,6 +242,8 @@ func refresh_textures() -> void:
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, mid_img)
 	_front_slots_tex = _update_cached_texture(_front_slots_tex, state.render_asset_frame_image(asset, fi, true, "front"))
 	_mirrored_component_tex = null
+	_mirrored_onion_tex = null
+	_mirrored_onion_next_tex = null
 	var frames: Array = asset.get("frames", [])
 	if state.onion_skin and frames.size() > 1:
 		if fi > 0:
@@ -321,8 +341,13 @@ func _draw() -> void:
 			draw_texture_rect(_onion_next_tex, component_rect, false, Color(1.0, 0.45, 0.22, 0.18))
 		if _active_layers_tex != null:
 			draw_texture_rect(_active_layers_tex, component_rect, false)
+		var mirrored_rect: Rect2 = _component_display_rect(true)
+		if _mirrored_onion_tex != null:
+			draw_texture_rect(_mirrored_onion_tex, mirrored_rect, false, Color(0.25, 0.85, 1.0, 0.22))
+		if _mirrored_onion_next_tex != null:
+			draw_texture_rect(_mirrored_onion_next_tex, mirrored_rect, false, Color(1.0, 0.45, 0.22, 0.18))
 		if _mirrored_component_tex != null:
-			draw_texture_rect(_mirrored_component_tex, _component_display_rect(true), false)
+			draw_texture_rect(_mirrored_component_tex, mirrored_rect, false)
 	else:
 		if _onion_tex != null:
 			draw_texture_rect(_onion_tex, _grid_rect, false, Color(0.25, 0.85, 1.0, 0.28))
@@ -363,13 +388,23 @@ func _draw() -> void:
 	if not context.is_empty():
 		var component: Dictionary = context["component"]
 		var component_rect: Rect2 = _component_display_rect(false)
-		if state.get_asset_symmetry(component, "x"):
-			var component_mx: float = component_rect.position.x + component_rect.size.x * 0.5
-			draw_line(Vector2(component_mx, component_rect.position.y), Vector2(component_mx, component_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
-		if state.get_asset_symmetry(component, "y"):
-			var component_my: float = component_rect.position.y + component_rect.size.y * 0.5
-			draw_line(Vector2(component_rect.position.x, component_my), Vector2(component_rect.end.x, component_my), Color(1.0, 0.42, 0.29, 0.45), 1.5)
 		var selected_slot: Dictionary = context["slot"]
+		var rotation_quarters: int = posmod(int(selected_slot.get("rotation", 0)), 4)
+		var quarter_turned: bool = rotation_quarters % 2 == 1
+		if state.get_asset_symmetry(component, "x"):
+			if quarter_turned:
+				var component_my: float = component_rect.position.y + component_rect.size.y * 0.5
+				draw_line(Vector2(component_rect.position.x, component_my), Vector2(component_rect.end.x, component_my), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+			else:
+				var component_mx: float = component_rect.position.x + component_rect.size.x * 0.5
+				draw_line(Vector2(component_mx, component_rect.position.y), Vector2(component_mx, component_rect.end.y), Color(0.0, 0.9, 1.0, 0.45), 1.5)
+		if state.get_asset_symmetry(component, "y"):
+			if quarter_turned:
+				var component_mx_y: float = component_rect.position.x + component_rect.size.x * 0.5
+				draw_line(Vector2(component_mx_y, component_rect.position.y), Vector2(component_mx_y, component_rect.end.y), Color(1.0, 0.42, 0.29, 0.45), 1.5)
+			else:
+				var component_my_y: float = component_rect.position.y + component_rect.size.y * 0.5
+				draw_line(Vector2(component_rect.position.x, component_my_y), Vector2(component_rect.end.x, component_my_y), Color(1.0, 0.42, 0.29, 0.45), 1.5)
 		_draw_anchor_marker(int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.WARN)
 		if bool(selected_slot.get("mirror_x", false)):
 			_draw_anchor_marker(w - 1 - int(selected_slot.get("x", 0)), int(selected_slot.get("y", 0)), ThemeFactory.ACCENT)

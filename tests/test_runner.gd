@@ -775,6 +775,14 @@ func test_mounted_component_in_canvas_edit_context() -> bool:
 	_expect(str(state._resolve_cel_map(component, 0, layer_id).get("2,9", "")) == "#12AB34", "canvas-mapped drawing changes component artwork")
 	var ship_preview: Image = state.render_asset_frame_image(ship, 0, true, str(placed.get("z_order", "front")))
 	_expect(ship_preview.get_pixel(normal_display_pixel.x, normal_display_pixel.y).is_equal_approx(Color("#12AB34")), "assembled ship component render shows the edited pixel")
+	var component_frames: Array = component.get("frames", [])
+	if component_frames.size() > 1:
+		state.onion_skin = true
+		state.set_active_frame(1, false)
+		canvas.refresh_textures()
+		var rotated_size: Vector2i = state.get_rotated_component_size(component_w, component_h, 1)
+		_expect(canvas._onion_tex != null and canvas._onion_tex.get_width() == rotated_size.x and canvas._onion_tex.get_height() == rotated_size.y, "onion skin uses the rotated component footprint")
+		_expect(canvas._mirrored_onion_tex != null and canvas._mirrored_onion_tex.get_width() == rotated_size.x, "mirrored component receives its own rotated onion skin")
 	canvas.free()
 	state.finish_edit_slot()
 	return true
