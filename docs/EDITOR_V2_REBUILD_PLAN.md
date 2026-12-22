@@ -272,4 +272,4 @@ Every batch must:
 
 ## Immediate next task
 
-Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, JSON repository with backup recovery, and reversible drawing commands are in place. The current batch adds reversible frame/layer operations and reference-safe cel pruning. Next, combine drawing and timeline commands with repository save/reload in a single vertical-slice test, then add the isolated compositor/export path. The production editor UI and state model remain untouched.
+Phase 1 progress: the typed RefCounted graph, six-fixture production DTO adapter, JSON repository with backup recovery, reversible drawing/frame/layer commands, and reference-safe cel pruning are in place. The current batch adds an isolated pixel compositor and a headless end-to-end create/draw/timeline/undo/redo/save/reload/PNG-export test. If both pixel parity and the vertical slice pass CI, Phase 1's asset foundation is complete; the next gate is project-level mounted-component resolution and session ownership. The production editor UI and state model remain untouched.

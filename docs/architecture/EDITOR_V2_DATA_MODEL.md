@@ -109,3 +109,15 @@ The asset domain now supports adding/removing frames and layers while preserving
 - Stable frame, layer, and cel IDs survive undo/redo.
 
 `add_frame_command.gd` and `add_layer_command.gd` route these operations through the same bounded command history as drawing strokes. Their tests verify undo/redo, reference preservation, orphan pruning, and rejection of duplicate content IDs.
+
+
+## Compositor and first vertical slice
+
+`editor_v2/services/asset_compositor.gd` renders a domain asset's pixel layers to a Godot Image. Its layer order, opacity handling, and normal/multiply/screen/add blend equations mirror the production `AssetRenderer`. It does not yet resolve mounted component sources; that remains a project-level composition task.
+
+Two headless tests gate this stage:
+
+- `tests/editor_v2_compositor_smoke.gd` compares all six reference fixtures and four blend modes against the production renderer pixel-for-pixel.
+- `tests/editor_v2_vertical_slice_smoke.gd` runs create -> draw -> add frame/layer -> undo/redo -> save -> reload -> render -> PNG export through only the new domain, command, repository, and compositor services.
+
+The vertical slice is a headless foundation test, not a replacement editor UI or an Android device acceptance test.
