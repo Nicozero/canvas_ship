@@ -66,6 +66,8 @@ Multiple frame/layer cel references can point to the same cel-content ID. This i
 
 Make Unique detaches only the selected exposure by assigning a new content ID containing a copy of its currently resolved pixels. It must not clear the image. Removing an exposure must not delete content still referenced elsewhere. Orphaned content is pruned after references are updated.
 
+UI code should use the public `has_cel_pixels()` and `get_cel_pixels_copy()` queries. The latter returns a deep copy for clipboard/read operations so the view layer cannot mutate the authoritative pixel payload through a read path.
+
 The state implementation also maintains runtime frame.layers maps as aliases to shared payload dictionaries for compatibility with older read paths. The serialized source of truth is frame cels plus asset cel_contents. Do not treat those runtime aliases as independently owned pixel maps.
 
 The timeline's mounted-component rows are synchronized selectors, not independent keyframe tracks. Each ship-frame cell displays the resolved component frame number using the instance's Follow/Sync, Hold or Reverse mapping and frame offset. Selecting a cell selects that ship frame and mounted instance.
