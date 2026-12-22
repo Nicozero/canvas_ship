@@ -625,6 +625,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 		seen_slot_ids[slot_id] = true
 		if not slot_data.has("visible"):
 			slot_data["visible"] = true
+		slot_data["rotation"] = posmod(int(slot_data.get("rotation", 0)), 4)
 	layers = asset["layers"]
 	frames = asset["frames"]
 	asset["frame_idx"] = clampi(int(asset.get("frame_idx", 0)), 0, frames.size() - 1)
@@ -903,6 +904,34 @@ func finish_edit_slot() -> void:
 	save_to_disk()
 	state_changed.emit()
 
+func get_rotated_component_size(source_w: int, source_h: int, rotation: int) -> Vector2i:
+	return Vector2i(source_h, source_w) if posmod(rotation, 2) == 1 else Vector2i(source_w, source_h)
+
+func transform_component_pixel(pixel: Vector2i, source_w: int, source_h: int, rotation: int, mirror_x: bool = false) -> Vector2i:
+	var rotated: Vector2i = pixel
+	match posmod(rotation, 4):
+		1:
+			rotated = Vector2i(source_h - 1 - pixel.y, pixel.x)
+		2:
+			rotated = Vector2i(source_w - 1 - pixel.x, source_h - 1 - pixel.y)
+		3:
+			rotated = Vector2i(pixel.y, source_w - 1 - pixel.x)
+	if mirror_x:
+		var output_size: Vector2i = get_rotated_component_size(source_w, source_h, rotation)
+		rotated.x = output_size.x - 1 - rotated.x
+	return rotated
+
+func transform_component_image(source: Image, rotation: int, mirror_x: bool = false) -> Image:
+	var source_w: int = source.get_width()
+	var source_h: int = source.get_height()
+	var output_size: Vector2i = get_rotated_component_size(source_w, source_h, rotation)
+	var output: Image = Image.create_empty(output_size.x, output_size.y, false, Image.FORMAT_RGBA8)
+	for y in range(source_h):
+		for x in range(source_w):
+			var destination: Vector2i = transform_component_pixel(Vector2i(x, y), source_w, source_h, rotation, mirror_x)
+			output.set_pixel(destination.x, destination.y, source.get_pixel(x, y))
+	return output
+
 func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionary:
 	if is_editing_slot():
 		finish_edit_slot()
@@ -920,6 +949,7 @@ func place_slot_on_active_asset(slot_type: String, item_id: String) -> Dictionar
 		"x": int(w / 2.0) - (4 if bool(meta.get("default_mirror", false)) else 0),
 		"y": int(h / 2.0),
 		"mirror_x": bool(meta.get("default_mirror", false)),
+		"rotation": 0,
 		"z_order": str(meta.get("default_z", "front")),
 		"visible": true,
 		"bullet_override_id": "",
@@ -969,8 +999,10 @@ func bake_placed_slot(placed_id: String) -> bool:
 	var canvas_h: int = int(asset.get("height", 32))
 	var source_w: int = int(slot_asset.get("width", 16))
 	var source_h: int = int(slot_asset.get("height", 16))
-	var half_w: int = int(source_w / 2.0)
-	var half_h: int = int(source_h / 2.0)
+	var rotation: int = posmod(int(slot.get("rotation", 0)), 4)
+	var output_size: Vector2i = get_rotated_component_size(source_w, source_h, rotation)
+	var half_w: int = int(output_size.x / 2.0)
+	var half_h: int = int(output_size.y / 2.0)
 	var anchor_x: int = int(slot.get("x", 0))
 	var anchor_y: int = int(slot.get("y", 0))
 	var mirror_pair: bool = bool(slot.get("mirror_x", false))
@@ -996,8 +1028,9 @@ func bake_placed_slot(placed_id: String) -> bool:
 					continue
 				var local_x: int = int(parts[0])
 				var local_y: int = int(parts[1])
-				var dest_x: int = anchor_x + local_x - half_w
-				var dest_y: int = anchor_y + local_y - half_h
+				var rotated_pixel: Vector2i = transform_component_pixel(Vector2i(local_x, local_y), source_w, source_h, rotation)
+				var dest_x: int = anchor_x + rotated_pixel.x - half_w
+				var dest_y: int = anchor_y + rotated_pixel.y - half_h
 				var color_value: String = str(source_pixels[pixel_key])
 				if dest_x >= 0 and dest_x < canvas_w and dest_y >= 0 and dest_y < canvas_h:
 					target_pixels["%d,%d" % [dest_x, dest_y]] = color_value
@@ -1120,7 +1153,9 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 			continue
 		var item_frames: Array = item.get("frames", [])
 		var s_fi: int = posmod(frame_idx, maxi(1, item_frames.size()))
-		var s_img: Image = render_asset_frame_image(item, s_fi, false)
+		var source_img: Image = render_asset_frame_image(item, s_fi, false)
+		var rotation: int = posmod(int(sd.get("rotation", 0)), 4)
+		var s_img: Image = transform_component_image(source_img, rotation)
 		var sw: int = s_img.get_width()
 		var sh: int = s_img.get_height()
 		var ax: int = int(sd.get("x", 0))
@@ -1130,8 +1165,7 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 		_blend_clipped(target, s_img, ox, oy, w, h)
 		if bool(sd.get("mirror_x", false)):
 			var mx: int = w - 1 - ax
-			var m_img: Image = s_img.duplicate()
-			m_img.flip_x()
+			var m_img: Image = transform_component_image(source_img, rotation, true)
 			var mox: int = mx - int(sw / 2.0)
 			_blend_clipped(target, m_img, mox, oy, w, h)
 
