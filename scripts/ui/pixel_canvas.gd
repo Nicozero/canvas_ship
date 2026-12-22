@@ -908,38 +908,61 @@ func _sample_color(pt: Vector2i) -> void:
 		status_notice.emit("Picked %s" % hex.to_upper())
 
 func _flood_fill(start: Vector2i, hex_color: String) -> void:
-	var asset: Dictionary = state.get_active_asset()
-	var w: int = int(asset.get("width", 32))
-	var h: int = int(asset.get("height", 32))
-	var px_map: Dictionary = state.get_active_pixel_map(asset)
-	var s_key: String = "%d,%d" % [start.x, start.y]
-	var target_col: String = str(px_map.get(s_key, ""))
-	if target_col.to_lower() == hex_color.to_lower():
+	if not _stroke_context_active:
+		_begin_stroke_context(state.get_active_asset())
+	var w: int = _stroke_width
+	var h: int = _stroke_height
+	if start.x < 0 or start.x >= w or start.y < 0 or start.y >= h:
 		return
-	# Discover the complete source region before writing any mirrored pixels.
-	# Applying symmetry during traversal changes cells the BFS has not visited
-	# yet, which can split a valid region and leave parts of the fill untouched.
-	var queue: Array[Vector2i] = [start]
-	var region: Array[Vector2i] = []
-	var visited: Dictionary = {s_key: true}
+	var px_map: Dictionary = _stroke_pixel_map
+	var start_index: int = start.y * w + start.x
+	var start_key: String = "%d,%d" % [start.x, start.y]
+	var target_col: String = str(px_map.get(start_key, ""))
+	var target_lower: String = target_col.to_lower()
+	if target_lower == hex_color.to_lower():
+		return
+
+	# Use linear pixel indices and packed arrays: this avoids allocating a
+	# Vector2i queue, visited Dictionary, and four-direction array per fill.
+	# Discover the entire source region before applying symmetry so mirrored
+	# writes cannot change cells that the traversal has yet to inspect.
+	var queue := PackedInt32Array([start_index])
+	var region := PackedInt32Array()
+	var visited := PackedByteArray()
+	visited.resize(w * h)
+	visited[start_index] = 1
 	var head: int = 0
 	while head < queue.size():
-		var cur: Vector2i = queue[head]
+		var index: int = queue[head]
 		head += 1
-		var c_key: String = "%d,%d" % [cur.x, cur.y]
-		var cur_col: String = str(px_map.get(c_key, ""))
-		if cur_col.to_lower() != target_col.to_lower():
+		var x: int = index % w
+		var y: int = index / w
+		var key: String = "%d,%d" % [x, y]
+		if str(px_map.get(key, "")).to_lower() != target_lower:
 			continue
-		region.append(cur)
-		for dir in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var nxt: Vector2i = cur + dir
-			if nxt.x >= 0 and nxt.x < w and nxt.y >= 0 and nxt.y < h:
-				var nk: String = "%d,%d" % [nxt.x, nxt.y]
-				if not visited.has(nk):
-					visited[nk] = true
-					queue.append(nxt)
-	for pixel in region:
-		_stamp_pixel(pixel, hex_color)
+		region.append(index)
+		if x + 1 < w:
+			var right: int = index + 1
+			if visited[right] == 0:
+				visited[right] = 1
+				queue.append(right)
+		if x > 0:
+			var left: int = index - 1
+			if visited[left] == 0:
+				visited[left] = 1
+				queue.append(left)
+		if y + 1 < h:
+			var down: int = index + w
+			if visited[down] == 0:
+				visited[down] = 1
+				queue.append(down)
+		if y > 0:
+			var up: int = index - w
+			if visited[up] == 0:
+				visited[up] = 1
+				queue.append(up)
+	for index in region:
+		_stamp_pixel(Vector2i(index % w, index / w), hex_color)
 
 func _bresenham(a: Vector2i, b: Vector2i) -> Array:
 	var pts: Array = []
