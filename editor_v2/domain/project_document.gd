@@ -1,0 +1,113 @@
+extends RefCounted
+## Project-level ownership for profiles and reusable component-library assets.
+## UI selection, tool state, and viewport state belong to EditorSession, not here.
+
+var profiles: Dictionary = {} # profile key -> AssetDocument
+var profile_order: Array[String] = []
+var active_profile_id: String = "ship"
+var libraries: Dictionary = {} # slot type -> {asset ID -> AssetDocument}
+var library_order: Dictionary = {} # slot type -> ordered asset IDs
+var custom_templates: Array = []
+var project_settings: Dictionary = {}
+var mounted_overrides: Dictionary = {} # profile key -> {placed instance ID -> AssetDocument}
+
+func get_profile(profile_id: String) -> RefCounted:
+	return profiles.get(profile_id) as RefCounted
+
+func get_library_asset(slot_type: String, item_id: String) -> RefCounted:
+	var category: Dictionary = libraries.get(slot_type, {})
+	return category.get(item_id) as RefCounted
+
+## Resolves an instance override first, otherwise the shared library source.
+func resolve_mounted_asset(profile_id: String, instance_id: String) -> RefCounted:
+	var profile: RefCounted = get_profile(profile_id)
+	if profile == null:
+		return null
+	var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+	if overrides.has(instance_id):
+		return overrides[instance_id] as RefCounted
+	var placed_slots: Array = profile.get("placed_slots")
+	for raw_slot in placed_slots:
+		if typeof(raw_slot) != TYPE_DICTIONARY:
+			continue
+		var slot: Dictionary = raw_slot
+		if str(slot.get("id", "")) != instance_id:
+			continue
+		return get_library_asset(str(slot.get("slot_type", "")), str(slot.get("item_id", "")))
+	return null
+
+## Validates all document IDs and every mounted reference before serialization.
+func validate() -> Array[String]:
+	var errors: Array[String] = []
+	if profiles.is_empty():
+		errors.append("Project must contain at least one profile.")
+	if profile_order.size() != profiles.size():
+		errors.append("Profile order must contain every profile exactly once.")
+	var seen_profiles: Dictionary = {}
+	for profile_id in profile_order:
+		if seen_profiles.has(profile_id) or not profiles.has(profile_id):
+			errors.append("Profile order contains a duplicate or unknown profile ID.")
+		seen_profiles[profile_id] = true
+	if not profiles.has(active_profile_id):
+		errors.append("Active profile ID must reference an existing profile.")
+
+	for profile_id_variant in profiles.keys():
+		var profile_id: String = str(profile_id_variant)
+		var profile: RefCounted = profiles[profile_id] as RefCounted
+		if profile == null:
+			errors.append("Profile entries must be AssetDocument objects.")
+			continue
+		errors.append_array(profile.call("validate"))
+		var overrides: Dictionary = mounted_overrides.get(profile_id, {})
+		var used_override_ids: Dictionary = {}
+		for raw_slot in (profile.get("placed_slots") as Array):
+			if typeof(raw_slot) != TYPE_DICTIONARY:
+				errors.append("Placed instances must be dictionaries.")
+				continue
+			var slot: Dictionary = raw_slot
+			var instance_id: String = str(slot.get("id", ""))
+			if instance_id.is_empty():
+				errors.append("Mounted instance IDs must be non-empty.")
+				continue
+			var raw_override: Variant = slot.get("asset_override", {})
+			if typeof(raw_override) == TYPE_DICTIONARY and not (raw_override as Dictionary).is_empty():
+				if not overrides.has(instance_id):
+					errors.append("Mounted instance override is missing from the project document.")
+				else:
+					var override_document: RefCounted = overrides[instance_id] as RefCounted
+					if override_document == null:
+						errors.append("Mounted instance override must be an AssetDocument.")
+					else:
+						errors.append_array(override_document.call("validate"))
+				used_override_ids[instance_id] = true
+			else:
+				var source: RefCounted = get_library_asset(
+					str(slot.get("slot_type", "")),
+					str(slot.get("item_id", ""))
+				)
+				if source == null:
+					errors.append("Mounted instance references a missing library asset.")
+		for override_id_variant in overrides.keys():
+			if not used_override_ids.has(str(override_id_variant)):
+				errors.append("Project contains an orphan mounted-instance override.")
+
+	for slot_type_variant in libraries.keys():
+		var slot_type: String = str(slot_type_variant)
+		var category: Dictionary = libraries[slot_type]
+		var order: Array = library_order.get(slot_type, [])
+		if order.size() != category.size():
+			errors.append("Library order must contain every item exactly once.")
+		var seen_items: Dictionary = {}
+		for item_id_variant in order:
+			var item_id: String = str(item_id_variant)
+			if seen_items.has(item_id) or not category.has(item_id):
+				errors.append("Library order contains a duplicate or unknown item ID.")
+			seen_items[item_id] = true
+		for item_id_variant in category.keys():
+			var item_id: String = str(item_id_variant)
+			var item: RefCounted = category[item_id] as RefCounted
+			if item == null:
+				errors.append("Library entries must be AssetDocument objects.")
+			else:
+				errors.append_array(item.call("validate"))
+	return errors

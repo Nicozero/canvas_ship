@@ -121,3 +121,12 @@ Two headless tests gate this stage:
 - `tests/editor_v2_vertical_slice_smoke.gd` runs create -> draw -> add frame/layer -> undo/redo -> save -> reload -> render -> PNG export through only the new domain, command, repository, and compositor services.
 
 The vertical slice is a headless foundation test, not a replacement editor UI or an Android device acceptance test.
+
+
+## Project graph and mounted-source references
+
+`editor_v2/domain/project_document.gd` owns profile assets, reusable library assets, profile/library ordering, project settings, and mounted-instance override documents. A mounted instance resolves its inline override first; otherwise it resolves the shared library asset by `slot_type + item_id`.
+
+`editor_v2/services/project_dto_adapter.gd` bridges the production version-3 project bundle and the domain graph. It receives a normalizer callback (currently `StudioState.ensure_frame_layers`) so unnormalized built-in/runtime library dictionaries are normalized at the compatibility boundary before conversion. The adapter preserves profile order, library order, custom templates, project settings, stable IDs, and instance overrides.
+
+`tests/editor_v2_project_graph_smoke.gd` creates two instances from one custom gun source, edits one instance independently, verifies that the other still resolves the shared source, and round-trips the complete project graph through the production bundle structure. Unresolved shared-library references are rejected.
