@@ -1489,6 +1489,62 @@ func _on_layer_flag_pressed(layer_id: String, flag_name: String) -> void:
 		document_changed.emit()
 
 
+func _on_layer_name_focus_entered() -> void:
+	_layer_name_edit_target_id = str(session.get("active_layer_id")) if session != null else ""
+
+
+func _on_layer_name_submitted(value: String) -> void:
+	if _updating_layer_properties:
+		return
+	_layer_name_edit.text = value.strip_edges()
+	var target_layer_id: String = _layer_name_edit_target_id
+	if target_layer_id.is_empty() and session != null:
+		target_layer_id = str(session.get("active_layer_id"))
+	_commit_layer_property(target_layer_id, "name", _layer_name_edit.text)
+
+
+func _on_layer_name_focus_exited() -> void:
+	if _updating_layer_properties:
+		return
+	var target_layer_id: String = _layer_name_edit_target_id
+	if target_layer_id.is_empty() and session != null:
+		target_layer_id = str(session.get("active_layer_id"))
+	_commit_layer_property(target_layer_id, "name", _layer_name_edit.text.strip_edges())
+	_layer_name_edit_target_id = ""
+
+
+func _on_layer_opacity_changed(value: float) -> void:
+	if _updating_layer_properties or session == null:
+		return
+	_commit_layer_property(str(session.get("active_layer_id")), "opacity", value / 100.0)
+
+
+func _on_layer_blend_mode_selected(index: int) -> void:
+	if _updating_layer_properties or session == null or index < 0 or index >= _layer_blend_option.item_count:
+		return
+	var blend_mode: String = str(_layer_blend_option.get_item_metadata(index))
+	_commit_layer_property(str(session.get("active_layer_id")), "blend_mode", blend_mode)
+
+
+## Name changes refresh only labels; opacity and blend mode invalidate the pixel compositor cache.
+func _commit_layer_property(target_layer_id: String, property_name: String, value: Variant) -> void:
+	if target_layer_id.is_empty() or session == null or history == null:
+		return
+	_stop_playback()
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var command: RefCounted = SetLayerPropertyCommandScript.new()
+	if not bool(command.call("configure", target_layer_id, property_name, value)):
+		_refresh_ui(false)
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(property_name in ["opacity", "blend_mode"])
+		document_changed.emit()
+	else:
+		_refresh_ui(false)
+
+
 
 func _make_menu_button(label: String, minimum_size: Vector2) -> MenuButton:
 	var button: MenuButton = MenuButton.new()
