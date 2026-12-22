@@ -100,9 +100,13 @@ func _on_scene_changed() -> void:
 			var diagnostics_callback: Callable = Callable(
 				self, "_on_editor_startup_diagnostics_completed"
 			)
-			if current_scene.has_signal("startup_diagnostics_completed") and not current_scene.is_connected(
+			var has_diagnostics_signal: bool = current_scene.has_signal(
+				"startup_diagnostics_completed"
+			)
+			var diagnostics_connected: bool = current_scene.is_connected(
 				"startup_diagnostics_completed", diagnostics_callback
-			):
+			)
+			if has_diagnostics_signal and not diagnostics_connected:
 				current_scene.connect(
 					"startup_diagnostics_completed", diagnostics_callback, CONNECT_ONE_SHOT
 				)
@@ -300,7 +304,7 @@ func _write_report() -> void:
 				]
 		report += "\n"
 
-	report += "## Runtime performance\\n\\n"
+	report += "## Runtime performance\n\n"
 	report += "- **Frames observed:** %d\n" % _frame_count
 	report += "- **Average FPS:** %.1f\n" % average_fps
 	report += "- **Observed minimum FPS:** %.1f\n" % min_fps
