@@ -1012,6 +1012,7 @@ func _build_layers_list() -> void:
 		hb.add_child(eye_b)
 
 		var lock_b: Button = Button.new()
+		var layer_id: String = str(ld.get("id", ""))
 		var is_locked: bool = bool(ld.get("locked", false))
 		lock_b.text = "🔒" if is_locked else "🔓"
 		lock_b.tooltip_text = "Unlock layer" if is_locked else "Lock layer against pixel edits"
@@ -1038,7 +1039,6 @@ func _build_layers_list() -> void:
 
 		var link_b: Button = Button.new()
 		var active_frame: int = state.active_frame_idx
-		var layer_id: String = str(ld.get("id", ""))
 		var cel_linked: bool = state.is_cel_linked(asset, active_frame, layer_id)
 		link_b.text = "Shared…" if cel_linked else "Cel…"
 		link_b.tooltip_text = "Copy, paste, share, make unique, or clear this cel"
