@@ -1288,7 +1288,8 @@ func test_pixel_canvas_texture_refresh_signature() -> bool:
 		asset = state.get_active_asset()
 		frames = asset.get("frames", [])
 	state.set_active_frame(0, false)
-	_expect(state.share_active_cel_with_frames([1]) > 0, "onion signature fixture shares the source cel with a neighbor")
+	var neighbor_frames: Array[int] = [1]
+	_expect(state.share_active_cel_with_frames(neighbor_frames) > 0, "onion signature fixture shares the source cel with a neighbor")
 	state.set_active_frame(1, false)
 	var shared_onion_signature: String = canvas._get_texture_refresh_signature()
 	state.set_active_frame(0, false)
