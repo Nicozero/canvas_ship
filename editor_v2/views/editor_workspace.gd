@@ -38,6 +38,7 @@ var _root_vbox: VBoxContainer
 var _header_panel: PanelContainer
 var _header_row: HBoxContainer
 var _toolbar_panel: PanelContainer
+var _toolbar_scroll: ScrollContainer
 var _toolbar_row: HBoxContainer
 var _workspace: BoxContainer
 var _canvas_panel: PanelContainer
@@ -347,6 +348,9 @@ func get_timeline_heading() -> Control:
 func get_toolbar_row() -> Control:
 	return _toolbar_row
 
+func get_toolbar_scroll() -> ScrollContainer:
+	return _toolbar_scroll
+
 
 func get_frame_scroll() -> ScrollContainer:
 	return _frame_scroll
@@ -419,16 +423,16 @@ func _build_toolbar() -> void:
 	ThemeFactory.style_panel(_toolbar_panel, ThemeFactory.BG_PANEL)
 	_root_vbox.add_child(_toolbar_panel)
 
-	var toolbar_scroll: ScrollContainer = ScrollContainer.new()
-	toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_toolbar_panel.add_child(toolbar_scroll)
+	_toolbar_scroll = ScrollContainer.new()
+	_toolbar_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_toolbar_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_toolbar_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_toolbar_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_toolbar_panel.add_child(_toolbar_scroll)
 	_toolbar_row = HBoxContainer.new()
 	_toolbar_row.add_theme_constant_override("separation", 5)
 	_toolbar_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	toolbar_scroll.add_child(_toolbar_row)
+	_toolbar_scroll.add_child(_toolbar_row)
 	for definition in TOOL_DEFINITIONS:
 		var tool_id: String = str(definition["id"])
 		var button: Button = _make_button(str(definition["label"]), Vector2(76, 44))
