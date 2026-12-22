@@ -1045,10 +1045,15 @@ func _on_onion_skin_pressed() -> void:
 
 func _on_undo_pressed() -> void:
 	_stop_playback()
-	_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
-	if history != null and asset != null and bool(history.call("undo", asset)):
-		_last_render_key = ""
+	if history == null or asset == null:
+		return
+	var pending_command: RefCounted = history.call("get_undo_command") as RefCounted
+	var should_render: bool = _command_affects_rendering(pending_command)
+	if bool(history.call("undo", asset)):
+		if should_render:
+			_frame_texture_cache.clear()
+			_last_render_key = ""
 		_reconcile_session_selection(asset)
 		_refresh_ui(false)
 		document_changed.emit()
@@ -1056,13 +1061,26 @@ func _on_undo_pressed() -> void:
 
 func _on_redo_pressed() -> void:
 	_stop_playback()
-	_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
-	if history != null and asset != null and bool(history.call("redo", asset)):
-		_last_render_key = ""
+	if history == null or asset == null:
+		return
+	var pending_command: RefCounted = history.call("get_redo_command") as RefCounted
+	var should_render: bool = _command_affects_rendering(pending_command)
+	if bool(history.call("redo", asset)):
+		if should_render:
+			_frame_texture_cache.clear()
+			_last_render_key = ""
 		_reconcile_session_selection(asset)
 		_refresh_ui(false)
 		document_changed.emit()
+
+
+func _command_affects_rendering(command: RefCounted) -> bool:
+	if command == null:
+		return true
+	if command.has_method("affects_rendering"):
+		return bool(command.call("affects_rendering"))
+	return true
 
 
 ## Timeline undo can remove the selected frame/layer; restore a valid selection before drawing.
