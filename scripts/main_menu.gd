@@ -24,7 +24,8 @@ func _ready() -> void:
 	_load_settings()
 	_build_menu()
 	# Preload editor resources in the background while the player is on the menu.
-	var request_error: Error = ResourceLoader.load_threaded_request(EDITOR_SCENE_PATH, "PackedScene", true)
+	var request_error: Error = ResourceLoader.load_threaded_request(
+		EDITOR_SCENE_PATH, "PackedScene", true)
 	_editor_load_started = request_error == OK
 	if not _editor_load_started:
 		push_warning("Editor scene background preload could not start: %s" % error_string(request_error))
@@ -33,13 +34,15 @@ func _process(_delta: float) -> void:
 	if not _editor_load_requested:
 		return
 	var progress: Array = []
-	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(EDITOR_SCENE_PATH, progress)
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(
+		EDITOR_SCENE_PATH, progress)
 	if not progress.is_empty():
 		_loading_bar.value = float(progress[0]) * 100.0
 	match status:
 		ResourceLoader.THREAD_LOAD_LOADED:
 			set_process(false)
-			var packed_scene: PackedScene = ResourceLoader.load_threaded_get(EDITOR_SCENE_PATH) as PackedScene
+			var packed_scene: PackedScene = ResourceLoader.load_threaded_get(
+				EDITOR_SCENE_PATH) as PackedScene
 			if packed_scene == null:
 				_show_editor_load_error("The editor scene could not be loaded.")
 				return
@@ -267,9 +270,11 @@ func _open_editor() -> void:
 	_loading_bar.value = 0.0
 	_editor_load_requested = true
 	set_process(true)
-	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(EDITOR_SCENE_PATH)
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(
+		EDITOR_SCENE_PATH)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		var request_error: Error = ResourceLoader.load_threaded_request(EDITOR_SCENE_PATH, "PackedScene", true)
+		var request_error: Error = ResourceLoader.load_threaded_request(
+			EDITOR_SCENE_PATH, "PackedScene", true)
 		if request_error != OK:
 			_show_editor_load_error("Could not start editor loading: %s" % error_string(request_error))
 
@@ -295,7 +300,9 @@ func _close_settings() -> void:
 	_settings_overlay.visible = false
 
 func _on_fullscreen_toggled(enabled: bool) -> void:
-	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
+	var mode: DisplayServer.WindowMode = DisplayServer.WINDOW_MODE_FULLSCREEN
+	if not enabled:
+		mode = DisplayServer.WINDOW_MODE_WINDOWED
 	DisplayServer.window_set_mode(mode)
 	_settings.set_value("display", "fullscreen", enabled)
 	_save_settings()
