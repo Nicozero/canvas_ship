@@ -97,7 +97,7 @@ func _component_bounds(context: Dictionary, mirrored: bool = false) -> Rect2i:
 		anchor_x = int(ship.get("width", 32)) - 1 - anchor_x
 	return Rect2i(anchor_x - int(component_w / 2.0), anchor_y - int(component_h / 2.0), component_w, component_h)
 
-func _map_display_pixel_to_component(pixel: Vector2i) -> Dictionary:
+func _map_display_pixel_to_component(pixel: Vector2i, preferred_mirror: bool = false, use_preferred: bool = false) -> Dictionary:
 	var context: Dictionary = _component_edit_context()
 	if context.is_empty():
 		return {"pixel": pixel, "mirrored": false}
@@ -107,13 +107,19 @@ func _map_display_pixel_to_component(pixel: Vector2i) -> Dictionary:
 	var mirror_bounds: Rect2i = _component_bounds(context, true)
 	var normal_hit: bool = normal_bounds.has_point(pixel)
 	var mirror_hit: bool = bool(slot.get("mirror_x", false)) and mirror_bounds.has_point(pixel)
-	if not normal_hit and not mirror_hit:
-		return {}
-	var use_mirror: bool = mirror_hit and not normal_hit
-	if normal_hit and mirror_hit:
-		var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
-		var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
-		use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
+	var use_mirror: bool = false
+	if use_preferred:
+		use_mirror = preferred_mirror
+		if (use_mirror and not mirror_hit) or (not use_mirror and not normal_hit):
+			return {}
+	else:
+		if not normal_hit and not mirror_hit:
+			return {}
+		use_mirror = mirror_hit and not normal_hit
+		if normal_hit and mirror_hit:
+			var normal_center: Vector2 = Vector2(normal_bounds.position) + Vector2(normal_bounds.size) * 0.5
+			var mirror_center: Vector2 = Vector2(mirror_bounds.position) + Vector2(mirror_bounds.size) * 0.5
+			use_mirror = Vector2(pixel).distance_squared_to(mirror_center) < Vector2(pixel).distance_squared_to(normal_center)
 	var bounds: Rect2i = mirror_bounds if use_mirror else normal_bounds
 	var local: Vector2i = pixel - bounds.position
 	if use_mirror:
@@ -536,7 +542,10 @@ func _pointer_down(pos: Vector2) -> void:
 		return
 
 	if tool == "slot_move":
-		var asset: Dictionary = state.get_active_asset()
+		if not _component_edit_context().is_empty():
+			status_notice.emit("Finish component editing before moving ship attachments.")
+			return
+		var asset: Dictionary = state.get_canvas_display_asset()
 		var hit_id: String = _find_placed_slot_at_pixel(asset, px)
 		if hit_id.is_empty():
 			state.selected_placed_id = ""
@@ -553,6 +562,17 @@ func _pointer_down(pos: Vector2) -> void:
 		_slot_drag_start_px = px
 		_slot_orig_pos = Vector2i(int(sd.get("x", 0)), int(sd.get("y", 0)))
 		return
+
+	var edit_context: Dictionary = _component_edit_context()
+	if not edit_context.is_empty():
+		var mapped: Dictionary = _map_display_pixel_to_component(px)
+		if mapped.is_empty():
+			status_notice.emit("Draw inside the selected component bounds.")
+			return
+		px = mapped["pixel"]
+		_editing_mirror_copy = bool(mapped.get("mirrored", false))
+	else:
+		_editing_mirror_copy = false
 
 	if tool == "pick":
 		_sample_color(px)
@@ -595,7 +615,7 @@ func _pointer_move(pos: Vector2) -> void:
 	var px: Vector2i = _screen_to_pixel(pos)
 	if _dragging_slot:
 		if px.x >= 0:
-			var asset: Dictionary = state.get_active_asset()
+			var asset: Dictionary = state.get_canvas_display_asset()
 			var sd: Dictionary = state.get_placed_slot(asset, str(state.selected_placed_id))
 			if not sd.is_empty():
 				var w: int = int(asset.get("width", 32))
@@ -610,7 +630,15 @@ func _pointer_move(pos: Vector2) -> void:
 
 	if not _drawing:
 		return
-	if px.x < 0:
+	if not _component_edit_context().is_empty():
+		var mapped: Dictionary = _map_display_pixel_to_component(px, _editing_mirror_copy, true)
+		if mapped.is_empty():
+			_last_px = Vector2i(-1, -1)
+			_hover_px = Vector2i(-1, -1)
+			queue_redraw()
+			return
+		px = mapped["pixel"]
+	elif px.x < 0:
 		_last_px = Vector2i(-1, -1)
 		return
 	_hover_px = px
