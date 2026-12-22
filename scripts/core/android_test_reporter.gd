@@ -241,7 +241,10 @@ func _write_report() -> void:
 	]
 	var editor_startup_evidence: String = "Menu-to-usable-editor duration was not measured."
 	if _editor_startup_status == "MEASURED":
-		editor_startup_evidence = "%.1f ms from R&D tap through canvas, timeline and inspector initialization." % _editor_startup_ms
+		editor_startup_evidence = (
+			"%.1f ms from R&D tap through canvas, timeline and inspector initialization."
+			% _editor_startup_ms
+		)
 	report += "| Editor transition | %s | %s |\n" % [
 		_editor_startup_status, editor_startup_evidence
 	]
