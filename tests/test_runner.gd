@@ -1198,6 +1198,10 @@ func test_public_cel_pixel_query() -> bool:
 	_expect(not state.has_cel_pixels(asset, 0, layer_id), "public cel query reports an empty cel")
 	pixels["2,3"] = "#abcdef"
 	_expect(state.has_cel_pixels(asset, 0, layer_id), "public cel query reports populated pixel content")
+	var pixels_copy: Dictionary = state.get_cel_pixels_copy(asset, 0, layer_id)
+	_expect(pixels_copy == pixels, "public cel copy returns the expected pixel values")
+	pixels_copy["4,5"] = "#123456"
+	_expect(not pixels.has("4,5"), "mutating a public cel copy cannot change stored pixels")
 	pixels.clear()
 	return true
 
