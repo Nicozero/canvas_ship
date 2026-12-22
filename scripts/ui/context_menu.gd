@@ -9,6 +9,8 @@ var _backdrop: ColorRect
 var _panel: PanelContainer
 var _list: VBoxContainer
 var _confirm_key: String = ""
+## Optional callback used by the main editor to measure synchronous menu action cost.
+var action_timing_callback: Callable
 
 func _ready() -> void:
 	layer = 95
@@ -85,11 +87,11 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 			ThemeFactory.style_button(plus_b, false, ThemeFactory.ACCENT, 16)
 			var cb_step: Callable = d["callback"]
 			minus_b.pressed.connect(func() -> void:
-				cb_step.call(-1)
+				_invoke_callback(cb_step, [-1])
 				close_menu()
 			)
 			plus_b.pressed.connect(func() -> void:
-				cb_step.call(1)
+				_invoke_callback(cb_step, [1])
 				close_menu()
 			)
 			row.add_child(lbl)
@@ -112,7 +114,7 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 				ob.custom_minimum_size = Vector2(0, 38)
 				ThemeFactory.style_button(ob, ov == cur_val, ThemeFactory.ACCENT, 13, 6, 4)
 				ob.pressed.connect(func() -> void:
-					cb_seg.call(ov)
+					_invoke_callback(cb_seg, [ov])
 					close_menu()
 				)
 				srow.add_child(ob)
@@ -129,7 +131,7 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 				ThemeFactory.style_button(db, false, ThemeFactory.ACCENT, 15, 4, 4)
 				var dv: Vector2i = spec[1]
 				db.pressed.connect(func() -> void:
-					cb_dir.call(dv)
+					_invoke_callback(cb_dir, [dv])
 				)
 				d_row.add_child(db)
 			_list.add_child(d_row)
@@ -144,7 +146,7 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 			db2.pressed.connect(func() -> void:
 				if _confirm_key == key_id:
 					close_menu()
-					cb_del.call()
+					_invoke_callback(cb_del, [])
 				else:
 					_confirm_key = key_id
 					db2.text = "Tap again to confirm?"
@@ -177,7 +179,13 @@ func open_menu(global_pos: Vector2, entries: Array) -> void:
 func _run_and_close(cb: Callable, keep_open: bool) -> void:
 	if not keep_open:
 		close_menu()
-	cb.call()
+	_invoke_callback(cb, [])
+
+func _invoke_callback(callback: Callable, arguments: Array) -> void:
+	var started_usec: int = Time.get_ticks_usec() if action_timing_callback.is_valid() else 0
+	callback.callv(arguments)
+	if action_timing_callback.is_valid():
+		action_timing_callback.call(float(Time.get_ticks_usec() - started_usec) / 1000.0)
 
 func _on_backdrop_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed):
