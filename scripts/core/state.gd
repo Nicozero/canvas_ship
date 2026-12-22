@@ -269,6 +269,22 @@ func set_layer_opacity(layer_id: String, opacity: float) -> bool:
 			return true
 	return false
 
+func set_layer_visible(layer_id: String, visible: bool) -> bool:
+	var asset: Dictionary = get_active_asset()
+	var layers: Array = asset.get("layers", [])
+	for layer_variant in layers:
+		var layer: Dictionary = layer_variant
+		if str(layer.get("id", "")) != layer_id:
+			continue
+		if bool(layer.get("visible", true)) == visible:
+			return false
+		push_undo()
+		layer["visible"] = visible
+		save_to_disk()
+		_emit_ui_invalidated(UI_HEADER | UI_FRAME_STRIP | UI_INSPECTOR | UI_CANVAS | UI_PREVIEW)
+		return true
+	return false
+
 func set_layer_locked(layer_id: String, locked: bool) -> bool:
 	var asset: Dictionary = get_active_asset()
 	ensure_frame_layers(asset)
