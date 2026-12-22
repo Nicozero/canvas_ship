@@ -12,6 +12,10 @@ const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_comman
 const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
 const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
 const SetLayerFlagCommandScript = preload("res://editor_v2/commands/set_layer_flag_command.gd")
+const RemoveFrameCommandScript = preload("res://editor_v2/commands/remove_frame_command.gd")
+const RemoveLayerCommandScript = preload("res://editor_v2/commands/remove_layer_command.gd")
+const MoveFrameCommandScript = preload("res://editor_v2/commands/move_frame_command.gd")
+const MoveLayerCommandScript = preload("res://editor_v2/commands/move_layer_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -53,7 +57,9 @@ var _id_sequence: int = 0
 
 var _tool_buttons: Dictionary = {}
 var _frame_buttons: Dictionary = {}
+var _frame_menu_buttons: Dictionary = {}
 var _layer_buttons: Dictionary = {}
+var _layer_menu_buttons: Dictionary = {}
 var _layer_visibility_buttons: Dictionary = {}
 var _layer_lock_buttons: Dictionary = {}
 var _frame_signature: String = ""
@@ -181,8 +187,16 @@ func get_frame_button(frame_id: String) -> Button:
 	return _frame_buttons.get(frame_id) as Button
 
 
+func get_frame_menu_button(frame_id: String) -> MenuButton:
+	return _frame_menu_buttons.get(frame_id) as MenuButton
+
+
 func get_layer_button(layer_id: String) -> Button:
 	return _layer_buttons.get(layer_id) as Button
+
+
+func get_layer_menu_button(layer_id: String) -> MenuButton:
+	return _layer_menu_buttons.get(layer_id) as MenuButton
 
 
 func get_layer_visibility_button(layer_id: String) -> Button:
@@ -503,14 +517,26 @@ func _ensure_frame_buttons(asset: RefCounted) -> void:
 	for child in _frame_row.get_children():
 		child.queue_free()
 	_frame_buttons.clear()
+	_frame_menu_buttons.clear()
 	for index in range(frames.size()):
 		var frame_id: String = ids[index]
+		var frame_row: HBoxContainer = HBoxContainer.new()
+		frame_row.add_theme_constant_override("separation", 2)
+		_frame_row.add_child(frame_row)
 		var button: Button = _make_button("F%d" % (index + 1), Vector2(58, 44))
 		button.toggle_mode = true
 		button.tooltip_text = "Select frame %d" % (index + 1)
 		button.pressed.connect(_on_frame_pressed.bind(frame_id))
-		_frame_row.add_child(button)
+		frame_row.add_child(button)
 		_frame_buttons[frame_id] = button
+		var menu_button: MenuButton = _make_menu_button("⋯", Vector2(38, 44))
+		menu_button.get_popup().add_item("Move Earlier", 1)
+		menu_button.get_popup().add_item("Move Later", 2)
+		menu_button.get_popup().add_separator()
+		menu_button.get_popup().add_item("Remove Frame", 3)
+		menu_button.get_popup().id_pressed.connect(_on_frame_menu_item_pressed.bind(frame_id))
+		frame_row.add_child(menu_button)
+		_frame_menu_buttons[frame_id] = menu_button
 
 
 func _ensure_layer_buttons(asset: RefCounted) -> void:
@@ -525,6 +551,7 @@ func _ensure_layer_buttons(asset: RefCounted) -> void:
 	for child in _layer_list.get_children():
 		child.queue_free()
 	_layer_buttons.clear()
+	_layer_menu_buttons.clear()
 	_layer_visibility_buttons.clear()
 	_layer_lock_buttons.clear()
 	for layer in layers:
@@ -551,6 +578,14 @@ func _ensure_layer_buttons(asset: RefCounted) -> void:
 		lock_button.pressed.connect(_on_layer_flag_pressed.bind(layer_id, "locked"))
 		layer_row.add_child(lock_button)
 		_layer_lock_buttons[layer_id] = lock_button
+		var menu_button: MenuButton = _make_menu_button("⋯", Vector2(38, 44))
+		menu_button.get_popup().add_item("Move Up", 1)
+		menu_button.get_popup().add_item("Move Down", 2)
+		menu_button.get_popup().add_separator()
+		menu_button.get_popup().add_item("Remove Layer", 3)
+		menu_button.get_popup().id_pressed.connect(_on_layer_menu_item_pressed.bind(layer_id))
+		layer_row.add_child(menu_button)
+		_layer_menu_buttons[layer_id] = menu_button
 
 
 func _update_button_selection(asset: RefCounted) -> void:
@@ -568,6 +603,12 @@ func _update_button_selection(asset: RefCounted) -> void:
 			button.button_pressed = selected
 			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 12, 8, 4)
 			button.focus_mode = Control.FOCUS_ALL
+	for frame_id in _frame_menu_buttons.keys():
+		var frame_index: int = int(asset.call("get_frame_index", str(frame_id)))
+		var popup: PopupMenu = (_frame_menu_buttons[frame_id] as MenuButton).get_popup()
+		popup.set_item_disabled(0, frame_index <= 0)
+		popup.set_item_disabled(1, frame_index >= (asset.get("frames") as Array).size() - 1)
+		popup.set_item_disabled(3, (asset.get("frames") as Array).size() <= 1)
 	for layer in (asset.get("layers") as Array):
 		var layer_id: String = str((layer as Object).get("id"))
 		var visibility_button: Button = _layer_visibility_buttons.get(layer_id) as Button
@@ -582,6 +623,12 @@ func _update_button_selection(asset: RefCounted) -> void:
 			lock_button.button_pressed = is_locked
 			lock_button.text = "Lock" if is_locked else "Edit"
 			ThemeFactory.style_button(lock_button, is_locked, ThemeFactory.ACCENT, 11, 6, 4)
+		var layer_menu: MenuButton = _layer_menu_buttons.get(layer_id) as MenuButton
+		if layer_menu != null:
+			var layer_index: int = int(asset.call("get_layer_index", layer_id))
+			layer_menu.get_popup().set_item_disabled(0, layer_index <= 0)
+			layer_menu.get_popup().set_item_disabled(1, layer_index >= (asset.get("layers") as Array).size() - 1)
+			layer_menu.get_popup().set_item_disabled(3, (asset.get("layers") as Array).size() <= 1)
 	for tool_id in _tool_buttons.keys():
 		var button: Button = _tool_buttons[tool_id] as Button
 		var selected: bool = str(session.get("active_tool")) == str(tool_id)
@@ -882,3 +929,54 @@ func _on_layer_flag_pressed(layer_id: String, flag_name: String) -> void:
 	if bool(history.call("execute", command, asset)):
 		_refresh_ui(flag_name == "visible")
 		document_changed.emit()
+
+
+
+func _make_menu_button(label: String, minimum_size: Vector2) -> MenuButton:
+	var button: MenuButton = MenuButton.new()
+	button.text = label
+	button.custom_minimum_size = minimum_size
+	button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	button.focus_mode = Control.FOCUS_ALL
+	ThemeFactory.style_button(button, false, ThemeFactory.ACCENT, 12, 6, 4)
+	return button
+
+
+func _on_frame_menu_item_pressed(item_id: int, frame_id: String) -> void:
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null or history == null:
+		return
+	var frame_index: int = int(asset.call("get_frame_index", frame_id))
+	if item_id == 1 or item_id == 2:
+		var target_index: int = frame_index + (-1 if item_id == 1 else 1)
+		var command: RefCounted = MoveFrameCommandScript.new()
+		if bool(command.call("configure", frame_id, target_index)) and bool(history.call("execute", command, asset)):
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 3:
+		var command: RefCounted = RemoveFrameCommandScript.new()
+		if bool(command.call("configure", frame_id)) and bool(history.call("execute", command, asset)):
+			_reconcile_session_selection(asset)
+			_refresh_ui(false)
+			document_changed.emit()
+
+
+func _on_layer_menu_item_pressed(item_id: int, layer_id: String) -> void:
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null or history == null:
+		return
+	var layer_index: int = int(asset.call("get_layer_index", layer_id))
+	if item_id == 1 or item_id == 2:
+		var target_index: int = layer_index + (-1 if item_id == 1 else 1)
+		var command: RefCounted = MoveLayerCommandScript.new()
+		if bool(command.call("configure", layer_id, target_index)) and bool(history.call("execute", command, asset)):
+			_last_render_key = ""
+			_refresh_ui(false)
+			document_changed.emit()
+	elif item_id == 3:
+		var command: RefCounted = RemoveLayerCommandScript.new()
+		if bool(command.call("configure", layer_id)) and bool(history.call("execute", command, asset)):
+			_reconcile_session_selection(asset)
+			_last_render_key = ""
+			_refresh_ui(false)
+			document_changed.emit()
