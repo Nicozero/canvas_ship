@@ -25,7 +25,7 @@ func _ready() -> void:
 
 func _show_loading() -> void:
 	_loading_layer = CanvasLayer.new()
-	_loading_layer.layer = 200
+	_loading_layer.layer = 120
 	add_child(_loading_layer)
 	var shade := ColorRect.new()
 	shade.color = ThemeFactory.BG_ROOT
