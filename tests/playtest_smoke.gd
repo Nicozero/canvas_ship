@@ -103,18 +103,44 @@ func _initialize() -> void:
 				failed += 1
 				push_error("Playtest smoke: Stage 01 boss phase/health setup is invalid.")
 
-			# Boss collision/debug bounds and the stage-clear transition use the same state.
+			# Boss collision/debug bounds share the same rectangular footprint.
 			if not bool(overlay.call("_point_inside_hitbox", Vector2(40.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
 				failed += 1
 				push_error("Playtest smoke: boss hitbox rejected a point inside its bounds.")
 			if bool(overlay.call("_point_inside_hitbox", Vector2(42.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
 				failed += 1
 				push_error("Playtest smoke: boss hitbox accepted a point on its boundary.")
-			overlay.call("_finish_stage")
+
+			# Damage thresholds advance the boss through all three attack phases.
+			overlay.set("_auto_fire", false)
+			var boss_data: Dictionary = stage_enemies[0]
+			boss_data["hp"] = 50
+			boss_data["cd"] = 0.0
+			overlay.call("_process", 0.016)
+			stage_enemies = overlay.get("_enemies")
+			if int(stage_enemies[0].get("boss_phase", 0)) != 2:
+				failed += 1
+				push_error("Playtest smoke: boss did not enter phase two below 60% health.")
+			boss_data = stage_enemies[0]
+			boss_data["hp"] = 25
+			boss_data["cd"] = 0.0
+			overlay.call("_process", 0.016)
+			stage_enemies = overlay.get("_enemies")
+			if int(stage_enemies[0].get("boss_phase", 0)) != 3:
+				failed += 1
+				push_error("Playtest smoke: boss did not enter phase three below 30% health.")
+
+			# A real player projectile must defeat the boss and show the clear state.
+			boss_data = stage_enemies[0]
+			boss_data["hp"] = 1
+			var boss_position: Vector2 = boss_data["pos"]
+			var player_bullets: Array = overlay.get("_bullets")
+			player_bullets.append({"pos": boss_position, "vel": Vector2.ZERO, "damage": 1, "bid": "pulse_orb"})
+			overlay.call("_process", 0.016)
 			var stage_title: Label = overlay.get("_game_over_title") as Label
 			if not bool(overlay.get("_stage_cleared")) or stage_title == null or stage_title.text != "STAGE CLEAR":
 				failed += 1
-				push_error("Playtest smoke: boss defeat did not show the stage-clear state.")
+				push_error("Playtest smoke: defeating the boss did not show the stage-clear state.")
 
 			# Exercise the mode cycle and HUD update path before closing.
 			overlay.call("_cycle_mode")
