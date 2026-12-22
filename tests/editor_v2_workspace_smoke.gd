@@ -34,8 +34,13 @@ func _verify_workspace_size(viewport_size: Vector2i, portrait: bool) -> void:
 	var document: Variant = _make_document()
 	var project: RefCounted = ProjectDocumentScript.new()
 	project.set("profiles", {"ship": document})
-	project.set("profile_order", ["ship"])
+	var test_profile_order: Array[String] = ["ship"]
+	project.set("profile_order", test_profile_order)
 	project.set("active_profile_id", "ship")
+	var project_errors: Array = project.call("validate")
+	if not project_errors.is_empty():
+		print("Workspace test project validation errors: %s" % str(project_errors))
+	_expect(project_errors.is_empty(), "workspace test project satisfies project invariants")
 	var session: RefCounted = EditorSessionScript.new()
 	_expect(bool(session.call("bind_project", project)), "session binds workspace test project")
 	var history: RefCounted = CommandHistoryScript.new()
