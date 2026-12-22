@@ -1365,9 +1365,9 @@ func get_placed_slot_asset(asset: Dictionary, placed_slot: Dictionary) -> Dictio
 func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Image:
 	var frames: Array = asset.get("frames", [])
 	if frames.is_empty():
-		return _asset_renderer.make_layer_image(asset, frame_idx, {})
+		return _asset_renderer.make_layer_image(asset, {})
 	var safe_frame_idx: int = posmod(frame_idx, frames.size())
-	return _asset_renderer.make_layer_image(asset, safe_frame_idx, _resolve_cel_map(asset, safe_frame_idx, layer_id))
+	return _asset_renderer.make_layer_image(asset, _resolve_cel_map(asset, safe_frame_idx, layer_id))
 
 func _blend_layer_image(target: Image, source: Image, opacity: float, blend_mode: String) -> void:
 	_asset_renderer.blend_layer_image(target, source, opacity, blend_mode)
