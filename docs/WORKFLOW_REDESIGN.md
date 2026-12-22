@@ -120,6 +120,7 @@ The redesign must retain:
 - [x] Replace hidden frame-thumbnail picking with an explicit frame chooser for cel sharing.
 - [x] Keep frame/playhead selection separate from cel selection.
 - [ ] Add richer cel context actions, direct blank-cel creation, and polish shared-cel indicators.
+- [x] Keep the selected frame/cel visible by automatically scrolling the frame strip and timeline during navigation and playback.
 - [ ] Validate horizontal/vertical scrolling and touch target sizing on device and desktop.
 
 ### Phase 3 — Integrated component editing
