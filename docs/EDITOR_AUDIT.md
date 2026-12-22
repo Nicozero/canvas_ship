@@ -61,6 +61,10 @@ The canvas remains a dense interaction boundary. Cached stroke context, packed f
 
 **Recommendation:** profile the canvas on target Android hardware before extracting gesture state or rewriting its rendering path.
 
+## Startup synchronization follow-up
+
+The first full editor-view synchronization now waits two process frames after building the workspace. Godot Containers queue child sorting, so this avoids rebuilding the frame strip, timeline, and inspector against pre-layout geometry. Previously, loading a template caused a later full sync after the workspace had settled, which may have masked the startup ordering issue. The headless button-latency smoke test verifies that exactly one initial full sync has completed after the layout settling window. This is a targeted lifecycle correction, not proof that every cold-start or canvas render delay is eliminated.
+
 ## Input timing audit
 
 - Main toolbar buttons use direct `Button.pressed` callbacks through `_bind_btn`; there is no general click debounce or intentional wait before actions.
