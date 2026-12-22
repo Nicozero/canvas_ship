@@ -63,9 +63,6 @@ func get_session() -> RefCounted:
 func _on_session_changed() -> void:
 	if session == null:
 		return
-	_canvas_view.call("refresh_preview")
-	_timeline_view.call("refresh")
-	_layer_panel.call("refresh")
 	_zoom_label.text = "%d%%" % roundi(float(session.get("zoom")) * 100.0)
 
 
