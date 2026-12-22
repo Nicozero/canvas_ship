@@ -63,7 +63,7 @@ func select_frame(frame_id: String) -> bool:
 		return false
 	for frame in (asset.get("frames") as Array):
 		if str((frame as Object).get("id")) == frame_id:
-			if active_frame_id != frame_id:
+			if active_frame_id != frame_id or is_playing:
 				is_playing = false
 				active_frame_id = frame_id
 				changed.emit()
@@ -77,7 +77,7 @@ func select_layer(layer_id: String) -> bool:
 		return false
 	for layer in (asset.get("layers") as Array):
 		if str((layer as Object).get("id")) == layer_id:
-			if active_layer_id != layer_id:
+			if active_layer_id != layer_id or is_playing:
 				is_playing = false
 				active_layer_id = layer_id
 				changed.emit()
@@ -105,6 +105,9 @@ func set_tool(tool_id: String) -> bool:
 	if tool_id.is_empty():
 		return false
 	if active_tool == tool_id:
+		if is_playing:
+			is_playing = false
+			changed.emit()
 		return true
 	is_playing = false
 	active_tool = tool_id
@@ -117,6 +120,9 @@ func set_active_color(hex_color: String) -> bool:
 	if hex_color.is_empty():
 		return false
 	if active_color == hex_color:
+		if is_playing:
+			is_playing = false
+			changed.emit()
 		return true
 	is_playing = false
 	active_color = hex_color
