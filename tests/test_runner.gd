@@ -1,6 +1,7 @@
 extends SceneTree
 
 const StateScript = preload("res://scripts/core/state.gd")
+const PixelCanvasScript = preload("res://scripts/ui/pixel_canvas.gd")
 
 var passed: int = 0
 var failed: int = 0
@@ -12,6 +13,7 @@ func _initialize() -> void:
 
 	var test_names: Array[String] = [
 		"test_default_editor_palette_and_radial",
+		"test_mounted_component_canvas_hit_testing",
 		"test_legacy_asset_migration",
 		"test_legacy_radial_direction_mapping",
 		"test_bundle_replacement_resets_transient_state",
@@ -774,5 +776,27 @@ func test_mounted_component_shared_source_edit_updates_library() -> bool:
 	_expect(str(state._resolve_cel_map(library_gun, 0, layer_id).get("5,6", "")) == "#C0FFEE", "shared-source edit updates the library component")
 	var rendered_component: Dictionary = state.get_placed_slot_asset(ship, slot)
 	_expect(str(state._resolve_cel_map(rendered_component, 0, layer_id).get("5,6", "")) == "#C0FFEE", "mounted ship resolves the updated shared component")
+	return true
+
+
+func test_mounted_component_canvas_hit_testing() -> bool:
+	state.init_defaults()
+	var ship: Dictionary = state.get_active_asset()
+	var source_gun: Dictionary = state.libraries["gun"][0]
+	var placed: Dictionary = state.place_slot_on_active_asset("gun", str(source_gun.get("id", "")))
+	var placed_id: String = str(placed.get("id", ""))
+	var component: Dictionary = state.get_placed_slot_asset(ship, placed)
+	var component_w: int = int(component.get("width", 16))
+	var component_h: int = int(component.get("height", 16))
+	var anchor_x: int = int(placed.get("x", 0))
+	var anchor_y: int = int(placed.get("y", 0))
+	var test_pixel: Vector2i = Vector2i(anchor_x - int(component_w / 2.0) + 1, anchor_y - int(component_h / 2.0) + 1)
+	var canvas = PixelCanvasScript.new()
+	canvas.setup(state)
+	_expect(canvas._find_placed_slot_at_pixel(ship, test_pixel) == placed_id, "canvas hit testing finds a mounted component body")
+	if bool(placed.get("mirror_x", false)):
+		var mirrored_pixel: Vector2i = Vector2i(int(ship.get("width", 32)) - 1 - anchor_x - int(component_w / 2.0) + 1, anchor_y - int(component_h / 2.0) + 1)
+		_expect(canvas._find_placed_slot_at_pixel(ship, mirrored_pixel) == placed_id, "canvas hit testing finds the mirrored component copy")
+	canvas.free()
 	return true
 

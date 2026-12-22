@@ -79,6 +79,7 @@ var _timeline_rows: VBoxContainer
 var _timeline_frame_buttons: Array[Button] = []
 var _timeline_layer_buttons: Array[Button] = []
 var _timeline_cell_buttons: Array[Dictionary] = []
+var _timeline_component_buttons: Array[Dictionary] = []
 var _frame_add_btn: Button
 var _frame_more_btn: Button
 
@@ -298,6 +299,13 @@ func _build_canvas_host(parent: Control) -> void:
 	_pixel_canvas.slot_moved.connect(func(_pid: String, _nx: int, _ny: int) -> void:
 		_refresh_preview_texture()
 		_sync_obj_bar()
+	)
+	_pixel_canvas.slot_selected.connect(func(placed_id: String) -> void:
+		state.selected_placed_id = placed_id
+		_sync_obj_bar()
+		_rebuild_timeline()
+		_rebuild_inspector()
+		_pixel_canvas.queue_redraw()
 	)
 
 	# Collapsible floating live animated preview in top-right corner of canvas
@@ -755,6 +763,7 @@ func _rebuild_timeline() -> void:
 	_timeline_frame_buttons.clear()
 	_timeline_layer_buttons.clear()
 	_timeline_cell_buttons.clear()
+	_timeline_component_buttons.clear()
 	var asset: Dictionary = state.get_active_asset()
 	var frames: Array = asset.get("frames", [])
 	var layers: Array = asset.get("layers", [])
@@ -809,6 +818,58 @@ func _rebuild_timeline() -> void:
 			row.add_child(cell)
 			_timeline_cell_buttons.append({"button": cell, "frame": frame_index, "layer": layer_index})
 		_timeline_rows.add_child(row)
+
+	var placed_slots: Array = asset.get("placed_slots", [])
+	if not placed_slots.is_empty():
+		var attachment_header: HBoxContainer = HBoxContainer.new()
+		attachment_header.add_theme_constant_override("separation", 3)
+		var attachment_label: Label = ThemeFactory.make_label("Attachments", 11, ThemeFactory.TEXT_MUTED)
+		attachment_label.custom_minimum_size = Vector2(88, 26)
+		attachment_header.add_child(attachment_label)
+		for _frame_index in range(frames.size()):
+			var blank: Label = ThemeFactory.make_label("·", 10, ThemeFactory.TEXT_MUTED)
+			blank.custom_minimum_size = Vector2(34, 26)
+			blank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			attachment_header.add_child(blank)
+		_timeline_rows.add_child(attachment_header)
+
+		for slot_variant in placed_slots:
+			var placed_slot: Dictionary = slot_variant
+			var placed_id: String = str(placed_slot.get("id", ""))
+			var component_asset: Dictionary = state.get_placed_slot_asset(asset, placed_slot)
+			var component_name: String = str(component_asset.get("name", placed_slot.get("name", "Component")))
+			var component_row: HBoxContainer = HBoxContainer.new()
+			component_row.add_theme_constant_override("separation", 3)
+			var component_button: Button = Button.new()
+			component_button.text = component_name
+			component_button.custom_minimum_size = Vector2(88, 30)
+			component_button.clip_text = true
+			component_button.tooltip_text = "Select %s mounted on this ship" % component_name
+			ThemeFactory.style_button(component_button, placed_id == state.selected_placed_id, ThemeFactory.WARN, 10, 2, 1)
+			component_button.pressed.connect(func() -> void:
+				state.selected_placed_id = placed_id
+				_sync_obj_bar()
+				_rebuild_timeline()
+				_rebuild_inspector()
+				_pixel_canvas.queue_redraw()
+			)
+			component_row.add_child(component_button)
+			for frame_index in range(frames.size()):
+				var component_cell: Button = Button.new()
+				component_cell.text = "●"
+				component_cell.custom_minimum_size = Vector2(34, 30)
+				component_cell.tooltip_text = "%s is mounted in ship frame %d; its own animation remains independent." % [component_name, frame_index + 1]
+				ThemeFactory.style_button(component_cell, placed_id == state.selected_placed_id and frame_index == state.active_frame_idx, ThemeFactory.WARN, 11, 1, 1)
+				component_cell.pressed.connect(func() -> void:
+					state.selected_placed_id = placed_id
+					_select_frame_for_edit(frame_index)
+					_sync_obj_bar()
+					_rebuild_inspector()
+					_pixel_canvas.queue_redraw()
+				)
+				component_row.add_child(component_cell)
+				_timeline_component_buttons.append({"button": component_cell, "frame": frame_index, "placed_id": placed_id})
+			_timeline_rows.add_child(component_row)
 	_update_timeline_selection()
 
 func _update_timeline_selection() -> void:
@@ -822,6 +883,10 @@ func _update_timeline_selection() -> void:
 		var cell: Button = cell_data["button"]
 		var selected: bool = int(cell_data["frame"]) == state.active_frame_idx and int(cell_data["layer"]) == state.active_layer_idx
 		ThemeFactory.style_button(cell, selected, ThemeFactory.ACCENT, 12, 1, 1)
+	for component_data in _timeline_component_buttons:
+		var component_cell: Button = component_data["button"]
+		var selected_component: bool = str(component_data["placed_id"]) == state.selected_placed_id and int(component_data["frame"]) == state.active_frame_idx
+		ThemeFactory.style_button(component_cell, selected_component, ThemeFactory.WARN, 11, 1, 1)
 
 func _open_cel_share_menu(anchor: Control) -> void:
 	var frames: Array = state.get_active_asset().get("frames", [])
