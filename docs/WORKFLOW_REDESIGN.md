@@ -1,0 +1,147 @@
+# Editor Workflow Redesign
+
+Status: working specification, based on the current Godot 4.8 implementation and the agreed product direction.
+Scope: editor architecture and workflow. Gameplay progression and combat systems are explicitly deferred.
+
+## Product direction
+
+Canvas Ship is an Aseprite-inspired pixel-art animation editor and shmup asset studio. Aseprite is the reference for direct pixel editing, layers, frame timelines, cels, and animation iteration. Canvas Ship remains specialized for building reusable shmup assets and assembled ships.
+
+The redesign changes the editing workflow; it does not remove the project's specialized capabilities.
+
+## Current implementation baseline
+
+The current project already contains:
+- Generic pixel layers and frame-based animation with exposure ticks, onion skin, playback, and frame operations.
+- Per-frame layer pixel maps and frame-to-frame cel links stored in each frame's `links` dictionary.
+- Reusable libraries for guns, thrusters, accessories, and bullets.
+- Ship `placed_slots` with position, mirroring, visibility, and drawing-order data.
+- Gun-to-bullet references and a playtest overlay.
+- JSON persistence/import/export and undo/redo.
+
+Important current limitations observed in code:
+- The editor presents animation as a thumbnail frame strip and a separate Layers/Slots inspector, rather than a layer-by-frame timeline.
+- Linked cels are created through a hidden pick mode: activate a layer's chain icon, then choose a frame thumbnail. This conflates frame navigation with cel-link editing.
+- Unlinking currently clears the linked frame's local pixels instead of materializing an independent copy.
+- Editing a placed slot currently switches into a separate slot-asset editing context. The redesign should make mounted-component editing possible in the ship workspace without losing the assembled context.
+
+These are the baseline facts; proposed behavior below is the target, not a claim that it already exists.
+
+## Core editor workflow
+
+### Workspace
+Use one integrated workspace with:
+- Canvas: assembled asset preview and direct editing.
+- Timeline: layer rows and frame columns, with a visible cel at each populated intersection.
+- Inspector: properties for the current selection (layer, cel, mounted component, slot, or asset).
+- Asset browser: reusable component assets and templates.
+- Animation preview and playback controls.
+
+Keep portrait/mobile and landscape/desktop layouts functional. The timeline must support horizontal scrolling for frames and vertical scrolling for layers.
+
+### Timeline and cels
+- Layers are persistent tracks; frames are time positions; cels are the content at a layer/frame intersection.
+- Selecting a frame changes the playhead. Selecting a cel changes the editing target. These actions must not be overloaded.
+- Clicking an empty intersection creates a blank cel. Selecting a populated intersection selects that cel.
+- Cels can be independent or share pixel content with other cels.
+- Sharing content is distinct from duplicating it. Edits to shared content update all cels that reference it.
+- Make Unique detaches the selected cel by copying its currently resolved pixels into independent content. It must never clear the visible image.
+- Removing a cel removes only that frame's exposure/reference; it must not delete shared content still used elsewhere.
+- Frame duplication should have explicit, predictable behavior and must not accidentally create shared edits.
+- Layer visibility, ordering, and locking belong to the layer track, not to individual frame selection.
+- Legacy frame links must migrate without changing the rendered appearance.
+
+### Component and ship editing
+Treat these as separate concepts:
+1. Component asset: reusable artwork, layers, animation clips, and component metadata.
+2. Ship design: hull, attachment-slot definitions, and mounted component instances.
+3. Mounted instance: reference to a component asset plus placement and optional instance-specific overrides.
+
+A ship workspace must support selecting a mounted gun, thruster, or accessory and editing it in context:
+- Move/rotate/mirror and adjust attachment placement without changing source artwork.
+- Edit component pixels and animation while the assembled ship remains visible as context.
+- Edit the shared source asset when the user explicitly chooses to edit the library component.
+- Create an instance override or Make Unique when customization should affect only one mounted instance.
+- Preserve component animation independently from hull animation, with configurable synchronized, independent, or offset playback.
+- Keep slot definitions separate from component artwork.
+
+### Component library and templates
+Asset categories include ships, guns, bullets, thrusters, accessories, and effects.
+- Component assets are reusable finished assets.
+- Templates are starter configurations used to create component assets; a template is not itself a mounted instance.
+- Guns reference bullet assets rather than embedding duplicate bullet artwork.
+- Bullets own their visual animation and may later expose gameplay metadata.
+- The asset model should allow future properties without implementing combat behavior now.
+
+### Future gameplay compatibility (not implementation scope)
+The editor data model should leave room for:
+- Player-authored ship transformation stages selected at level-up.
+- Attachment budgets/costs used to balance each stage.
+- Bullet gameplay properties and custom animation.
+Do not implement level progression, cost balancing, projectile physics, damage, or combat behavior as part of the editor redesign.
+
+## Preserved Canvas Ship features
+
+The redesign must retain:
+- Ship, gun, bullet, thruster, accessory, and FX asset profiles/libraries.
+- Attachment slots and component placement.
+- Gun-to-bullet references and per-instance bullet overrides.
+- Ship assembly preview and playtest sandbox.
+- Palette, drawing tools, symmetry, grid, onion skin, animation playback, undo/redo.
+- JSON import/export, PNG/spritesheet export, and reusable templates.
+- Android-first portrait layout and desktop/landscape usability.
+
+## Implementation phases
+
+### Phase 0 — Baseline and workflow specification
+- Record current behavior and target workflow.
+- Inventory data paths, serialization, rendering, undo/redo, and UI ownership before changing them.
+- Keep current saved projects readable.
+
+### Phase 1 — Cel model and migration
+- Separate cel exposure from pixel-content sharing.
+- Introduce stable content identity or equivalent shared-payload representation.
+- Migrate legacy frame links while preserving rendered pixels.
+- Add Make Unique, safe cel removal, and explicit sharing operations.
+- Cover undo/redo, frame/layer reorder and deletion, serialization roundtrip, and legacy migration.
+
+### Phase 2 — Timeline-first editing
+- Replace hidden frame-link picking with direct layer-by-frame cel interaction.
+- Keep frame/playhead selection separate from cel selection.
+- Add clear linked/shared indicators and context actions.
+- Ensure timeline scrolling and selection work on touch and desktop.
+
+### Phase 3 — Integrated component editing
+- Add a component hierarchy/track view for mounted instances.
+- Support in-context component editing and instance overrides.
+- Keep source asset editing explicit and reversible.
+- Preserve placement and component animation independently.
+
+### Phase 4 — Animation and authoring polish
+- Improve animation clips, exposure controls, onion skin, preview, and batch timeline operations.
+- Improve asset browser, templates, and export workflows.
+
+### Phase 5 — Validation and cleanup
+- Remove obsolete UI paths only after their replacements work.
+- Run Godot 4.8 headless import and regression tests.
+- Test real editor flows: draw, share, make unique, animate, mount, edit in context, save/reload, preview, and export.
+
+## Acceptance criteria
+
+- A layer can contain different cels across frames without forcing users into a source-frame-picking mode.
+- Shared pixel content updates every cel that references it; Make Unique preserves the image and isolates later edits.
+- Frame navigation never unexpectedly changes link/share state.
+- Existing projects retain their visible appearance after migration.
+- A mounted component can be selected and edited in the ship workspace without flattening it into hull pixels.
+- Shared component edits and instance-only overrides have visibly distinct, explicit actions.
+- Guns continue to reference reusable bullet assets.
+- All preserved features remain available or have a documented replacement.
+- Tests validate the actual state/rendering/persistence behavior, and CI validates the Godot project.
+
+## Design constraints
+
+- Do not copy component pixels into the ship as the normal attachment workflow.
+- Do not conflate templates, reusable component assets, and mounted instances.
+- Do not conflate frame exposure, cel identity, and shared pixel content.
+- Do not implement future gameplay systems just to make the editor data model extensible.
+- Verify existing code before changing it; do not infer behavior from UI labels alone.
