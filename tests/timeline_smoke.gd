@@ -56,8 +56,12 @@ func _run() -> void:
 		_expect(source_style.border_width_left == 2, "shared cel border marks the other frame")
 		_expect((active_marks[shared_frame_index] as Label).visible, "active marker follows the selected frame")
 
+	var inspector_list: VBoxContainer = main.get("_inspector_list")
+	var inspector_before_frame_change: int = inspector_list.get_child(0).get_instance_id()
 	main.call("_select_frame_for_edit", 0)
 	await process_frame
+	if inspector_list.get_child_count() > 0:
+		_expect(inspector_list.get_child(0).get_instance_id() != inspector_before_frame_change, "inspector refreshes cel status when the active frame changes")
 	if active_marks.size() > shared_frame_index and panel_styles.size() > shared_frame_index:
 		_expect((active_marks[0] as Label).visible, "active marker moves when selecting another frame")
 		_expect(not (active_marks[shared_frame_index] as Label).visible, "previous active marker is hidden")
@@ -76,6 +80,16 @@ func _run() -> void:
 			var shared_image: Image = shared_texture.get_image()
 			_expect(source_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "source thumbnail refreshes after drawing")
 			_expect(shared_image.get_pixel(3, 4).is_equal_approx(Color("#12ab34")), "all frames sharing the edited cel refresh after drawing")
+
+	var inspector_after_pixels: int = inspector_list.get_child(0).get_instance_id()
+	studio_state.toggle_active_symmetry("x")
+	await process_frame
+	await process_frame
+	_expect(inspector_list.get_child(0).get_instance_id() == inspector_after_pixels, "unrelated symmetry changes do not rebuild the inspector")
+	studio_state.set_layer_locked(layer_id, true)
+	await process_frame
+	await process_frame
+	_expect(inspector_list.get_child(0).get_instance_id() != inspector_after_pixels, "layer property changes rebuild the inspector")
 
 	main.queue_free()
 	await process_frame
