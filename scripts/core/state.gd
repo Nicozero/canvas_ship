@@ -55,6 +55,10 @@ var undo_stack: Array = []
 var redo_stack: Array = []
 var _id_counter: int = 100
 
+# Optional scene-tree-owned debounce callback; standalone state saves synchronously.
+var _save_scheduler: Callable = Callable()
+var _save_pending: bool = false
+
 func _init() -> void:
 	init_defaults()
 	load_from_disk()
@@ -2264,7 +2268,25 @@ func import_json_text(raw: String) -> String:
 	return "ERROR: Unrecognized DANKYANZ JSON schema."
 
 # ---------- DISK PERSISTENCE ----------
+## Installs an optional scheduler owned by the scene tree.
+## Standalone state instances retain synchronous persistence for safety and tests.
+func set_save_scheduler(scheduler: Callable) -> void:
+	_save_scheduler = scheduler
+
+## Marks the project dirty and asks the UI scheduler to restart its debounce timer.
+## A missing scheduler deliberately falls back to an immediate write.
 func save_to_disk() -> void:
+	_save_pending = true
+	if _save_scheduler.is_valid():
+		_save_scheduler.call()
+		return
+	flush_save_to_disk()
+
+## Writes the latest canonical state, including every edit since the last save request.
+## Call on application pause and window close to flush a queued debounce.
+func flush_save_to_disk() -> void:
+	if not _save_pending:
+		return
 	var payload: Dictionary = {
 		"version": SCHEMA_VERSION,
 		"profiles": profiles,
@@ -2282,9 +2304,17 @@ func save_to_disk() -> void:
 		"radial_config": radial_config,
 	}
 	var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(payload))
-		f.close()
+	if f == null:
+		push_warning("Unable to open project save file: %s" % SAVE_PATH)
+		return
+	f.store_string(JSON.stringify(payload))
+	f.flush()
+	var write_error: Error = f.get_error()
+	f.close()
+	if write_error == OK:
+		_save_pending = false
+	else:
+		push_warning("Project save did not complete (error %d)." % write_error)
 
 func load_from_disk() -> void:
 	var source_path: String = SAVE_PATH
