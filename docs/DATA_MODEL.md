@@ -102,6 +102,6 @@ Do not conflate these objects or flatten component artwork into ship hull pixels
 
 ## Persistence and interchange
 
-state.gd declares schema version 3 and a local save path of user://dankyanz_studio_v1.json. State initialization creates defaults/presets and then loads saved data. JSON import/export is exposed through the I/O modal and state helpers. PNG and horizontal spritesheet exports target user://exports/.
+state.gd declares schema version 3 and stores local editor state at `user://dankyanz_studio.json`. The filename does not encode the schema version. On startup, it falls back to the previous DANKYANZ and Starforge v1 save filenames and migrates a successfully loaded file to the stable path. State initialization creates defaults/presets and then loads saved data. JSON import/export is exposed through the I/O modal and state helpers. PNG and horizontal spritesheet exports target user://exports/.
 
 Treat schema version and migrations as compatibility boundaries. Format changes should include migration and regression tests. The on-disk filename uses the DANKYANZ identity. Import recognizes historical `starforge.*` format identifiers for development-file compatibility.
