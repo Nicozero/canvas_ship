@@ -111,7 +111,8 @@ func _advance_id_counter_from_value(value: Variant) -> void:
 			else:
 				_advance_id_counter_from_value(data[key])
 	elif typeof(value) == TYPE_ARRAY:
-		for item in value as Array:
+		var items: Array = value
+		for item in items:
 			_advance_id_counter_from_value(item)
 
 func init_defaults() -> void:
@@ -209,23 +210,27 @@ func get_active_asset() -> Dictionary:
 			var item_id: String = str(editing_slot.get("item_id", ""))
 			var items_variant: Variant = libraries.get(slot_type, [])
 			if typeof(items_variant) == TYPE_ARRAY:
-				for item_variant in items_variant as Array:
+				var items: Array = items_variant
+				for item_variant in items:
 					if typeof(item_variant) == TYPE_DICTIONARY:
 						var item: Dictionary = item_variant
 						if str(item.get("id", "")) == item_id:
 							return item
 
 	if profiles.has(active_profile_id) and typeof(profiles[active_profile_id]) == TYPE_DICTIONARY:
-		return profiles[active_profile_id]
+		var active_asset: Dictionary = profiles[active_profile_id]
+		return active_asset
 
 	for candidate in profile_order:
 		var candidate_id: String = str(candidate)
 		if profiles.has(candidate_id) and typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
-			return profiles[candidate_id]
+			var ordered_fallback: Dictionary = profiles[candidate_id]
+			return ordered_fallback
 	for candidate in profiles.keys():
 		var candidate_id: String = str(candidate)
 		if typeof(profiles[candidate_id]) == TYPE_DICTIONARY:
-			return profiles[candidate_id]
+			var fallback_asset: Dictionary = profiles[candidate_id]
+			return fallback_asset
 	return {}
 
 ## Returns the selected layer without changing the stored selection index.
@@ -1990,9 +1995,15 @@ func _apply_bundle(d: Dictionary) -> void:
 	_advance_id_counter_from_value(libraries)
 	_advance_id_counter_from_value(custom_templates)
 	for pid in profiles.keys():
-		ensure_frame_layers(profiles[pid])
+		if typeof(profiles[pid]) == TYPE_DICTIONARY:
+			var profile_asset: Dictionary = profiles[pid]
+			ensure_frame_layers(profile_asset)
 	for slot_type in libraries.keys():
-		for item in libraries[slot_type] as Array:
-			if typeof(item) == TYPE_DICTIONARY:
-				ensure_frame_layers(item)
+		if typeof(libraries[slot_type]) != TYPE_ARRAY:
+			continue
+		var library_items: Array = libraries[slot_type]
+		for item_variant in library_items:
+			if typeof(item_variant) == TYPE_DICTIONARY:
+				var library_asset: Dictionary = item_variant
+				ensure_frame_layers(library_asset)
 	_restore_active_frame_index()
