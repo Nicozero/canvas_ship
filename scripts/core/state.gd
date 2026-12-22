@@ -902,8 +902,6 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 		var sd: Dictionary = s
 		if not bool(sd.get("visible", true)) or str(sd.get("z_order", "front")) != z_order:
 			continue
-		var st: String = str(sd.get("slot_type", ""))
-		var iid: String = str(sd.get("item_id", ""))
 		var item: Dictionary = get_placed_slot_asset(asset, sd)
 		if item.is_empty():
 			continue
