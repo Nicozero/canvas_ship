@@ -920,6 +920,7 @@ func _open_cel_share_menu(anchor: Control) -> void:
 	var layer: Dictionary = state.get_active_layer_dict(asset)
 	var layer_id: String = str(layer.get("id", ""))
 	var shared_frames: Array[int] = state.get_shared_cel_frame_indices(asset, state.active_frame_idx, layer_id)
+	var layer_locked: bool = state.is_layer_locked(asset, layer_id)
 	var menu: PopupMenu = PopupMenu.new()
 	add_child(menu)
 	menu.add_item("Copy Cel", -4)
@@ -928,18 +929,19 @@ func _open_cel_share_menu(anchor: Control) -> void:
 	menu.add_separator()
 	if frames.size() > 1:
 		menu.add_item("Share this cel with all frames", -1)
-		menu.set_item_disabled(menu.item_count - 1, shared_frames.size() >= frames.size() - 1)
+		menu.set_item_disabled(menu.item_count - 1, layer_locked or shared_frames.size() >= frames.size() - 1)
 		for frame_index in range(frames.size()):
 			if frame_index == state.active_frame_idx:
 				continue
 			var already_shared: bool = shared_frames.has(frame_index)
 			menu.add_item(("✓ " if already_shared else "") + "Share with Frame %d" % (frame_index + 1), frame_index + 1)
-			menu.set_item_disabled(menu.item_count - 1, already_shared)
+			menu.set_item_disabled(menu.item_count - 1, layer_locked or already_shared)
 	if state.is_cel_linked(asset, state.active_frame_idx, layer_id):
 		menu.add_separator()
 		menu.add_item("Make Unique (preserve artwork)", -2)
+		menu.set_item_disabled(menu.item_count - 1, layer_locked)
 	menu.add_item("Clear Active Cel", -3)
-	menu.set_item_disabled(menu.item_count - 1, state.is_active_layer_locked(asset))
+	menu.set_item_disabled(menu.item_count - 1, layer_locked)
 	menu.id_pressed.connect(func(choice: int) -> void:
 		if choice == -4:
 			_show_toast("Cel copied." if state.copy_active_cel() else "Could not copy this cel.")
@@ -1381,7 +1383,7 @@ func _open_frame_menu() -> void:
 		for layer_variant in asset.get("layers", []):
 			var layer_data: Dictionary = layer_variant
 			var layer_id: String = str(layer_data.get("id", ""))
-			if not layer_id.is_empty():
+			if not layer_id.is_empty() and not state.is_layer_locked(asset, layer_id):
 				state._set_cel_pixels(asset, target_index, layer_id, copied_layers.get(layer_id, {}).duplicate(true))
 		target_frame["duration_ticks"] = clampi(int(state.clipboard_frame.get("duration_ticks", 1)), 1, 24)
 		state._prune_cel_contents(asset)
@@ -1418,7 +1420,7 @@ func _open_frame_menu() -> void:
 		{"label": "Duplicate Entire Sequence", "callback": func() -> void: state.duplicate_frame_sequence()},
 		{"label": "Reverse Frame Order", "disabled": frames.size() <= 1, "callback": func() -> void: state.reverse_frames()},
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
-		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
+		{"label": "Make Active Layer Cel Unique", "disabled": state.is_active_layer_locked(asset) or not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty() or state.is_active_layer_locked(asset), "callback": cb_clear_cel},
 		{"label": "Copy Active Layer Cel", "callback": cb_copy_cel},
 		{"label": "Paste Active Layer Cel", "disabled": state.clipboard_cel.is_empty() or state.is_active_layer_locked(asset), "callback": cb_paste_cel},
