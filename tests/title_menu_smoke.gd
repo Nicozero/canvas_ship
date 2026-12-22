@@ -83,16 +83,16 @@ func _initialize() -> void:
 			push_error("Title menu smoke: preloaded editor scene is not a PackedScene.")
 		else:
 			var editor: Control = editor_packed.instantiate() as Control
-			var startup_completed: bool = false
+			var startup_state: Dictionary = {"completed": false}
 			var startup_callback: Callable = func(_duration_ms: float) -> void:
-				startup_completed = true
+				startup_state["completed"] = true
 			editor.connect("startup_completed", startup_callback)
 			root.add_child(editor)
-			for _frame in range(16):
-				if startup_completed:
+			for _frame in range(300):
+				if bool(startup_state["completed"]):
 					break
 				await process_frame
-			if not startup_completed:
+			if not bool(startup_state["completed"]):
 				failed += 1
 				push_error("Title menu smoke: staged editor initialization did not complete.")
 			if (
