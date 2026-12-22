@@ -929,6 +929,7 @@ func test_copy_paste_cel_is_independent_and_undoable() -> bool:
 	_expect(state.copy_active_cel(), "active cel can be copied to the cel clipboard")
 	var source_content_id: String = state._get_cel_content_id(asset, 0, layer_id)
 	state.set_active_frame(1, false)
+	var target_before: Dictionary = state._resolve_cel_map(asset, 1, layer_id).duplicate(true)
 	_expect(state.paste_active_cel(), "copied cel can be pasted into another frame")
 	asset = state.get_active_asset()
 	var pasted_content_id: String = state._get_cel_content_id(asset, 1, layer_id)
@@ -936,7 +937,7 @@ func test_copy_paste_cel_is_independent_and_undoable() -> bool:
 	_expect(str(state._resolve_cel_map(asset, 1, layer_id).get("3,5", "")) == "#abcdef", "pasted cel preserves the copied pixels")
 	_expect(not state.is_cel_linked(asset, 1, layer_id), "copy/paste does not create a shared cel")
 	_expect(state.undo(), "cel paste can be undone")
-	_expect(state._resolve_cel_map(state.get_active_asset(), 1, layer_id).is_empty(), "undo restores the target frame's previous blank cel")
+	_expect(state._resolve_cel_map(state.get_active_asset(), 1, layer_id) == target_before, "undo restores the target frame's previous cel pixels")
 	_expect(state.redo(), "cel paste can be redone")
 	asset = state.get_active_asset()
 	state.get_active_pixel_map(asset)["6,7"] = "#123456"
