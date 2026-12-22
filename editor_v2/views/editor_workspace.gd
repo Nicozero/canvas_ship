@@ -500,6 +500,12 @@ func _apply_responsive_layout() -> void:
 		return
 	var portrait: bool = size.y > size.x
 	var compact_header: bool = size.x < 520.0
+	_timeline_title_label.text = "FRAMES" if compact_header else "TIMELINE / FRAMES"
+	_status_label.visible = not compact_header
+	_duration_spinbox.custom_minimum_size = Vector2(60 if compact_header else 76, 44)
+	_onion_skin_button.custom_minimum_size = Vector2(50 if compact_header else 60, 44)
+	_play_button.custom_minimum_size = Vector2(48 if compact_header else 56, 44)
+	_add_frame_button.custom_minimum_size = Vector2(76 if compact_header else 92, 44)
 	_undo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
 	_redo_button.custom_minimum_size = Vector2(54 if compact_header else 68, 44)
 	_export_button.custom_minimum_size = Vector2(68 if compact_header else 82, 44)
@@ -526,12 +532,16 @@ func _apply_responsive_layout() -> void:
 
 
 func _on_session_changed() -> void:
+	if session != null and not bool(session.get("is_playing")):
+		_playback_elapsed_seconds = 0.0
 	_refresh_ui(false)
 
 
 func _refresh_ui(force_canvas: bool) -> void:
 	if session == null:
 		return
+	if force_canvas:
+		_frame_texture_cache.clear()
 	var asset: RefCounted = session.call("get_active_asset") as RefCounted
 	if asset == null:
 		return
@@ -550,6 +560,11 @@ func _refresh_ui(force_canvas: bool) -> void:
 		_color_picker_button.color = active_color
 	_undo_button.disabled = history == null or not bool(history.call("can_undo"))
 	_redo_button.disabled = history == null or not bool(history.call("can_redo"))
+	var is_playing: bool = bool(session.get("is_playing"))
+	_play_button.button_pressed = is_playing
+	_play_button.text = "Pause" if is_playing else "Play"
+	_play_button.disabled = (asset.get("frames") as Array).size() <= 1
+	_onion_skin_button.button_pressed = bool(session.get("onion_skin_enabled"))
 	_status_label.text = "%d × %d  ·  %d FPS" % [
 		int(asset.get("width")),
 		int(asset.get("height")),
@@ -562,6 +577,7 @@ func _refresh_ui(force_canvas: bool) -> void:
 	if force_canvas or render_key != _last_render_key:
 		_last_render_key = render_key
 		_render_active_frame(asset)
+	_render_onion_skin(asset)
 	queue_redraw()
 
 
@@ -705,17 +721,111 @@ func _update_button_selection(asset: RefCounted) -> void:
 
 func _render_active_frame(asset: RefCounted) -> void:
 	var frame_index: int = int(session.call("get_active_frame_index"))
-	if frame_index < 0:
+	var texture: Texture2D = _get_frame_texture(asset, frame_index)
+	if texture == null:
 		_canvas_texture.texture = null
 		_canvas_placeholder.visible = true
 		return
+	_canvas_texture.texture = texture
+	_canvas_placeholder.visible = false
+
+
+## Reuses frame textures during playback and onion-skin updates; force refresh clears this cache.
+func _get_frame_texture(asset: RefCounted, frame_index: int) -> Texture2D:
+	var frames: Array = asset.get("frames")
+	if frame_index < 0 or frame_index >= frames.size():
+		return null
+	var frame_id: String = str((frames[frame_index] as Object).get("id"))
+	var cache_key: String = "%s|%s" % [str(session.get("active_profile_id")), frame_id]
+	if _frame_texture_cache.has(cache_key):
+		return _frame_texture_cache[cache_key] as Texture2D
 	var image: Image = _compositor.call("render_frame", asset, frame_index) as Image
 	if image == null:
-		_canvas_texture.texture = null
-		_canvas_placeholder.visible = true
+		return null
+	var texture: Texture2D = ImageTexture.create_from_image(image)
+	_frame_texture_cache[cache_key] = texture
+	return texture
+
+
+func _render_onion_skin(asset: RefCounted) -> void:
+	var frames: Array = asset.get("frames")
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	var enabled: bool = bool(session.get("onion_skin_enabled"))
+	var previous_texture: Texture2D = _get_frame_texture(asset, frame_index - 1) if enabled and frame_index > 0 else null
+	var next_texture: Texture2D = _get_frame_texture(asset, frame_index + 1) if enabled and frame_index >= 0 and frame_index + 1 < frames.size() else null
+	_onion_previous_texture.texture = previous_texture
+	_onion_previous_texture.visible = previous_texture != null
+	_onion_next_texture.texture = next_texture
+	_onion_next_texture.visible = next_texture != null
+
+
+func _make_onion_texture(tint: Color) -> TextureRect:
+	var texture: TextureRect = TextureRect.new()
+	texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture.custom_minimum_size = Vector2(128, 128)
+	texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture.modulate = tint
+	texture.visible = false
+	return texture
+
+
+func _process(delta: float) -> void:
+	if session == null or not bool(session.get("is_playing")):
 		return
-	_canvas_texture.texture = ImageTexture.create_from_image(image)
-	_canvas_placeholder.visible = false
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		_stop_playback()
+		return
+	var frames: Array = asset.get("frames")
+	var fps: int = int(asset.get("fps"))
+	if frames.size() <= 1 or fps <= 0:
+		_stop_playback()
+		return
+	var cycle_duration: float = 0.0
+	for frame in frames:
+		cycle_duration += float((frame as Object).get("duration_ticks")) / float(fps)
+	_playback_elapsed_seconds += maxf(delta, 0.0)
+	if cycle_duration > 0.0 and _playback_elapsed_seconds >= cycle_duration:
+		_playback_elapsed_seconds = fposmod(_playback_elapsed_seconds, cycle_duration)
+	var steps: int = 0
+	while steps < frames.size():
+		var frame_index: int = int(session.call("get_active_frame_index"))
+		if frame_index < 0:
+			_stop_playback()
+			return
+		var duration_seconds: float = float((frames[frame_index] as Object).get("duration_ticks")) / float(fps)
+		if _playback_elapsed_seconds < duration_seconds:
+			break
+		_playback_elapsed_seconds -= duration_seconds
+		session.call("step_frame", 1)
+		steps += 1
+
+
+func _stop_playback() -> void:
+	_playback_elapsed_seconds = 0.0
+	if session != null and bool(session.get("is_playing")):
+		session.call("set_playing", false)
+
+
+func _on_play_pressed() -> void:
+	if session == null:
+		return
+	var should_play: bool = _play_button.button_pressed
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if not should_play or asset == null or (asset.get("frames") as Array).size() <= 1:
+		_stop_playback()
+		return
+	_playback_elapsed_seconds = 0.0
+	session.call("set_playing", true)
+
+
+func _on_onion_skin_pressed() -> void:
+	if session != null:
+		session.call("set_onion_skin_enabled", _onion_skin_button.button_pressed)
 
 
 func _on_undo_pressed() -> void:
