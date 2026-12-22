@@ -92,7 +92,7 @@ func _run() -> void:
 	var after_return_styles: Array = frame_view.get("panel_styles")
 	_expect((after_return_styles[0] as StyleBoxFlat).border_width_left == 2, "shared-cel border returns on the layers tab")
 
-	var inspector_list: VBoxContainer = main.get("_inspector_list")
+	var inspector_list: VBoxContainer = main.get("_inspector_view")
 	var inspector_before_frame_change: int = inspector_list.get_child(0).get_instance_id()
 	main.call("_select_frame_for_edit", 0)
 	await process_frame
