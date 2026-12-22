@@ -77,6 +77,45 @@ func _initialize() -> void:
 				failed += 1
 				push_error("Playtest smoke: released drag remained controlled by secondary finger.")
 
+			# Stage 01 must run its opening scripted event and spawn a real formation.
+			overlay.set("_mode", "stage")
+			overlay.call("_reset_run")
+			overlay.call("_update_stage", 1.0, Vector2(720, 1280))
+			var stage_enemies: Array = overlay.get("_enemies")
+			if stage_enemies.size() != 4 or int(overlay.get("_stage_event_index")) != 1:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 opening formation did not spawn.")
+
+			# Timed encounters replace stragglers instead of stacking formations.
+			overlay.call("_update_stage", 7.2, Vector2(720, 1280))
+			stage_enemies = overlay.get("_enemies")
+			if stage_enemies.size() != 5 or int(overlay.get("_stage_event_index")) != 2:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 V formation did not replace the opening wave.")
+
+			# Fast-forward to the boss and verify its phase/health setup.
+			overlay.call("_update_stage", 45.0, Vector2(720, 1280))
+			stage_enemies = overlay.get("_enemies")
+			if stage_enemies.size() != 1 or not bool(stage_enemies[0].get("boss", false)):
+				failed += 1
+				push_error("Playtest smoke: Stage 01 boss did not replace the final formation.")
+			elif int(stage_enemies[0].get("boss_phase", 0)) != 1 or int(stage_enemies[0].get("max_hp", 0)) != 90:
+				failed += 1
+				push_error("Playtest smoke: Stage 01 boss phase/health setup is invalid.")
+
+			# Boss collision/debug bounds and the stage-clear transition use the same state.
+			if not bool(overlay.call("_point_inside_hitbox", Vector2(40.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
+				failed += 1
+				push_error("Playtest smoke: boss hitbox rejected a point inside its bounds.")
+			if bool(overlay.call("_point_inside_hitbox", Vector2(42.0, -4.5), Vector2(0.0, -4.5), Vector2(42.0, 29.5))):
+				failed += 1
+				push_error("Playtest smoke: boss hitbox accepted a point on its boundary.")
+			overlay.call("_finish_stage")
+			var stage_title: Label = overlay.get("_game_over_title") as Label
+			if not bool(overlay.get("_stage_cleared")) or stage_title == null or stage_title.text != "STAGE CLEAR":
+				failed += 1
+				push_error("Playtest smoke: boss defeat did not show the stage-clear state.")
+
 			# Exercise the mode cycle and HUD update path before closing.
 			overlay.call("_cycle_mode")
 			overlay.call("_on_toggle_auto")

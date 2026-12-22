@@ -6,6 +6,8 @@ const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
 const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
+const BOSS_HALF_HITBOX := Vector2(42.0, 29.5)
+const BOSS_HITBOX_OFFSET := Vector2(0.0, -4.5)
 
 class ArenaView extends Control:
 	var owner_overlay: CanvasLayer = null
@@ -30,10 +32,11 @@ var _gyro_calibrate_btn: Button
 var _hud_lbl: Label
 var _guns_hud: HBoxContainer
 var _game_over_panel: PanelContainer
+var _game_over_title: Label
 
 var _running: bool = false
 var _game_over: bool = false
-var _mode: String = "waves" # "waves", "dummies", "free"
+var _mode: String = "stage" # "stage", "waves", "dummies", "free"
 var _auto_fire: bool = true
 var _invincible: bool = true
 var _sprite_scale: int = 2
@@ -44,6 +47,9 @@ var _ship_pos: Vector2 = Vector2(360, 800)
 var _ship_hp: int = 3
 var _score: int = 0
 var _wave: int = 1
+var _stage_elapsed: float = 0.0
+var _stage_event_index: int = 0
+var _stage_cleared: bool = false
 var _fire_cd: float = 0.0
 var _anim_t: float = 0.0
 var _fps_frames: int = 0
@@ -165,9 +171,9 @@ func _ready() -> void:
 	go_vb.add_theme_constant_override("separation", 12)
 	_game_over_panel.add_child(go_vb)
 
-	var go_title: Label = ThemeFactory.make_label("GAME OVER", 22, ThemeFactory.DANGER)
-	go_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	go_vb.add_child(go_title)
+	_game_over_title = ThemeFactory.make_label("GAME OVER", 22, ThemeFactory.DANGER)
+	_game_over_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	go_vb.add_child(_game_over_title)
 
 	var go_row: HBoxContainer = HBoxContainer.new()
 	go_row.add_theme_constant_override("separation", 8)
@@ -216,6 +222,11 @@ func _reset_run() -> void:
 	_sparks.clear()
 	_score = 0
 	_wave = 1
+	_stage_elapsed = 0.0
+	_stage_event_index = 0
+	_stage_cleared = false
+	_game_over_title.text = "GAME OVER"
+	_game_over_title.add_theme_color_override("font_color", ThemeFactory.DANGER)
 	_ship_hp = 3
 	_fps_frames = 0
 	_fps_timer = 0.0
@@ -284,7 +295,7 @@ func _bake_assets() -> void:
 
 func _spawn_wave(vp: Vector2) -> void:
 	_enemies.clear()
-	if _mode == "free":
+	if _mode == "free" or _mode == "stage":
 		return
 	var count: int = 4 if _mode == "dummies" else mini(8, 3 + _wave)
 	var cols: int = mini(count, 4)
@@ -301,13 +312,71 @@ func _spawn_wave(vp: Vector2) -> void:
 			"cd": randf_range(1.4, 3.0),
 		})
 
+func _stage_events() -> Array:
+	return [
+		{"at": 0.8, "pattern": "line", "count": 4, "hp": 3},
+		{"at": 8.0, "pattern": "vee", "count": 5, "hp": 4},
+		{"at": 17.0, "pattern": "sweep", "count": 6, "hp": 4},
+		{"at": 28.0, "pattern": "line", "count": 7, "hp": 5},
+		{"at": 40.0, "pattern": "vee", "count": 7, "hp": 5},
+		{"at": 53.0, "pattern": "boss", "count": 1, "hp": 90}
+	]
+
+func _update_stage(dt: float, vp: Vector2) -> void:
+	_stage_elapsed += dt
+	var events: Array = _stage_events()
+	while _stage_event_index < events.size():
+		var event: Dictionary = events[_stage_event_index]
+		if _stage_elapsed < float(event["at"]):
+			break
+		_spawn_stage_formation(str(event["pattern"]), int(event["count"]), int(event["hp"]), vp)
+		_stage_event_index += 1
+		_wave = _stage_event_index
+
+func _spawn_stage_formation(pattern: String, count: int, enemy_hp: int, vp: Vector2) -> void:
+	_enemies.clear()
+	_enemy_bullets.clear()
+	if pattern == "boss":
+		_enemies.append({
+			"pos": Vector2(vp.x * 0.5, 142.0), "base_x": vp.x * 0.5,
+			"ph": 0.0, "hp": enemy_hp, "max_hp": enemy_hp,
+			"boss": true, "boss_phase": 1, "dummy": false, "move": "boss",
+			"fl": 0.0, "cd": 1.0
+		})
+		return
+	var spacing: float = minf(58.0, vp.x / float(count + 1))
+	for i in range(count):
+		var offset_x: float = (float(i) - float(count - 1) * 0.5) * spacing
+		var row_y: float = 112.0
+		if pattern == "vee":
+			row_y += absf(float(i) - float(count - 1) * 0.5) * 20.0
+		elif pattern == "sweep":
+			row_y += float(i % 2) * 34.0
+		var spawn_x: float = vp.x * 0.5 + offset_x
+		_enemies.append({
+			"pos": Vector2(spawn_x, row_y), "base_x": spawn_x,
+			"ph": float(i) * 0.72, "hp": enemy_hp,
+			"boss": false, "dummy": false,
+			"move": "wide" if pattern == "sweep" else "sine",
+			"fl": 0.0, "cd": randf_range(1.5, 2.8)
+		})
+
+func _finish_stage() -> void:
+	_stage_cleared = true
+	_game_over = true
+	_game_over_title.text = "STAGE CLEAR"
+	_game_over_title.add_theme_color_override("font_color", ThemeFactory.SUCCESS)
+	_game_over_panel.visible = true
+
 func _cycle_mode() -> void:
-	if _mode == "waves":
+	if _mode == "stage":
+		_mode = "waves"
+	elif _mode == "waves":
 		_mode = "dummies"
 	elif _mode == "dummies":
 		_mode = "free"
 	else:
-		_mode = "waves"
+		_mode = "stage"
 	_reset_run()
 
 func _on_toggle_auto() -> void:
@@ -386,7 +455,7 @@ func _on_toggle_hitboxes() -> void:
 	_refresh_buttons()
 
 func _refresh_buttons() -> void:
-	_mode_btn.text = _mode.capitalize()
+	_mode_btn.text = "Stage 01" if _mode == "stage" else _mode.capitalize()
 	ThemeFactory.style_button(_mode_btn, true, ThemeFactory.WARN, 12, 6, 4)
 	_auto_btn.text = "Auto: %s" % ("ON" if _auto_fire else "OFF")
 	ThemeFactory.style_button(_auto_btn, _auto_fire, ThemeFactory.ACCENT, 11, 4, 4)
@@ -481,6 +550,9 @@ func _process(raw_dt: float) -> void:
 	_ship_pos.x = clampf(_ship_pos.x, 24.0, vp.x - 24.0)
 	_ship_pos.y = clampf(_ship_pos.y, 96.0, vp.y - 84.0)
 
+	if _mode == "stage" and not _game_over and not _stage_cleared:
+		_update_stage(dt, vp)
+
 	# Stars
 	for st in _stars:
 		var sd: Dictionary = st
@@ -520,14 +592,19 @@ func _process(raw_dt: float) -> void:
 		var hit: bool = false
 		for ei in range(_enemies.size() - 1, -1, -1):
 			var en: Dictionary = _enemies[ei]
-			if _point_inside_hitbox(bp, en["pos"], ENEMY_HALF_HITBOX):
+			var is_boss: bool = bool(en.get("boss", false))
+			var half_extents: Vector2 = BOSS_HALF_HITBOX if is_boss else ENEMY_HALF_HITBOX
+			var hitbox_center: Vector2 = en["pos"] + (BOSS_HITBOX_OFFSET if is_boss else Vector2.ZERO)
+			if _point_inside_hitbox(bp, hitbox_center, half_extents):
 				hit = true
 				en["fl"] = 0.08
 				en["hp"] = int(en["hp"]) - maxi(1, int(b.get("damage", 1)))
 				if int(en["hp"]) <= 0:
-					_score += 100
-					_spawn_sparks(en["pos"], Color("#fde047"))
+					_score += 2500 if is_boss else 100
+					_spawn_sparks(en["pos"], Color("#67e8f9") if is_boss else Color("#fde047"))
 					_enemies.remove_at(ei)
+					if is_boss and _mode == "stage":
+						_finish_stage()
 				break
 		if hit:
 			_bullets.remove_at(i)
@@ -535,23 +612,36 @@ func _process(raw_dt: float) -> void:
 	# Update enemies (formation sway + firing in Waves mode)
 	for i in range(_enemies.size() - 1, -1, -1):
 		var en: Dictionary = _enemies[i]
-		var ph: float = float(en["ph"]) + dt * 2.0
+		var is_boss: bool = bool(en.get("boss", false))
+		var ph: float = float(en["ph"]) + dt * (0.9 if is_boss else 2.0)
 		en["ph"] = ph
 		var ep: Vector2 = en["pos"]
-		ep.x = clampf(float(en["base_x"]) + sin(ph) * 24.0, 28.0, vp.x - 28.0)
+		if is_boss:
+			ep.x = clampf(vp.x * 0.5 + sin(ph) * vp.x * 0.27, 58.0, vp.x - 58.0)
+		else:
+			ep.x = clampf(float(en["base_x"]) + sin(ph) * (34.0 if str(en.get("move", "")) == "wide" else 24.0), 28.0, vp.x - 28.0)
 		en["pos"] = ep
 		if float(en["fl"]) > 0.0:
 			en["fl"] = maxf(0.0, float(en["fl"]) - dt)
-		if _mode == "waves" and not bool(en["dummy"]) and not _game_over:
+		if (_mode == "waves" or _mode == "stage") and not bool(en["dummy"]) and not _game_over:
 			en["cd"] = float(en["cd"]) - dt
 			if float(en["cd"]) <= 0.0:
-				en["cd"] = randf_range(1.6, 2.6)
-				_enemy_bullets.append({
-					"pos": ep + Vector2(0.0, 10.0),
-					"vel": Vector2(0.0, 120.0 + float(_wave) * 10.0),
-				})
+				if is_boss:
+					var hp_ratio: float = float(en.get("hp", 1)) / float(maxi(1, int(en.get("max_hp", 1))))
+					var next_phase: int = 3 if hp_ratio <= 0.30 else (2 if hp_ratio <= 0.60 else 1)
+					if next_phase != int(en.get("boss_phase", 1)):
+						en["boss_phase"] = next_phase
+						en["fl"] = 0.22
+					var spread: Array = [-0.42, -0.21, 0.0, 0.21, 0.42] if next_phase >= 2 else [-0.28, 0.0, 0.28]
+					en["cd"] = 0.82 if next_phase == 3 else (0.95 if next_phase == 2 else 1.15)
+					for shot_angle in spread:
+						_enemy_bullets.append({"pos": ep + Vector2(0.0, 20.0), "vel": Vector2(sin(shot_angle), cos(shot_angle)) * (175.0 if next_phase == 3 else 145.0)})
+				else:
+					en["cd"] = randf_range(1.6, 2.6)
+					var aim: Vector2 = (_ship_pos - ep).normalized()
+					_enemy_bullets.append({"pos": ep + Vector2(0.0, 10.0), "vel": aim * (120.0 + float(_wave) * 10.0)})
 
-	if _mode != "free" and _enemies.is_empty():
+	if _mode == "waves" and _enemies.is_empty():
 		_wave += 1
 		_spawn_wave(vp)
 
@@ -578,7 +668,11 @@ func _process(raw_dt: float) -> void:
 			_sparks.remove_at(i)
 
 	var hp_txt: String = "∞" if _invincible else str(_ship_hp)
-	_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
+	if _mode == "stage":
+		var stage_clock: int = int(maxf(0.0, 62.0 - _stage_elapsed))
+		_hud_lbl.text = "FIRST CONTACT  %02d:%02d  SCORE %d  HP %s  %d FPS" % [int(stage_clock / 60), stage_clock % 60, _score, hp_txt, _fps_val]
+	else:
+		_hud_lbl.text = "SCORE %d  W%d  HP %s  %d FPS" % [_score, _wave, hp_txt, _fps_val]
 	_arena.queue_redraw()
 
 func _spawn_sparks(pos: Vector2, col: Color) -> void:
@@ -595,14 +689,22 @@ func _draw_arena(c: Control) -> void:
 		var screen_pos: Vector2 = Vector2(p.x * c.size.x, p.y * c.size.y)
 		c.draw_rect(Rect2(screen_pos.x, screen_pos.y, sz, sz), Color("#475569"))
 
-	# Enemies (pixel silhouette + hit flash)
+	# Enemies and boss use distinct silhouettes.
 	for en in _enemies:
 		var ed: Dictionary = en
 		var ep: Vector2 = ed["pos"]
 		var flashing: bool = (float(ed.get("fl", 0.0)) > 0.0)
-		var col: Color = Color.WHITE if flashing else Color("#ef4444")
-		c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
-		c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
+		if bool(ed.get("boss", false)):
+			var boss_col: Color = Color.WHITE if flashing else Color("#a855f7")
+			c.draw_colored_polygon(PackedVector2Array([ep + Vector2(0, -34), ep + Vector2(42, -10), ep + Vector2(30, 25), ep + Vector2(-30, 25), ep + Vector2(-42, -10)]), boss_col)
+			c.draw_rect(Rect2(ep.x - 13.0, ep.y - 8.0, 26.0, 18.0), Color("#f0abfc"))
+			var boss_hp_ratio: float = clampf(float(ed.get("hp", 1)) / float(ed.get("max_hp", 1)), 0.0, 1.0)
+			c.draw_rect(Rect2(ep.x - 42.0, ep.y - 43.0, 84.0, 4.0), Color("#334155"))
+			c.draw_rect(Rect2(ep.x - 42.0, ep.y - 43.0, 84.0 * boss_hp_ratio, 4.0), Color("#e879f9"))
+		else:
+			var col: Color = Color.WHITE if flashing else Color("#ef4444")
+			c.draw_rect(Rect2(ep.x - 10.0, ep.y - 8.0, 20.0, 16.0), col)
+			c.draw_rect(Rect2(ep.x - 4.0, ep.y - 3.0, 8.0, 6.0), Color("#0b1019"))
 	
 	# Enemy bullets
 	for eb in _enemy_bullets:
@@ -633,8 +735,11 @@ func _draw_arena(c: Control) -> void:
 	if _show_hitboxes:
 		c.draw_rect(Rect2(_ship_pos - PLAYER_HALF_HITBOX, PLAYER_HALF_HITBOX * 2.0), Color("#22c55e"), false, 1.0)
 		for en in _enemies:
-			var enemy_pos: Vector2 = (en as Dictionary)["pos"]
-			c.draw_rect(Rect2(enemy_pos - ENEMY_HALF_HITBOX, ENEMY_HALF_HITBOX * 2.0), Color("#f97316"), false, 1.0)
+			var enemy_data: Dictionary = en
+			var enemy_pos: Vector2 = enemy_data["pos"]
+			var enemy_half: Vector2 = BOSS_HALF_HITBOX if bool(enemy_data.get("boss", false)) else ENEMY_HALF_HITBOX
+			var enemy_hitbox_center: Vector2 = enemy_pos + (BOSS_HITBOX_OFFSET if bool(enemy_data.get("boss", false)) else Vector2.ZERO)
+			c.draw_rect(Rect2(enemy_hitbox_center - enemy_half, enemy_half * 2.0), Color("#f97316"), false, 1.0)
 
 	# Sparks
 	for sp in _sparks:
