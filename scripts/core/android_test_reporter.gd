@@ -111,6 +111,7 @@ func _capture_scene(scene_path: String) -> void:
 
 
 func _write_report() -> void:
+	_ensure_manual_checklist()
 	var report_file: FileAccess = FileAccess.open(REPORT_FILE, FileAccess.WRITE)
 	if report_file == null:
 		var file_error: String = "AndroidTestReporter: cannot write %s." % REPORT_FILE
@@ -147,11 +148,47 @@ func _write_report() -> void:
 	report += "- **Result:** Visual captures only; gameplay and editor assertions are not evaluated.\n"
 	report += ("- **Runtime errors:** GDScript cannot read the complete engine log. "
 		+ "Check Godot Output and Debugger for script errors.\n")
-	report += ("- **Manual checks:** Record pass/fail results and reproduction steps "
-		+ "here before committing the report.\n")
+	report += "- **Manual checks:** See [manual_checks.md](manual_checks.md); this file is preserved between runs.\n"
 	report_file.store_string(report)
 	report_file.close()
 
+
+func _ensure_manual_checklist() -> void:
+	var checklist_path: String = REPORT_DIR + "/manual_checks.md"
+	if FileAccess.file_exists(checklist_path):
+		return
+
+	var checklist_file: FileAccess = FileAccess.open(checklist_path, FileAccess.WRITE)
+	if checklist_file == null:
+		var checklist_error: String = "AndroidTestReporter: cannot create %s." % checklist_path
+		checklist_error += " Error code: %d." % int(FileAccess.get_open_error())
+		push_error(checklist_error)
+		return
+
+	var checklist: String = "# Android Manual Test Checklist\n\n"
+	checklist += "Keep this file alongside latest_report.md. It is created once and is not overwritten on later runs.\n"
+	checklist += "Before testing, write the device/model and test date below. Change each result from NOT TESTED to PASS or FAIL, and add reproduction details for failures.\n\n"
+	checklist += "- **Device / Android version:** NOT RECORDED\n"
+	checklist += "- **Tester:** NOT RECORDED\n"
+	checklist += "- **Test date:** NOT RECORDED\n"
+	checklist += "- **Tested build / commit:** See latest_report.md\n\n"
+	checklist += "| Area | Result | Notes / reproduction steps |\n"
+	checklist += "|---|---|---|\n"
+	checklist += "| App launches to Main Menu | NOT TESTED | |\n"
+	checklist += "| Main Menu opens Asset Studio without a long freeze | NOT TESTED | |\n"
+	checklist += "| Draw, erase and fill work | NOT TESTED | |\n"
+	checklist += "| Fast strokes and repeated taps remain responsive | NOT TESTED | |\n"
+	checklist += "| Undo and redo restore the expected pixels | NOT TESTED | |\n"
+	checklist += "| Preview playback runs independently of editor canvas playback | NOT TESTED | |\n"
+	checklist += "| Frame selection and timeline editing work | NOT TESTED | |\n"
+	checklist += "| Layer selection and layer operations work | NOT TESTED | |\n"
+	checklist += "| Touch gestures and toolbar buttons respond correctly | NOT TESTED | |\n"
+	checklist += "| Save, close/reopen and load preserve the project | NOT TESTED | |\n"
+	checklist += "| No script errors appear in Godot Output / Debugger | NOT TESTED | |\n\n"
+	checklist += "## Additional observations\n\n"
+	checklist += "Record unexpected behavior, steps to reproduce, and whether the issue is repeatable.\n"
+	checklist_file.store_string(checklist)
+	checklist_file.close()
 
 func _read_git_commit() -> String:
 	var project_root: String = ProjectSettings.globalize_path("res://")
