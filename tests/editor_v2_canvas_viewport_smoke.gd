@@ -75,7 +75,10 @@ func _verify_canvas_viewport() -> void:
 	_expect(_session_pan(session).is_equal_approx(pan_before + Vector2(18.0, -10.0)), "middle-button drag pans the canvas")
 	_expect(history.call("get_history_size") == history_before_pan, "middle-button pan creates no document history")
 
-	session.call("set_tool", "hand")
+	var hand_button: Button = workspace.call("get_tool_button", "hand") as Button
+	_expect(hand_button != null, "Hand tool is available in the scrollable toolbar")
+	hand_button.pressed.emit()
+	_expect(str(session.get("active_tool")) == "hand", "Hand tool selection updates the session")
 	var touch_start: Vector2 = canvas.size * 0.5
 	var touch_down: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch_down.index = 0
