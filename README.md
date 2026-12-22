@@ -21,40 +21,44 @@ The workflow specification records the inspected baseline, target timeline/cel b
 2. Open **Godot 4.8** -> choose **Import** -> select this project's `project.godot`.
 3. Let Godot import the project and generate its local `.godot/` cache, then press **Play (▶)** to launch.
 
-## Run Regression Tests (Godot 4.8)
-From the repository root, run the headless migration and project-state checks:
+## Run Validation (Godot 4.8)
+
+Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
 
 ```sh
 godot --headless --path . --import
+godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
 godot --headless --path . --script res://tests/test_runner.gd
+godot --headless --path . --script res://tests/touch_smoke.gd
+godot --headless --path . --script res://tests/radial_touch_smoke.gd
+godot --headless --path . --script res://tests/playtest_smoke.gd
+godot --headless --path . --script res://tests/timeline_smoke.gd
+godot --headless --path . --quit-after 300
 ```
 
-The runner reports passed/failed checks and exits with a non-zero status when a check fails.
+GitHub Actions also runs the Editor v2 model, domain, repository, workspace, persistence, export, timeline, input, rendering, animation, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
 
-## Project Structure (Modular — Edit 1 File at a Time)
+## Project Structure
+
 ```text
 canvas_ship/
-├── project.godot              # Godot 4.8 settings (GL Compatibility, Nearest filter, Sensor orientation)
-├── icon.svg                   # App icon
+├── project.godot
 ├── scenes/
-│   └── main.tscn              # Entry scene loading scripts/main.gd
-└── scripts/
-    ├── main.gd                # Top bar, Portrait/Landscape reflow, Inspector, Frame Strip, wiring
-    ├── core/
-    │   ├── theme_factory.gd   # Colors, StyleBoxFlat builders, touch-sized button helpers
-    │   ├── presets.gd         # 5 Ships, 3 Thrusters, 3 Guns, 4 Accessories, 4 Bullets (2 frames each)
-    │   └── state.gd           # Data model, Undo/Redo, user:// save/load, compositing, JSON I/O
-    └── ui/
-        ├── tooltip_manager.gd     # 450ms Android Hold-to-Show button descriptions
-        ├── pixel_canvas.gd        # Nearest-neighbor canvas, Bresenham brush, shapes, pinch-zoom
-        ├── radial_button.gd       # Floating corner radial Tools & Palette buttons + swipe shortcuts
-        ├── context_menu.gd        # Reusable ⋯ popup menu (toggles, steppers, D-pad, 2-tap confirm)
-        ├── slot_picker_modal.gd   # Thruster/Gun/Accessory/Bullet browser + Gun->Bullet linking
-        ├── template_modal.gd      # 5 premade + custom ship templates
-        ├── radial_editor_modal.gd # Customize swipe directions, sensitivity, and labels
-        ├── io_modal.gd            # JSON import/export, PNG & Spritesheet export
-        └── playtest_overlay.gd    # Fullscreen mini-shmup sandbox firing each gun's linked bullet
+│   ├── main_menu.tscn       # Configured startup scene
+│   └── main.tscn            # Asset Studio scene
+├── scripts/
+│   ├── main_menu.gd         # DANKYANZ title screen
+│   ├── main.gd              # Current editor composition root and action routing
+│   ├── core/                # State, persistence, migration, rendering, cels, presets, theme
+│   └── ui/                  # Canvas, timeline, inspector, frame strip, dialogs and playtest
+├── editor_v2/               # Parallel editor rebuild; not yet the production cutover
+├── tests/                   # Regression, domain, workspace and interaction smoke suites
+├── .agents/skills/          # Project-specific Godot implementation and testing guidance
+├── .github/workflows/       # Godot 4.8 CI validation
+└── docs/                    # Architecture, workflow, data model and audit documentation
 ```
+
+The configured startup scene is `scenes/main_menu.tscn`, which opens the current Asset Studio at `scenes/main.tscn`. Editor v2 is intentionally developed in parallel until the migration plan's acceptance gates pass; do not delete or redirect the current editor before that cutover is verified.
 
 ## Key Features Included
 - **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
