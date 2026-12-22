@@ -55,6 +55,16 @@ These are the active gaps; completed foundations above must not be re-added as d
 5. Improve asset browser organization, asset detail/metadata editing, template discovery, and export workflows.
 6. Complete a reference ship project that exercises multiple layers, shared cels, animated attachments, mirrored/rotated instances, and save/reload/export.
 
+## Main menu and application entry flow
+
+The main menu has three primary destinations:
+
+- **Play:** launches the existing Playtest Sandbox through a standalone scene. It loads the saved ship/project state but does not construct the Asset Studio workspace. This is a sandbox entry, not a claim that the complete game runtime is implemented.
+- **R&D (Editor):** opens the production Asset Studio scene.
+- **Settings:** opens application settings. The initial settings implementation persists fullscreen mode and master audio volume.
+
+The editor scene is preloaded through Godot's threaded ResourceLoader while the menu remains responsive. The editor displays its own loading overlay before constructing/loading the project state, then initializes the frame strip, timeline, inspector, and canvas in separate process-frame stages. This makes startup feedback immediate and prevents one large first-refresh operation from monopolizing the first visible editor frame. The loading overlay is not a substitute for measuring and optimizing any remaining synchronous project-deserialization cost.
+
 ## Core workspace workflow
 
 Use one integrated workspace containing:
