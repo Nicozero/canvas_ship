@@ -7,6 +7,7 @@ signal document_changed
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor.gd")
+const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -18,6 +19,7 @@ const TOOL_DEFINITIONS: Array[Dictionary] = [
 var session: RefCounted
 var history: RefCounted
 var _compositor: RefCounted = AssetCompositorScript.new()
+var _canvas_input: RefCounted = CanvasInputControllerScript.new()
 
 var _root_vbox: VBoxContainer
 var _header_panel: PanelContainer
@@ -58,6 +60,7 @@ func bind(editor_session: RefCounted, command_history: RefCounted) -> bool:
 		session.disconnect("changed", _session_changed_callable)
 	session = editor_session
 	history = command_history
+	_canvas_input.bind(session, history)
 	_session_changed_callable = Callable(self, "_on_session_changed")
 	session.connect("changed", _session_changed_callable)
 	_refresh_ui(true)
@@ -97,6 +100,15 @@ func get_workspace() -> BoxContainer:
 
 func get_canvas_panel() -> PanelContainer:
 	return _canvas_panel
+
+
+## Exposes the canvas Control for focused input tests and accessibility tooling.
+func get_canvas_control() -> TextureRect:
+	return _canvas_texture
+
+
+func get_canvas_input_metrics() -> Dictionary:
+	return _canvas_input.get_metrics()
 
 
 func get_side_panel() -> PanelContainer:
@@ -206,7 +218,9 @@ func _build_workspace() -> void:
 	_canvas_texture.custom_minimum_size = Vector2(128, 128)
 	_canvas_texture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_canvas_texture.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_canvas_texture.mouse_filter = Control.MOUSE_FILTER_STOP
+	_canvas_texture.gui_input.connect(_on_canvas_gui_input)
+	_canvas_input.stroke_committed.connect(_on_canvas_stroke_committed)
 	canvas_center.add_child(_canvas_texture)
 	_canvas_placeholder = ThemeFactory.make_label("CREATE OR OPEN A SHIP", 14, ThemeFactory.TEXT_MUTED)
 	_canvas_placeholder.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -433,3 +447,14 @@ func _on_frame_pressed(frame_id: String) -> void:
 
 func _on_layer_pressed(layer_id: String) -> void:
 	session.call("select_layer", layer_id)
+
+
+
+func _on_canvas_gui_input(event: InputEvent) -> void:
+	if _canvas_input.handle_input(event, _canvas_texture):
+		_canvas_texture.accept_event()
+
+
+func _on_canvas_stroke_committed(_pixel_count: int, _input_callback_usec: int, _command_usec: int) -> void:
+	_refresh_ui(true)
+	document_changed.emit()
