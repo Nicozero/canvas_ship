@@ -701,6 +701,9 @@ func _pointer_down(pos: Vector2) -> void:
 	if not bool(active_layer.get("visible", true)):
 		status_notice.emit("Active layer is hidden. Tap eye icon to unhide.")
 		return
+	if bool(active_layer.get("locked", false)):
+		status_notice.emit("Active layer is locked. Tap the lock icon to unlock it.")
+		return
 
 	_drawing = true
 	_undo_pushed_for_stroke = false
