@@ -11,7 +11,7 @@ func _initialize() -> void:
 	var startup_callback: Callable = func(duration_ms: float) -> void:
 		startup_completed = true
 		startup_duration_ms = duration_ms
-	editor.startup_completed.connect(startup_callback)
+	editor.connect("startup_completed", startup_callback)
 
 	for _frame in range(16):
 		if startup_completed:
