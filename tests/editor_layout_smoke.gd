@@ -61,7 +61,6 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 	var workspace_rect: Rect2 = workspace.get_global_rect()
 	var canvas_rect: Rect2 = canvas_host.get_global_rect()
 	var side_rect: Rect2 = side_panel.get_global_rect()
-	print("LAYOUT %s %s editor=%s workspace=%s canvas=%s side=%s" % [viewport_size, orientation, editor.get_global_rect(), workspace_rect, canvas_rect, side_rect])
 	var viewport_rect: Rect2 = Rect2(Vector2.ZERO, Vector2(viewport_size))
 	_expect(viewport_rect.encloses(canvas_rect), "%s canvas stays inside the viewport at %s" % [orientation, viewport_size])
 	_expect(viewport_rect.encloses(side_rect), "%s inspector stays inside the viewport at %s" % [orientation, viewport_size])
@@ -77,6 +76,11 @@ func _verify_layout(viewport_size: Vector2i, orientation: String) -> void:
 		_expect(canvas_rect.end.x <= side_rect.position.x + 2.0, "landscape canvas and inspector do not overlap")
 		var last_child_edge: float = maxf(canvas_rect.end.x, side_rect.end.x)
 		_expect(absf(workspace_rect.end.x - last_child_edge) <= 2.0, "landscape workspace has no unused right area")
+
+	var frame_strip: Control = editor.get("_frame_strip_view") as Control
+	var timeline_view: Control = editor.get("_timeline_view") as Control
+	_expect(frame_strip.size.x <= side_rect.size.x + 1.0, "frame strip scrolls within the inspector width at %s" % viewport_size)
+	_expect(timeline_view.size.x <= side_rect.size.x + 1.0, "timeline scrolls within the inspector width at %s" % viewport_size)
 
 	var profile_button: Button = editor.get("_profile_btn") as Button
 	var toolbar: Control = profile_button.get_parent() as Control
