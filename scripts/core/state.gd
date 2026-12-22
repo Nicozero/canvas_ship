@@ -1458,6 +1458,50 @@ func add_frame(duplicate_current: bool = false) -> void:
 	save_to_disk()
 	state_changed.emit()
 
+func reverse_frames() -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	if frames.size() <= 1:
+		return false
+	var active_frame_id: String = str((frames[clampi(active_frame_idx, 0, frames.size() - 1)] as Dictionary).get("id", ""))
+	push_undo()
+	frames.reverse()
+	active_frame_idx = _find_frame_index(asset, active_frame_id)
+	if active_frame_idx < 0:
+		active_frame_idx = 0
+	asset["frame_idx"] = active_frame_idx
+	save_to_disk()
+	state_changed.emit()
+	return true
+
+func duplicate_frame_sequence() -> bool:
+	var asset: Dictionary = get_active_asset()
+	ensure_frame_layers(asset)
+	var frames: Array = asset.get("frames", [])
+	var original_count: int = frames.size()
+	if original_count <= 0:
+		return false
+	push_undo()
+	for source_idx in range(original_count):
+		var source_frame: Dictionary = frames[source_idx]
+		var new_frame: Dictionary = source_frame.duplicate(true)
+		new_frame["id"] = next_id("frame")
+		new_frame["layers"] = {}
+		new_frame["cels"] = {}
+		new_frame.erase("links")
+		frames.append(new_frame)
+		var target_idx: int = frames.size() - 1
+		for layer_variant in (asset.get("layers", []) as Array):
+			var layer_id: String = str((layer_variant as Dictionary).get("id", ""))
+			if not layer_id.is_empty():
+				_set_cel_pixels(asset, target_idx, layer_id, _resolve_cel_map(asset, source_idx, layer_id))
+	active_frame_idx = original_count
+	asset["frame_idx"] = active_frame_idx
+	save_to_disk()
+	state_changed.emit()
+	return true
+
 func delete_frame(idx: int) -> bool:
 	var asset: Dictionary = get_active_asset()
 	var frames: Array = asset["frames"]

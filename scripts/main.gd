@@ -1352,6 +1352,8 @@ func _open_frame_menu() -> void:
 		{"type": "toggle", "label": "Onion Skin", "value": state.onion_skin, "callback": cb_onion},
 		{"type": "divider"},
 		{"label": "Duplicate Frame", "callback": func() -> void: state.add_frame(true)},
+		{"label": "Duplicate Entire Sequence", "callback": func() -> void: state.duplicate_frame_sequence()},
+		{"label": "Reverse Frame Order", "disabled": frames.size() <= 1, "callback": func() -> void: state.reverse_frames()},
 		{"label": "Share Active Layer with Previous Frame", "disabled": fi == 0, "callback": cb_link_previous},
 		{"label": "Make Active Layer Cel Unique", "disabled": not state.is_cel_linked(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))), "callback": cb_unlink},
 		{"label": "Clear Active Layer Cel", "disabled": state._resolve_cel_map(asset, fi, str(state.get_active_layer_dict(asset).get("id", ""))).is_empty(), "callback": cb_clear_cel},

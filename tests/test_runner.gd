@@ -25,6 +25,8 @@ func _initialize() -> void:
 		"test_linked_cels_share_pixels_and_make_unique_preserves_art",
 		"test_batch_share_and_clear_cel_are_frame_local",
 		"test_copy_paste_cel_is_independent_and_undoable",
+		"test_reverse_frame_order_preserves_active_frame_and_exposure",
+		"test_duplicate_frame_sequence_materializes_independent_cels",
 		"test_legacy_link_chain_migrates_to_shared_content",
 		"test_resize_preserves_shared_content_identity",
 		"test_linked_cels_can_reference_any_frame_without_cycles",
@@ -944,6 +946,69 @@ func test_copy_paste_cel_is_independent_and_undoable() -> bool:
 	state.set_active_frame(0, false)
 	_expect(not state.get_active_pixel_map(asset).has("6,7"), "editing pasted cel does not affect the copied source")
 	_expect(str(state.get_active_pixel_map(asset).get("3,5", "")) == "#abcdef", "source artwork remains unchanged after independent paste")
+	state.init_defaults()
+	return true
+
+
+func test_reverse_frame_order_preserves_active_frame_and_exposure() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	while (asset.get("frames", []) as Array).size() < 3:
+		state.add_frame(false)
+	asset = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	var original_ids: Array[String] = []
+	for frame_idx in range(frames.size()):
+		var frame: Dictionary = frames[frame_idx]
+		original_ids.append(str(frame.get("id", "")))
+		state.set_active_frame(frame_idx, false)
+		state.get_active_pixel_map(asset)["%d,0" % frame_idx] = "#%06x" % (0x110000 + frame_idx * 0x101)
+		state.set_active_frame_exposure_ticks(frame_idx + 1)
+	state.set_active_frame(0, false)
+	var selected_id: String = str((frames[0] as Dictionary).get("id", ""))
+	_expect(state.reverse_frames(), "animation frame order can be reversed")
+	asset = state.get_active_asset()
+	frames = asset.get("frames", [])
+	_expect(str((frames[0] as Dictionary).get("id", "")) == original_ids[2] and str((frames[2] as Dictionary).get("id", "")) == original_ids[0], "reverse swaps frame order without rebuilding cels")
+	_expect(str((frames[state.active_frame_idx] as Dictionary).get("id", "")) == selected_id and state.active_frame_idx == 2, "reverse keeps the same frame selected")
+	_expect(state.get_frame_exposure_ticks(frames[0]) == 3 and state.get_frame_exposure_ticks(frames[2]) == 1, "exposure settings travel with their frames")
+	_expect(state.undo(), "reverse operation can be undone")
+	asset = state.get_active_asset()
+	_expect(str((asset["frames"][0] as Dictionary).get("id", "")) == original_ids[0] and state.active_frame_idx == 0, "undo restores original order and selection")
+	_expect(state.redo(), "reverse operation can be redone")
+	_expect(str((state.get_active_asset()["frames"][0] as Dictionary).get("id", "")) == original_ids[2], "redo restores reversed order")
+	state.init_defaults()
+	return true
+
+func test_duplicate_frame_sequence_materializes_independent_cels() -> bool:
+	state.init_defaults()
+	var asset: Dictionary = state.get_active_asset()
+	var layer_id: String = str(state.get_active_layer_dict(asset).get("id", ""))
+	while (asset.get("frames", []) as Array).size() < 2:
+		state.add_frame(false)
+	asset = state.get_active_asset()
+	var original_count: int = (asset["frames"] as Array).size()
+	state.set_active_frame(0, false)
+	state.get_active_pixel_map(asset)["1,1"] = "#abcdef"
+	state.set_active_frame(1, false)
+	_expect(state.link_active_cel_to_frame(0), "source sequence can contain shared cels before duplication")
+	_expect(state.set_active_frame_exposure_ticks(5), "source sequence exposure is configured")
+	var source_content_id: String = state._get_cel_content_id(asset, 0, layer_id)
+	_expect(state.duplicate_frame_sequence(), "entire animation sequence can be duplicated")
+	asset = state.get_active_asset()
+	var frames: Array = asset.get("frames", [])
+	_expect(frames.size() == original_count * 2, "sequence duplication appends one copy of every frame")
+	_expect(state.active_frame_idx == original_count, "first duplicated frame becomes active")
+	var duplicate_first_id: String = state._get_cel_content_id(asset, original_count, layer_id)
+	var duplicate_second_id: String = state._get_cel_content_id(asset, original_count + 1, layer_id)
+	_expect(duplicate_first_id != source_content_id and duplicate_second_id != source_content_id, "duplicated sequence does not reuse source content IDs")
+	_expect(duplicate_first_id != duplicate_second_id, "each duplicated frame receives independent cel content")
+	_expect(str(state._resolve_cel_map(asset, original_count, layer_id).get("1,1", "")) == "#abcdef" and str(state._resolve_cel_map(asset, original_count + 1, layer_id).get("1,1", "")) == "#abcdef", "duplicated frames preserve the visible shared source pixels")
+	_expect(state.get_frame_exposure_ticks(frames[original_count + 1]) == 5, "duplicated sequence preserves frame exposure metadata")
+	_expect(state.undo(), "sequence duplication can be undone")
+	_expect((state.get_active_asset()["frames"] as Array).size() == original_count, "undo removes the duplicated sequence")
+	_expect(state.redo(), "sequence duplication can be redone")
+	_expect((state.get_active_asset()["frames"] as Array).size() == original_count * 2, "redo restores the duplicated sequence")
 	state.init_defaults()
 	return true
 
