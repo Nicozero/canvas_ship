@@ -44,13 +44,12 @@ func _run() -> void:
 	_expect(label.text.contains("last 2.30 ms"), "performance overlay displays last button callback duration")
 	var menu: Node = ContextMenu.new()
 	root.add_child(menu)
-	var action_value: int = 0
-	var callback_duration_ms: float = -1.0
-	menu.set("action_timing_callback", func(duration_ms: float) -> void: callback_duration_ms = duration_ms)
-	var action: Callable = func(value: int) -> void: action_value = value
+	var observed: Dictionary = {"action_value": 0, "duration_ms": -1.0}
+	menu.set("action_timing_callback", func(duration_ms: float) -> void: observed["duration_ms"] = duration_ms)
+	var action: Callable = func(value: int) -> void: observed["action_value"] = value
 	menu.call("_invoke_callback", action, [7])
-	_expect(action_value == 7, "context menu callback receives its arguments")
-	_expect(callback_duration_ms >= 0.0, "context menu reports callback duration")
+	_expect(int(observed["action_value"]) == 7, "context menu callback receives its arguments")
+	_expect(float(observed["duration_ms"]) >= 0.0, "context menu reports callback duration")
 	menu.queue_free()
 	overlay.toggle_overlay()
 	_expect(not panel.visible, "performance overlay toggles off")
