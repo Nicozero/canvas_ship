@@ -54,6 +54,11 @@ var _pinch_last_center: Vector2 = Vector2.ZERO
 var _checker_tex: ImageTexture = null
 var _texture_refresh_signature: String = ""
 var _active_layers_image: Image = null
+var _last_composite_ms: float = 0.0
+var _last_texture_upload_ms: float = 0.0
+var _last_dirty_pixel_count: int = 0
+var _incremental_refresh_count: int = 0
+var _full_refresh_count: int = 0
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
@@ -205,16 +210,22 @@ func _refresh_component_context_texture() -> void:
 		return
 	var component: Dictionary = context["component"]
 	var slot: Dictionary = context["slot"]
+	var composite_started_usec: int = Time.get_ticks_usec()
 	var component_image: Image = state.render_asset_frame_image(component, int(state.active_frame_idx), false)
 	var rotation: int = int(slot.get("rotation", 0))
 	var rotated_image: Image = state.transform_component_image(component_image, rotation)
+	var mirrored_image: Image = null
+	if bool(slot.get("mirror_x", false)):
+		mirrored_image = state.transform_component_image(component_image, rotation, true)
+	_last_composite_ms = float(Time.get_ticks_usec() - composite_started_usec) / 1000.0
+	var upload_started_usec: int = Time.get_ticks_usec()
 	_active_layers_image = rotated_image
 	_active_layers_tex = _update_cached_texture(_active_layers_tex, rotated_image)
-	if bool(slot.get("mirror_x", false)):
-		var mirrored_image: Image = state.transform_component_image(component_image, rotation, true)
+	if mirrored_image != null:
 		_mirrored_component_tex = _update_cached_texture(_mirrored_component_tex, mirrored_image)
 	else:
 		_mirrored_component_tex = null
+	_last_texture_upload_ms = float(Time.get_ticks_usec() - upload_started_usec) / 1000.0
 	queue_redraw()
 
 func _get_asset_texture_signature(asset: Dictionary, frame_index: int) -> String:
@@ -457,20 +468,32 @@ func _flush_active_layer_texture_refresh() -> void:
 	if state == null:
 		return
 	if not _component_edit_context().is_empty():
+		_last_dirty_pixel_count = _stroke_dirty_pixels.size()
 		_refresh_component_context_texture()
 	else:
 		var asset: Dictionary = state.get_active_asset()
 		var width: int = int(asset.get("width", 32))
 		var height: int = int(asset.get("height", 32))
 		var dirty_points: Array = _stroke_dirty_pixels.values()
+		_last_dirty_pixel_count = dirty_points.size()
 		if _active_layers_image != null and _active_layers_image.get_width() == width and _active_layers_image.get_height() == height and not dirty_points.is_empty():
-			# CPU recomposition is scoped to touched pixels; texture upload remains full-image.
+			# Measure CPU recomposition separately from the full-image texture update.
+			var composite_started_usec: int = Time.get_ticks_usec()
 			state.update_asset_frame_pixels(asset, int(state.active_frame_idx), _active_layers_image, dirty_points)
+			_last_composite_ms = float(Time.get_ticks_usec() - composite_started_usec) / 1000.0
+			var upload_started_usec: int = Time.get_ticks_usec()
 			_active_layers_tex = _update_cached_texture(_active_layers_tex, _active_layers_image)
+			_last_texture_upload_ms = float(Time.get_ticks_usec() - upload_started_usec) / 1000.0
+			_incremental_refresh_count += 1
 		elif not dirty_points.is_empty() or _active_layers_image == null:
+			var composite_started_usec: int = Time.get_ticks_usec()
 			_active_layers_image = state.render_asset_frame_image(asset, int(state.active_frame_idx), false)
+			_last_composite_ms = float(Time.get_ticks_usec() - composite_started_usec) / 1000.0
+			var upload_started_usec: int = Time.get_ticks_usec()
 			_active_layers_tex = _update_cached_texture(_active_layers_tex, _active_layers_image)
-		_stroke_dirty_pixels.clear()
+			_last_texture_upload_ms = float(Time.get_ticks_usec() - upload_started_usec) / 1000.0
+			_full_refresh_count += 1
+	_stroke_dirty_pixels.clear()
 	if state.onion_skin:
 		# Onion layers may reference frames sharing the edited cel; refresh them
 		# after the stroke commits rather than on every pointer event.
@@ -478,6 +501,16 @@ func _flush_active_layer_texture_refresh() -> void:
 	else:
 		_texture_refresh_signature = _get_texture_refresh_signature()
 	queue_redraw()
+
+## Exposes the latest CPU composite and texture-update timings to the debug overlay.
+func get_render_diagnostics() -> Dictionary:
+	return {
+		"last_composite_ms": _last_composite_ms,
+		"last_texture_upload_ms": _last_texture_upload_ms,
+		"last_dirty_pixel_count": _last_dirty_pixel_count,
+		"incremental_refresh_count": _incremental_refresh_count,
+		"full_refresh_count": _full_refresh_count
+	}
 
 func _build_checker_texture(w: int = 32, h: int = 32) -> void:
 	var img: Image = Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
