@@ -70,6 +70,7 @@ var radial_config: Dictionary = {}
 
 var undo_stack: Array = []
 var redo_stack: Array = []
+var _pixel_undo_active: bool = false
 var _id_counter: int = 100
 
 # Optional scene-tree-owned debounce callback; standalone state saves synchronously.
@@ -776,6 +777,7 @@ func ensure_frame_layers(asset: Dictionary) -> void:
 
 # ---------- UNDO / REDO ----------
 func push_undo() -> void:
+	_pixel_undo_active = false
 	var asset: Dictionary = get_active_asset()
 	asset["frame_idx"] = active_frame_idx
 	var snap: Dictionary = {
@@ -827,10 +829,11 @@ func push_undo_cel() -> void:
 	if undo_stack.size() > MAX_UNDO:
 		undo_stack.remove_at(0)
 	redo_stack.clear()
+	_pixel_undo_active = true
 
 ## Records a pixel's pre-edit value once, even if a stroke crosses it repeatedly.
 func record_undo_pixel(pixel_key: String, pixel_map: Dictionary) -> void:
-	if undo_stack.is_empty():
+	if not _pixel_undo_active or undo_stack.is_empty():
 		return
 	var snapshot: Dictionary = undo_stack.back()
 	if str(snapshot.get("kind", "")) != "cel_patch":
@@ -843,6 +846,7 @@ func record_undo_pixel(pixel_key: String, pixel_map: Dictionary) -> void:
 
 ## Removes an empty pixel record so tapping an unchanged pixel creates no history entry.
 func commit_pixel_undo() -> void:
+	_pixel_undo_active = false
 	if undo_stack.is_empty():
 		return
 	var snapshot: Dictionary = undo_stack.back()
@@ -850,7 +854,7 @@ func commit_pixel_undo() -> void:
 		undo_stack.pop_back()
 
 func has_pending_pixel_undo() -> bool:
-	if undo_stack.is_empty():
+	if not _pixel_undo_active or undo_stack.is_empty():
 		return false
 	var snapshot: Dictionary = undo_stack.back()
 	return str(snapshot.get("kind", "")) == "cel_patch" and not (snapshot.get("changes", {}) as Dictionary).is_empty()
@@ -859,6 +863,7 @@ func undo() -> bool:
 	if undo_stack.is_empty():
 		return false
 	var snap: Dictionary = undo_stack.pop_back()
+	_pixel_undo_active = false
 	redo_stack.append(_make_inverse_snapshot(snap))
 	_apply_snapshot(snap)
 	save_to_disk()
@@ -869,6 +874,7 @@ func redo() -> bool:
 	if redo_stack.is_empty():
 		return false
 	var snap: Dictionary = redo_stack.pop_back()
+	_pixel_undo_active = false
 	undo_stack.append(_make_inverse_snapshot(snap))
 	_apply_snapshot(snap)
 	save_to_disk()
