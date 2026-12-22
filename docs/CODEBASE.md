@@ -35,7 +35,7 @@ project.godot
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, undo/redo, migration, persistence, compositing and JSON operations. |
 | scripts/core/presets.gd | Starter palette, ASCII sprite decoder, slot metadata, premade assets/templates and radial defaults. |
 | scripts/core/theme_factory.gd | Shared theme colors and reusable styling helpers. |
-| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. |
+| scripts/ui/timeline_view.gd | Layer-by-frame timeline controls, cel/component indicators, selection styling, and timeline scrolling. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. |
 | scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
