@@ -79,6 +79,7 @@ var _frame_scroll_box: HBoxContainer
 var _frame_scroll: ScrollContainer
 var _frame_buttons: Array[Button] = []
 var _frame_thumbnail_cache: Dictionary = {}
+var _asset_thumbnail_cache: Dictionary = {}
 var _timeline_scroll: ScrollContainer
 var _timeline_rows: VBoxContainer
 var _timeline_frame_buttons: Array[Button] = []
@@ -1188,7 +1189,7 @@ func _build_slots_list() -> void:
 			tr_c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr_c.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			tr_c.texture = ImageTexture.create_from_image(state.render_asset_frame_image(first_it, 0, false))
+			tr_c.texture = _get_cached_asset_thumbnail(first_it, 0, false)
 			cvb.add_child(tr_c)
 
 		var cnt: int = int(counts.get(st, 0))
@@ -1237,7 +1238,7 @@ func _build_slots_list() -> void:
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if not item.is_empty():
-			tr.texture = ImageTexture.create_from_image(state.render_asset_frame_image(item, 0, false))
+			tr.texture = _get_cached_asset_thumbnail(item, 0, false)
 		hb.add_child(tr)
 
 		var sel_b: Button = Button.new()
@@ -1689,6 +1690,7 @@ func _on_pixels_modified() -> void:
 	# Cel dictionaries are edited in place, so their content IDs do not change
 	# while drawing. Invalidate the cached views after the committed stroke.
 	_frame_thumbnail_cache.clear()
+	_asset_thumbnail_cache.clear()
 	_timeline_structure_signature = ""
 	_rebuild_timeline()
 	_undo_btn.disabled = not state.can_undo()
@@ -1696,6 +1698,9 @@ func _on_pixels_modified() -> void:
 	_refresh_preview_texture()
 
 func _get_frame_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary) -> String:
+	return _get_asset_thumbnail_cache_key(asset, frame_data, true)
+
+func _get_asset_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary, include_slots: bool) -> String:
 	var layer_signature: Array = []
 	for layer_variant in asset.get("layers", []):
 		var layer: Dictionary = layer_variant
@@ -1705,17 +1710,36 @@ func _get_frame_thumbnail_cache_key(asset: Dictionary, frame_data: Dictionary) -
 			float(layer.get("opacity", 1.0)),
 			str(layer.get("blend_mode", "normal"))
 		])
-	var cel_signature: Dictionary = frame_data.get("cels", {})
-	return "%s:%s:%d:%d:%d:%d:%d:%d" % [
+	var slot_signature: int = hash(asset.get("placed_slots", [])) if include_slots else 0
+	return "%s:%s:%d:%d:%d:%d:%d:%d:%d" % [
 		str(asset.get("id", "")),
 		str(frame_data.get("id", "")),
 		int(asset.get("width", 32)),
 		int(asset.get("height", 32)),
-		hash(cel_signature),
+		hash(frame_data.get("cels", {})),
 		hash(layer_signature),
-		hash(asset.get("placed_slots", [])),
-		hash(frame_data.get("duration_ticks", 1))
+		slot_signature,
+		hash(frame_data.get("duration_ticks", 1)),
+		1 if include_slots else 0
 	]
+
+func _get_cached_asset_thumbnail(asset: Dictionary, frame_idx: int, include_slots: bool = false) -> Texture2D:
+	var frames: Array = asset.get("frames", [])
+	if frames.is_empty():
+		return null
+	var safe_frame_idx: int = clampi(frame_idx, 0, frames.size() - 1)
+	var frame_data: Dictionary = frames[safe_frame_idx]
+	var cache_key: String = _get_asset_thumbnail_cache_key(asset, frame_data, include_slots)
+	if _asset_thumbnail_cache.has(cache_key):
+		return _asset_thumbnail_cache[cache_key] as Texture2D
+	var frame_image: Image = state.render_asset_frame_image(asset, safe_frame_idx, include_slots)
+	if frame_image == null or frame_image.is_empty():
+		return null
+	if _asset_thumbnail_cache.size() >= 128:
+		_asset_thumbnail_cache.clear()
+	var frame_texture: ImageTexture = ImageTexture.create_from_image(frame_image)
+	_asset_thumbnail_cache[cache_key] = frame_texture
+	return frame_texture
 
 func _on_radial_tool_action(tool_id: String) -> void:
 	match tool_id:
