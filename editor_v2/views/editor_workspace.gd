@@ -10,6 +10,7 @@ const AssetCompositorScript = preload("res://editor_v2/services/asset_compositor
 const CanvasInputControllerScript = preload("res://editor_v2/input/canvas_input_controller.gd")
 const AddFrameCommandScript = preload("res://editor_v2/commands/add_frame_command.gd")
 const AddLayerCommandScript = preload("res://editor_v2/commands/add_layer_command.gd")
+const MakeCelUniqueCommandScript = preload("res://editor_v2/commands/make_cel_unique_command.gd")
 
 const TOOL_DEFINITIONS: Array[Dictionary] = [
 	{"id": "brush", "label": "Draw"},
@@ -39,6 +40,7 @@ var _undo_button: Button
 var _redo_button: Button
 var _add_frame_button: Button
 var _add_layer_button: Button
+var _make_unique_button: Button
 var _export_button: Button
 var _project_menu_button: MenuButton
 var _color_picker_button: ColorPickerButton
@@ -150,6 +152,10 @@ func get_add_frame_button() -> Button:
 
 func get_add_layer_button() -> Button:
 	return _add_layer_button
+
+
+func get_make_unique_button() -> Button:
+	return _make_unique_button
 
 
 func get_export_button() -> Button:
@@ -347,9 +353,12 @@ func _build_workspace() -> void:
 	var side_title: Label = ThemeFactory.make_label("LAYERS", 12, ThemeFactory.TEXT_DIM)
 	side_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layer_heading.add_child(side_title)
-	_add_layer_button = _make_button("+ Layer", Vector2(88, 44))
+	_add_layer_button = _make_button("+ Layer", Vector2(80, 44))
 	_add_layer_button.pressed.connect(_on_add_layer_pressed)
 	layer_heading.add_child(_add_layer_button)
+	_make_unique_button = _make_button("Unique", Vector2(76, 44))
+	_make_unique_button.pressed.connect(_on_make_unique_pressed)
+	layer_heading.add_child(_make_unique_button)
 	var layer_scroll: ScrollContainer = ScrollContainer.new()
 	layer_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layer_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -447,6 +456,9 @@ func _refresh_ui(force_canvas: bool) -> void:
 	_ensure_frame_buttons(asset)
 	_ensure_layer_buttons(asset)
 	_update_button_selection()
+	var active_frame_index: int = int(session.call("get_active_frame_index"))
+	var active_layer_id: String = str(session.get("active_layer_id"))
+	_make_unique_button.disabled = int(asset.call("get_cel_reference_count", active_frame_index, active_layer_id)) <= 1
 	var active_color: Color = Color(str(session.get("active_color")))
 	if _color_picker_button.color != active_color:
 		_color_picker_button.color = active_color
@@ -789,3 +801,23 @@ func _set_project_status(action: String, path: String, result: Dictionary) -> vo
 func _on_color_picker_changed(color: Color) -> void:
 	if session != null:
 		session.call("set_active_color", "#" + color.to_html(false))
+
+
+
+## Detaches only the selected exposure and records the stable reference change as one command.
+func _on_make_unique_pressed() -> void:
+	if session == null or history == null:
+		return
+	var asset: RefCounted = session.call("get_active_asset") as RefCounted
+	if asset == null:
+		return
+	var frame_index: int = int(session.call("get_active_frame_index"))
+	var layer_id: String = str(session.get("active_layer_id"))
+	if int(asset.call("get_cel_reference_count", frame_index, layer_id)) <= 1:
+		return
+	var command: RefCounted = MakeCelUniqueCommandScript.new()
+	if not bool(command.call("configure", frame_index, layer_id, _make_document_id(asset, "cel"))):
+		return
+	if bool(history.call("execute", command, asset)):
+		_refresh_ui(true)
+		document_changed.emit()
