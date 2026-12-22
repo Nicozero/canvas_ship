@@ -8,7 +8,7 @@ The AndroidTestReporter autoload writes to reports/android/ inside a writable pr
 
 - latest_report.md: run metadata, startup/navigation checks, native Logger errors and warnings, frame pacing, memory/object/orphan deltas, UI audit findings, and editor performance snapshot.
 - latest_report.json: the same structured diagnostic data for scripts and analysis.
-- latest_main_menu.png, latest_main.png, etc.: the first screenshot captured for each distinct scene visited during the run.
+- latest_main_menu.png, latest_main.png, etc.: the first screenshot captured for each distinct scene visited during the run. The report also lists old latest_*.png files for scenes not visited this run; it leaves those files untouched and does not count them as current evidence.
 
 The report is refreshed after scene captures, every five seconds, on app pause/close, and when the reporter exits. PNG readback/save duration is recorded separately. Frame-time percentiles use a bounded ring buffer and exclude a short cooldown after scene transitions, captures, and app resume. The all-frame maximum remains visible as a separate spike metric.
 
@@ -69,7 +69,7 @@ No pull request is required for generated test artifacts. Push them to the branc
 
 ## Limitations
 
-- A scene is captured once per game run. Re-entering the same scene does not overwrite its screenshot during that run.
+- A scene is captured once per game run. Re-entering the same scene does not overwrite its screenshot during that run. Older screenshots for unvisited scenes are reported as stale but are not deleted.
 - Frame-time and memory values are sampled while the reporter is active; short-lived spikes between samples may be missed.
 - Percentiles are calculated from the most recent 2,000 eligible steady-state frames, not the entire session.
 - The cooldown reduces capture/transition contamination but cannot identify every possible stall source.
