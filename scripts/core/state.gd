@@ -743,10 +743,7 @@ func bake_placed_slot(placed_id: String) -> bool:
 		status_message.emit("Show the active layer before baking.")
 		return false
 
-	var slot_asset: Dictionary = find_library_item(
-		str(slot.get("slot_type", "")),
-		str(slot.get("item_id", ""))
-	)
+	var slot_asset: Dictionary = get_placed_slot_asset(asset, slot)
 	if slot_asset.is_empty():
 		status_message.emit("The placed part's source asset is missing.")
 		return false
@@ -844,6 +841,13 @@ func get_placed_slot(asset: Dictionary, pid: String) -> Dictionary:
 			return s
 	return {}
 
+func get_placed_slot_asset(asset: Dictionary, placed_slot: Dictionary) -> Dictionary:
+	var override_asset: Variant = placed_slot.get("asset_override", {})
+	if typeof(override_asset) == TYPE_DICTIONARY and not (override_asset as Dictionary).is_empty():
+		ensure_frame_layers(override_asset)
+		return override_asset
+	return find_library_item(str(placed_slot.get("slot_type", "")), str(placed_slot.get("item_id", "")))
+
 # ---------- COMPOSITING TO GODOT IMAGE ----------
 func make_layer_image(asset: Dictionary, frame_idx: int, layer_id: String) -> Image:
 	var w: int = int(asset.get("width", 32))
@@ -899,7 +903,7 @@ func _blit_placed_slots(target: Image, asset: Dictionary, frame_idx: int, z_orde
 			continue
 		var st: String = str(sd.get("slot_type", ""))
 		var iid: String = str(sd.get("item_id", ""))
-		var item: Dictionary = find_library_item(st, iid)
+		var item: Dictionary = get_placed_slot_asset(asset, sd)
 		if item.is_empty():
 			continue
 		var item_frames: Array = item.get("frames", [])
