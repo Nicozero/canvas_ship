@@ -8,7 +8,7 @@ This document maps the public-facing methods of `scripts/core/state.gd` to their
 
 - `_init()`: initializes defaults, then loads local state.
 - `init_defaults()`: rebuilds starter profiles, component libraries, palette, selection, and editor preferences.
-- `next_id(prefix)`: generates an ID for newly created records.
+- `next_id(prefix)`: generates an ID for newly created records. The high-water counter is persisted with project data and recovered from existing IDs in older saves.
 - `state_changed`: tells views that canonical state changed.
 - `status_message(text)`: carries user-facing status feedback.
 
@@ -22,13 +22,13 @@ The state object is long-lived for the editor session. Avoid creating multiple i
 | `get_canvas_display_asset()` | Returns the assembled parent ship while editing a mounted component; otherwise returns the active asset. |
 | `get_editing_slot_context()` | Resolves the parent ship, mounted slot, and active component for in-context editing. |
 | `is_editing_slot()` | Indicates whether component-edit context is active. |
-| `get_active_layer_dict(asset)` | Returns the selected layer, clamping the layer index to valid bounds. |
-| `get_active_frame_dict(asset)` | Returns the selected frame and synchronizes the asset's frame index. |
+| `get_active_layer_dict(asset)` | Returns the selected layer using a locally clamped index; does not mutate the stored selection. |
+| `get_active_frame_dict(asset)` | Returns the selected frame using a locally clamped index; does not mutate the playhead or asset frame index. |
 | `activate_profile(profile_id)` | Changes the active asset profile. |
 | `set_active_frame(index, persist)` | Changes the playhead frame and optionally persists immediately. |
 | `set_active_color(hex_color)` | Changes the active drawing color and tracks the previous color. |
 
-Important distinction: `get_active_asset()` and `get_canvas_display_asset()` are not interchangeable. The former is the pixel-edit target; the latter is the assembled canvas target during component editing.
+Important distinction: `get_active_asset()` and `get_canvas_display_asset()` are not interchangeable. The former is the pixel-edit target; the latter is the assembled canvas target during component editing. Active-asset/layer/frame accessors are read-only lookups: they do not clear an edit session, rewrite the active profile, clamp persistent selection indices, or normalize asset data. Normalize assets at load/import and explicit mutation boundaries instead.
 
 ## Layers, frames, and cels
 
