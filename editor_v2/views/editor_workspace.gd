@@ -537,7 +537,6 @@ func _on_add_frame_pressed() -> void:
 		return
 	if bool(history.call("execute", command, asset)):
 		session.call("select_frame", frame_id)
-		_refresh_ui(true)
 		document_changed.emit()
 
 
@@ -569,7 +568,6 @@ func _on_add_layer_pressed() -> void:
 		return
 	if bool(history.call("execute", command, asset)):
 		session.call("select_layer", layer_id)
-		_refresh_ui(true)
 		document_changed.emit()
 
 
