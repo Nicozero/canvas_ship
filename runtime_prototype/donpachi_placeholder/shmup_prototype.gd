@@ -219,7 +219,7 @@ func _resolve_collisions() -> void:
 	for bullet_index: int in range(_enemy_bullets.size() - 1, -1, -1):
 		var bullet: Dictionary = _enemy_bullets[bullet_index]
 		var bullet_position: Vector2 = bullet["position"]
-		if bullet_position.distance_squared_to(_player_position) <= (PLAYER_HIT_RADIUS + 2.0) * (PLAYER_HIT_RADIUS + 2.0):
+		if bullet_position.distance_squared_to(_player_position) <= PLAYER_HIT_RADIUS * PLAYER_HIT_RADIUS:
 			_enemy_bullets.remove_at(bullet_index)
 			_damage_player()
 			return
