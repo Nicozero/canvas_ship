@@ -211,6 +211,11 @@ func _resolve_collisions() -> void:
 
 	if _invulnerability > 0.0:
 		return
+	for enemy: Dictionary in _enemies:
+		var enemy_position: Vector2 = enemy["position"]
+		if enemy_position.distance_squared_to(_player_position) <= 14.0 * 14.0:
+			_damage_player()
+			return
 	for bullet_index: int in range(_enemy_bullets.size() - 1, -1, -1):
 		var bullet: Dictionary = _enemy_bullets[bullet_index]
 		var bullet_position: Vector2 = bullet["position"]
