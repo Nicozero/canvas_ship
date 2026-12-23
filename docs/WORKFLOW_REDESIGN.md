@@ -273,3 +273,5 @@ Playback behavior is covered by `tests/animation_playback_smoke.gd` and the `Smo
 The title menu exposes **Play**, **R&D / Asset Editor**, **Settings**, and **Quit**. Play opens a standalone scene that reuses the existing playtest overlay and returns to the title menu through an explicit exit signal. R&D retains the threaded editor preload/loading transition. Settings persist the title backdrop toggles, desktop fullscreen preference, and Master bus volume in `user://settings.cfg`; fullscreen is disabled on non-desktop platforms.
 
 The editor constructs its Playtest Sandbox lazily from Studio Tools and exposes **Return to Main Menu** after flushing pending project saves. `tests/main_menu_smoke.gd` verifies the Play-to-Menu round trip and settings controls.
+
+The Play-to-Menu integration is validated by `tests/main_menu_smoke.gd` in CI.
