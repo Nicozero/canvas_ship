@@ -19,6 +19,7 @@ func _initialize() -> void:
 	var test_names: Array[String] = [
 		"test_pixel_selection_rect_and_bounds",
 		"test_pixel_selection_combine_modes_and_invert",
+		"test_pixel_canvas_rectangular_selection_gesture",
 		"test_android_buttons_activate_on_press",
 		"test_save_scheduler_coalesces_and_flushes",
 		"test_scoped_ui_invalidation_domains",
@@ -131,6 +132,41 @@ func test_pixel_selection_combine_modes_and_invert() -> bool:
 	_expect(selection.is_empty() and selection.get_bounds().size == Vector2i.ZERO, "cleared selection has empty bounds")
 	return true
 
+
+func test_pixel_canvas_rectangular_selection_gesture() -> bool:
+	state.init_defaults()
+	var canvas = PixelCanvasScript.new()
+	canvas.state = state
+	canvas.size = Vector2(480.0, 480.0)
+	canvas._update_grid_rect()
+	state.active_tool = "select"
+
+	var start_pos: Vector2 = canvas._grid_rect.position + Vector2(3.5, 4.5) * canvas._cell_size
+	var end_pos: Vector2 = canvas._grid_rect.position + Vector2(5.5, 6.5) * canvas._cell_size
+	canvas._pointer_down(start_pos)
+	canvas._pointer_move(end_pos)
+	canvas._pointer_up(end_pos)
+	_expect(canvas._selection.get_bounds() == Rect2i(3, 4, 3, 3), "marquee selects inclusive drag endpoints")
+	_expect(canvas._selection.get_selected_count() == 9, "marquee selects the complete rectangular pixel area")
+
+	var previous_mask: PackedByteArray = canvas._selection.get_mask_copy()
+	var pinch_start: Vector2 = canvas._grid_rect.position + Vector2(1.5, 1.5) * canvas._cell_size
+	var pinch_end: Vector2 = canvas._grid_rect.position + Vector2(2.5, 2.5) * canvas._cell_size
+	canvas._pointer_down(pinch_start)
+	canvas._pointer_move(pinch_end)
+	canvas._touches = {0: Vector2(100.0, 100.0), 1: Vector2(140.0, 140.0)}
+	canvas._begin_pinch()
+	canvas._pointer_up(pinch_end)
+	_expect(canvas._selection.get_mask_copy() == previous_mask, "pinch navigation cancels an in-progress marquee")
+	canvas._touches.clear()
+	canvas._pinch_active = false
+
+	var outside_pos: Vector2 = canvas._grid_rect.position + Vector2(10.5, 10.5) * canvas._cell_size
+	canvas._pointer_down(outside_pos)
+	canvas._pointer_up(outside_pos)
+	_expect(canvas._selection.is_empty(), "tap outside the current marquee deselects")
+	canvas.free()
+	return true
 
 func test_android_buttons_activate_on_press() -> bool:
 	var regular_button: Button = Button.new()
