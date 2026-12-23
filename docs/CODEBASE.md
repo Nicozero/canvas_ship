@@ -1,6 +1,6 @@
 # Codebase Guide
 
-This guide describes the repository as inspected in Godot 4.8. It is a code-navigation reference; roadmap proposals are not claims of implemented functionality.
+This guide describes the repository as inspected in Godot 4.8. It is a code-navigation reference; `ROADMAP.md` is the sole source of truth for P0–P10 milestone commitments and status.
 
 `tools/termux_bridge.py` is an optional, standard-library Python agent for Android Termux. It polls GitHub issues in `Nicozero/canvas_ship` as a task queue, filters by an explicitly configured GitHub author and a fixed command allowlist, runs local device/repository checks, then posts bounded results and closes the issue. It stores its fine-grained token outside the repository in `~/.config/dankyanz-bridge/config.json` with owner-only permissions. It does not use an OpenAI API, expose an inbound port, or execute arbitrary issue-provided shell commands. Setup, token permissions, supported operations, and Android/Godot limitations are documented in `docs/TERMUX_GITHUB_BRIDGE.md`.
 
@@ -31,7 +31,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
+| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). The tracked `latest_*` files there are replaceable per-run snapshots, not canonical reference fixtures; inspect before committing replacements or deleting them. |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scenes/play_mode.tscn | Standalone Play destination that hosts the reusable playtest overlay. |
 | scripts/play_mode.gd | Loads the saved StudioState, opens the playtest overlay, and returns to the main menu on exit. |
@@ -74,13 +74,17 @@ project.godot
 | docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |
 | docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
-| ROADMAP.md | Proposed product direction and sequencing. |
+| ROADMAP.md | Sole source of truth for P0–P10 commitments, milestone status, and release sequencing. |
+| docs/ARCHITECTURE.md | Current system ownership, serialization boundaries, and architecture constraints. |
+| docs/KNOWN_ISSUES.md | Verified defects and outstanding validation gaps. |
+| docs/DATA_MODEL.md | Canonical serialized asset, frame/cel, and persistence model. |
+| docs/ASEPRITE_DRAWING_PIPELINE.md | Drawing gesture, sparse undo, invalidation, and rendering behavior reference. |
 
 ## Architectural responsibilities
 
 ### Main menu
 
-scripts/main_menu.gd builds its UI using ThemeFactory over the independent `TitleMenuBackdrop` drawing control. The R&D / Asset Editor action changes to scenes/main.tscn. Play remains a Coming Soon placeholder until a separate player-facing game scene exists. Settings currently toggles runtime-only starfield and ship-follow behavior; Quit exits the application. See `docs/TITLE_MENU_PROTOTYPE.md`.
+scripts/main_menu.gd builds its UI using ThemeFactory over the independent `TitleMenuBackdrop` drawing control. Play opens the standalone `scenes/play_mode.tscn` sandbox, R&D / Asset Editor opens `scenes/main.tscn`, Settings persists display/audio/backdrop preferences, and Quit exits the application. `tests/main_menu_smoke.gd` covers the Play-to-Menu round trip and settings controls.
 
 ### Editor orchestrator
 
@@ -120,23 +124,33 @@ The playtest overlay keeps its collision model local to the sandbox. Player and 
 
 ## Validation
 
-Run from the repository root with Godot 4.8 installed:
+Run from the repository root. This sequence mirrors the test and lint checks in `.github/workflows/godot-ci.yml`; the rendered button test requires Xvfb/Mesa and a display-capable Linux environment.
 
 ```sh
+python -m unittest discover -s tests -p 'test_termux_bridge.py'
+python -m pip install --disable-pip-version-check gdtoolkit==4.8.0
+gdlint scripts tests
+
 godot --headless --path . --import
 godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
+godot --headless --path . --script res://tests/editor_v1_fixture_smoke.gd
+godot --headless --path . --script res://tests/editor_v1_legacy_fixture_smoke.gd
 godot --headless --path . --script res://tests/test_runner.gd
 godot --headless --path . --script res://tests/touch_smoke.gd
 godot --headless --path . --script res://tests/radial_touch_smoke.gd
 godot --headless --path . --script res://tests/playtest_smoke.gd
-godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --script res://tests/animation_playback_smoke.gd
-godot --headless --path . --script res://tests/button_visual_smoke.gd
+godot --headless --path . --script res://tests/timeline_smoke.gd
+godot --headless --path . --script res://tests/performance_overlay_smoke.gd
+godot --headless --path . --script res://tests/button_latency_smoke.gd
+xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . --display-driver x11 --audio-driver Dummy --script res://tests/button_visual_smoke.gd
+godot --headless --path . --script res://tests/editor_layout_smoke.gd
+godot --headless --path . --script res://tests/title_menu_smoke.gd
 godot --headless --path . --script res://tests/main_menu_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, rendered button-visual, and startup smoke suites.
+GitHub Actions also runs Android debug APK export/verification and Linux desktop export/runtime smoke checks. A green CI run does not replace physical Android sensor/touch acceptance or manual desktop workflow acceptance. The workflow remains authoritative if its steps change.
 
 ## Colab graphics testing
 
