@@ -98,6 +98,9 @@ var _editor_snapshot: Dictionary = {}
 var _startup_status: String = "PENDING"
 var _startup_path: String = "unavailable"
 var _transition_count: int = 0
+var _editor_startup_status: String = "NOT EXERCISED"
+var _editor_startup_ms: float = -1.0
+var _editor_startup_phases: Dictionary = {}
 var _frame_count: int = 0
 var _frame_total_ms: float = 0.0
 var _frame_min_ms: float = INF
@@ -265,7 +268,33 @@ func _on_scene_changed() -> void:
 		_transition_count += 1
 	var scene: Node = get_tree().current_scene
 	if scene != null:
+		if scene.has_signal("startup_completed"):
+			_editor_startup_status = "PENDING"
+			var startup_callback: Callable = Callable(self, "_on_editor_startup_completed")
+			if not scene.is_connected("startup_completed", startup_callback):
+				scene.connect("startup_completed", startup_callback, CONNECT_ONE_SHOT)
+			var diagnostics_callback: Callable = Callable(
+				self, "_on_editor_startup_diagnostics_completed"
+			)
+			if (
+				scene.has_signal("startup_diagnostics_completed")
+				and not scene.is_connected("startup_diagnostics_completed", diagnostics_callback)
+			):
+				scene.connect(
+					"startup_diagnostics_completed", diagnostics_callback, CONNECT_ONE_SHOT
+				)
 		_request_capture(scene)
+
+
+func _on_editor_startup_completed(duration_ms: float) -> void:
+	_editor_startup_ms = duration_ms
+	_editor_startup_status = "MEASURED"
+	_write_report()
+
+
+func _on_editor_startup_diagnostics_completed(phases: Dictionary) -> void:
+	_editor_startup_phases = phases.duplicate(true)
+	_write_report()
 
 
 func _request_capture(scene: Node) -> void:
@@ -510,9 +539,14 @@ func _build_payload(steady: Dictionary, logs: Dictionary) -> Dictionary:
 		"checks": {
 			"startup_scene": _startup_status,
 			"scene_navigation": "PASS" if _transition_count > 0 else "NOT EXERCISED",
+			"editor_transition": _editor_startup_status,
 			"screenshot_capture": "PASS" if not _captures.is_empty() and _capture_failures() == 0 else "FAIL",
 			"runtime_errors": "PASS" if error_count == 0 else "FAIL",
 			"custom": _custom_checks
+		},
+		"editor_startup": {
+			"duration_ms": _editor_startup_ms,
+			"phases_ms": _editor_startup_phases.duplicate(true)
 		},
 		"performance": {
 			"frames": _frame_count,
@@ -577,6 +611,12 @@ func _build_markdown(payload: Dictionary, steady: Dictionary, logs: Dictionary) 
 	report += "| Scene navigation | %s | %d transition(s) |\n" % [
 		str(checks.get("scene_navigation", "")), _transition_count
 	]
+	var startup_evidence: String = "Menu-to-editor duration was not measured."
+	if _editor_startup_status == "MEASURED":
+		startup_evidence = "%.1f ms to usable editor" % _editor_startup_ms
+	report += "| Editor transition | %s | %s |\n" % [
+		_editor_startup_status, startup_evidence
+	]
 	report += "| Screenshot capture | %s | %d captured, %d failed |\n" % [
 		str(checks.get("screenshot_capture", "")), _captures.size() - _capture_failures(),
 		_capture_failures()
@@ -591,6 +631,25 @@ func _build_markdown(payload: Dictionary, steady: Dictionary, logs: Dictionary) 
 			str(check.get("name", "")), str(check.get("result", "")), str(check.get("evidence", ""))
 		]
 	report += "| Gameplay/editor behavior | NOT AUTOMATED | Use tests/ smoke suites and device interaction. |\n\n"
+	if not _editor_startup_phases.is_empty():
+		report += "## Editor startup phase timings\n\n"
+		report += "| Phase | Duration |\n|---|---:|\n"
+		var phase_order: Array[String] = [
+			"theme", "state_load_and_normalize", "timers_and_signals",
+			"overlay_construction", "workspace_construction", "performance_overlay",
+			"layout_settle", "initial_controls", "canvas", "frame_strip",
+			"timeline", "inspector", "preview"
+		]
+		var recorded_phase_total_ms: float = 0.0
+		for phase_name: String in phase_order:
+			if _editor_startup_phases.has(phase_name):
+				var phase_duration_ms: float = float(_editor_startup_phases[phase_name])
+				recorded_phase_total_ms += phase_duration_ms
+				report += "| %s | %.1f ms |\n" % [
+					phase_name.replace("_", " ").capitalize(), phase_duration_ms
+				]
+		var unaccounted_ms: float = maxf(0.0, _editor_startup_ms - recorded_phase_total_ms)
+		report += "| Scene instantiation / unaccounted | %.1f ms |\n\n" % unaccounted_ms
 	report += "## Performance\n\n"
 	report += "- **Frames:** %d; wall average %.1f FPS; average delta %.2f ms\n" % [
 		int(perf.get("frames", 0)), float(perf.get("wall_avg_fps", 0.0)),
