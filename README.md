@@ -8,8 +8,7 @@ Modular, Android-first pixel art editor for shoot-'em-up assets built directly i
 - [Data Model Reference](docs/DATA_MODEL.md) — asset, layer/frame/cel, sharing, component-instance and persistence concepts.
 - [Baseline Audit](docs/development/BASELINE_AUDIT.md) — verified repository state, UI/input findings, and validation boundaries.
 - [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) — Godot 4.8 Colab validation, software-rendered captures, and screenshot review workflow.
-- [Editor v2 Rebuild Plan](docs/EDITOR_V2_REBUILD_PLAN.md) — architecture decision, module ownership, migration gates, and acceptance criteria.
-- [Editor v2 Reference Matrix](docs/development/EDITOR_V2_REFERENCE_MATRIX.md) — current test coverage, known gaps, and required migration fixtures.
+- [Editor V2 Retirement](docs/archive/EDITOR_V2_RETIREMENT.md) — rationale for keeping one production editor.
 
 ## Project planning
 
@@ -36,7 +35,7 @@ Install and run the pinned static GDScript linter:
 
 ```sh
 python -m pip install gdtoolkit==4.8.0
-gdlint scripts editor_v2 tests
+gdlint scripts tests
 ```
 
 ```sh
@@ -50,7 +49,7 @@ godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions also runs the Editor v2 model, domain, repository, workspace, persistence, export, timeline, input, rendering, animation, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
+GitHub Actions runs production-editor regression, persistence, export, timeline, input, rendering, animation, layout, menu, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
 
 ## Android Debug Build
 
@@ -133,14 +132,13 @@ canvas_ship/
 │   ├── main.gd              # Current editor composition root and action routing
 │   ├── core/                # State, persistence, migration, rendering, cels, presets, theme
 │   └── ui/                  # Canvas, timeline, inspector, frame strip, dialogs and playtest
-├── editor_v2/               # Parallel editor rebuild; not yet the production cutover
 ├── tests/                   # Regression, domain, workspace and interaction smoke suites
 ├── .agents/skills/          # Project-specific Godot implementation and testing guidance
 ├── .github/workflows/       # Godot 4.8 CI validation
 └── docs/                    # Architecture, workflow, data model and audit documentation
 ```
 
-The configured startup scene is `scenes/main_menu.tscn`, which opens the current Asset Studio at `scenes/main.tscn`. Editor v2 is intentionally developed in parallel until the migration plan's acceptance gates pass; do not delete or redirect the current editor before that cutover is verified.
+The configured startup scene is `scenes/main_menu.tscn`, which opens the production Asset Studio at `scenes/main.tscn`. Editor V2 is retired; its design history is preserved in `docs/archive/EDITOR_V2_RETIREMENT.md`.
 
 ## Key Features Included
 - **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
