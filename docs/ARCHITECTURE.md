@@ -5,7 +5,7 @@
 **Engine:** Godot 4.8, GDScript, GL Compatibility  
 **Primary targets:** Android portrait and desktop/landscape
 
-This document describes the architecture present in the repository and the boundaries the roadmap intends to establish. Proposed future systems are explicitly labeled; they are not claims of implemented functionality.
+This document describes the architecture present in the repository and the boundaries future work must respect. `ROADMAP.md` alone owns P0–P10 milestone commitments and status; architecture notes and future constraints here do not indicate milestone completion.
 
 ## 1. Runtime and scene entry points
 
@@ -187,35 +187,18 @@ Online profiles, cloud saves, sharing, and leaderboards are future vision. Colla
 
 ## 9. Validation strategy
 
-Use Godot 4.8 and the repository's documented CI workflow. The current CI includes:
-- Python bridge tests and GDScript lint.
-- Resource import and full GDScript compile check.
-- Regression tests and editor-v1 migration fixtures.
-- Canvas/radial touch, playtest, animation, timeline, performance, button visual, layout, menu, and startup smoke tests.
-- Android debug APK and Linux desktop archive export/smoke checks.
+The GitHub Actions workflow at `.github/workflows/godot-ci.yml` is the authoritative automated validation definition. It covers Python bridge tests, GDScript lint, resource import, full script compilation, regression and migration fixtures, interaction/rendering/layout/menu smoke tests, and Android/Linux export checks.
 
-Useful local commands (run from repository root):
-
-```sh
-godot --headless --path . --import
-godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
-godot --headless --path . --script res://tests/test_runner.gd
-godot --headless --path . --script res://tests/touch_smoke.gd
-godot --headless --path . --script res://tests/radial_touch_smoke.gd
-godot --headless --path . --script res://tests/playtest_smoke.gd
-godot --headless --path . --script res://tests/animation_playback_smoke.gd
-godot --headless --path . --script res://tests/timeline_smoke.gd
-godot --headless --path . --quit-after 300
-```
-
-The three GitHub Actions check runs attached to main commit `85c4b240f84147afd5573fa32b46870fc370661f` completed successfully on 2026-12-23: import/compile/smoke/regression, Android debug APK export, and Linux desktop archive export. This is a CI baseline only. It does not replace physical Android interaction/sensor checks or desktop manual workflow acceptance.
+See [the Codebase Guide](CODEBASE.md#validation) for the current copy-pasteable local commands. Do not maintain a second abbreviated command list or hardcoded historical CI result here. CI does not replace physical Android interaction/sensor checks or desktop manual workflow acceptance.
 
 ## 10. Documentation ownership
 
-- `ROADMAP.md`: product priorities, milestone statuses, release gates.
-- `docs/ARCHITECTURE.md`: current system ownership, data boundaries, and architecture evolution constraints.
-- `docs/KNOWN_ISSUES.md`: verified gaps, validation debt, and unresolved decisions.
-- `docs/WORKFLOW_REDESIGN.md`: active editor workflow and detailed acceptance criteria.
-- `docs/CODEBASE.md`, `docs/DATA_MODEL.md`, and `docs/STATE_API.md`: code navigation, serialized structures, and public state APIs.
+- [`ROADMAP.md`](../ROADMAP.md): the sole source of truth for P0–P10 priorities, milestone status, and release gates.
+- [`docs/ARCHITECTURE.md`](ARCHITECTURE.md): current system ownership, data boundaries, and architecture constraints.
+- [`docs/KNOWN_ISSUES.md`](KNOWN_ISSUES.md): verified gaps, validation debt, and unresolved decisions.
+- [`docs/WORKFLOW_REDESIGN.md`](WORKFLOW_REDESIGN.md): editor workflow details and workflow-level acceptance criteria, not milestone status.
+- [`docs/CODEBASE.md`](CODEBASE.md): code navigation and current local validation commands.
+- [`docs/DATA_MODEL.md`](DATA_MODEL.md) and [`docs/STATE_API.md`](STATE_API.md): serialized structures and public state APIs.
+- [`docs/ASEPRITE_DRAWING_PIPELINE.md`](ASEPRITE_DRAWING_PIPELINE.md): drawing gesture, undo, invalidation, and rendering reference.
 
 Update documentation when implementation changes make its claims inaccurate. Do not duplicate the detailed editor workflow in the roadmap.
