@@ -36,7 +36,7 @@ project.godot
 | scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings and loading overlays, background-preloads the editor scene, and reports menu-tap-to-ready timing. |
 | scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Initial synchronization is staged across frames: canvas first, then frame strip, timeline, inspector and preview. Emits startup_completed with menu-tap-to-ready duration. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
+| scripts/main.gd | Editor composition root, independent live-preview and editable-canvas playback clocks, radial controls, timeline, inspector, startup phases, and action routing. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -59,6 +59,7 @@ project.godot
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/animation_playback_smoke.gd | Verifies independent looping preview, editable-canvas playback, toolbar Play state, and frame-selection behavior. |
 | tests/button_visual_smoke.gd | Renders normal, hover, mouse-pressed, touch-pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |

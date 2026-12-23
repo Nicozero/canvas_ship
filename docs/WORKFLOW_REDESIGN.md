@@ -257,3 +257,11 @@ The Stage 01 playtest scenario is a useful prototype and regression target, but 
 - Preserve user projects through explicit migration and regression tests.
 - Do not implement future gameplay systems merely to make the editor data model extensible.
 - Prefer a small number of coherent, reviewed branches over many overlapping task branches.
+
+## Playback ownership
+
+- The editor toolbar **Play** control toggles playback of the active editable canvas asset and updates the frame-strip Play/Pause control.
+- The live preview has its own frame index and time accumulator. It keeps looping while visible, independent of the canvas playback mode and current editable frame.
+- While editing a mounted component, the preview follows the assembled ship asset; the preview sync control explicitly aligns it with the appropriate asset frame.
+- Selecting a canvas frame stops canvas playback but does not rewind or stop the independent preview.
+- The playtest sandbox remains available from Studio Tools rather than reusing the canvas Play button.

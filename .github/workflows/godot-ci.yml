@@ -115,6 +115,15 @@ jobs:
           fi
           grep -Eq '^Playtest smoke: 0 failed$' playtest.log
 
+      - name: Smoke test independent animation playback
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/animation_playback_smoke.gd 2>&1 | tee animation-playback.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' animation-playback.log; then
+            exit 1
+          fi
+          grep -Fq 'Animation playback smoke: 0 failed' animation-playback.log
+
       - name: Smoke test timeline workflows
         run: |
           set -euo pipefail

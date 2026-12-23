@@ -50,3 +50,9 @@ The updated path refreshes the edited frame and any frames sharing its cel, upda
 ## Licensing and porting boundary
 
 The inspected Aseprite source files carry Aseprite's End-User License Agreement notice. Dankyanz uses the source as a behavioral and architectural reference and implements the required behavior independently in GDScript; do not copy source blocks or assume the source is available under a permissive open-source license.
+
+## Independent animation playback
+
+Aseprite implements two distinct UI commands: `PlayAnimation` controls the active editor sprite, while `PlayPreviewAnimation` controls the preview window. The source in [`cmd_play_animation.cpp`](https://github.com/aseprite/aseprite/blob/main/src/app/commands/cmd_play_animation.cpp) toggles the active `Editor` playback state separately from the `PreviewEditor` play button, and the [command API](https://github.com/aseprite/api/blob/main/api/app_command.md) documents the two commands independently.
+
+DANKYANZ mirrors that separation in GDScript: the toolbar Play button advances the active editable asset, while the live preview maintains an independent looping playhead and asset context. Frame selection stops canvas playback without resetting the preview.
