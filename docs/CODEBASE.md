@@ -29,7 +29,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures each visited scene's rendered game viewport, records startup/navigation checks and runtime performance samples, and writes reports/android/latest_report.md plus per-scene PNGs. |
+| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings and loading overlays, background-preloads the editor scene, and reports menu-tap-to-ready timing. |
 | scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
@@ -56,6 +56,7 @@ project.godot
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/button_visual_smoke.gd | Renders normal, hover, mouse-pressed, touch-pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
 | .github/workflows/godot-ci.yml | GitHub Actions validation workflow. |
@@ -123,7 +124,7 @@ godot --headless --path . --script res://tests/timeline_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, and startup smoke suites.
+GitHub Actions runs these checks on pushes and pull requests. A green CI run validates the headless suite, not physical-device sensor behavior or a complete Android export/install workflow. The workflow runs production editor regression, migration, touch, timeline, playtest, layout, performance-overlay, rendered button-visual, and startup smoke suites.
 
 ## Colab graphics testing
 
