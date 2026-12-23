@@ -265,3 +265,5 @@ The Stage 01 playtest scenario is a useful prototype and regression target, but 
 - While editing a mounted component, the preview follows the assembled ship asset; the preview sync control explicitly aligns it with the appropriate asset frame.
 - Selecting a canvas frame stops canvas playback but does not rewind or stop the independent preview.
 - The playtest sandbox remains available from Studio Tools rather than reusing the canvas Play button.
+
+Playback behavior is covered by `tests/animation_playback_smoke.gd` and the `Smoke test independent animation playback` CI step.
