@@ -110,9 +110,8 @@ func _initialize() -> void:
 				quit(1)
 				return
 
-	# These controls are test-owned. Free their parent branches immediately so
-	# the runner does not depend on a final frame just to finish cleanup.
-	layout.free()
-	host.free()
+	# The SceneTree owns these temporary controls and releases them at process exit.
+	# Do not wait for a cleanup frame in this headless runner.
+	print("Radial touch smoke: assertions complete")
 	print("Radial touch smoke: 0 failed")
 	quit(0)
