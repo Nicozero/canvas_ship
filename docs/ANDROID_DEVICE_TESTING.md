@@ -85,3 +85,5 @@ No pull request is required for generated test artifacts. Push them to the branc
 - UI audits are geometry heuristics and require screenshot/manual review.
 - Runtime Logger captures the engine's structured error/warning stream; ordinary print output is intentionally not stored.
 - The Git commit is shown as unavailable if the editor cannot read the checkout's .git metadata (for example, if the project was copied without its Git directory).
+
+When the Asset Studio emits its startup completion signals, the report also records the menu-tap-to-usable-editor duration and staged startup phase timings (theme, state load, overlays, workspace, layout, and view initialization). These measurements are observations, not pass/fail performance targets.
