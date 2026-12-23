@@ -2,8 +2,6 @@
 
 This guide describes the repository as inspected in Godot 4.8. It is a code-navigation reference; roadmap proposals are not claims of implemented functionality.
 
-`tools/termux_bridge.py` is an optional, standard-library Python agent for Android Termux. It polls GitHub issues in `Nicozero/canvas_ship` as a task queue, filters by an explicitly configured GitHub author and a fixed command allowlist, runs local device/repository checks, then posts bounded results and closes the issue. It stores its fine-grained token outside the repository in `~/.config/dankyanz-bridge/config.json` with owner-only permissions. It does not use an OpenAI API, expose an inbound port, or execute arbitrary issue-provided shell commands. Setup, token permissions, supported operations, and Android/Godot limitations are documented in `docs/TERMUX_GITHUB_BRIDGE.md`.
-
 ## Runtime flow
 
 The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and preloads scenes/main.tscn in the background. Selecting R&D opens the already-loaded PackedScene; the editor then initializes its canvas first and spreads frame-strip, timeline, inspector and preview construction over separate frames. The editor emits startup_completed after those views are usable, records phase durations for state loading, workspace construction and each initial view, and avoids compositing the initial canvas twice. AndroidTestReporter records both total menu-tap-to-ready duration and the phase breakdown.

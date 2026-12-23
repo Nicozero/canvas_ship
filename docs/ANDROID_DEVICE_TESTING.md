@@ -1,6 +1,6 @@
 # Android Device Testing
 
-DANKYANZ writes an automatic device-run report from the Godot 4.8 Android Editor. It requires no Termux:API, OpenAI API key, ADB, or background bridge.
+DANKYANZ writes an automatic device-run report from the Godot 4.8 Android Editor. It requires no Termux:API, OpenAI API key, or ADB.
 
 ## Automatic report contents
 
