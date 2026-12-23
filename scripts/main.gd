@@ -10,7 +10,6 @@ const RadialButton = preload("res://scripts/ui/radial_button.gd")
 const ContextMenu = preload("res://scripts/ui/context_menu.gd")
 const SlotPickerModal = preload("res://scripts/ui/slot_picker_modal.gd")
 const TemplateModal = preload("res://scripts/ui/template_modal.gd")
-const RadialEditorModal = preload("res://scripts/ui/radial_editor_modal.gd")
 const IOModal = preload("res://scripts/ui/io_modal.gd")
 const PlaytestOverlay = preload("res://scripts/ui/playtest_overlay.gd")
 const StudioDialog = preload("res://scripts/ui/studio_dialog.gd")
@@ -51,7 +50,6 @@ var state: StudioState
 var ctx_menu: ContextMenu
 var slot_picker: SlotPickerModal
 var tpl_modal: TemplateModal
-var radial_modal: RadialEditorModal
 var io_modal: IOModal
 var playtest: PlaytestOverlay
 var studio_dialog: StudioDialog
@@ -347,11 +345,6 @@ func _init_overlays() -> void:
 	tpl_modal.setup(state)
 	tpl_modal.template_loaded.connect(_on_template_loaded)
 
-	radial_modal = RadialEditorModal.new()
-	add_child(radial_modal)
-	radial_modal.setup(state)
-	radial_modal.shortcuts_saved.connect(_sync_radials)
-
 	io_modal = IOModal.new()
 	add_child(io_modal)
 	io_modal.setup(state)
@@ -631,7 +624,6 @@ func _build_canvas_host(parent: Control) -> void:
 	_radial_tools.offset_right = 72
 	_radial_tools.offset_top = -72
 	_radial_tools.action_triggered.connect(_on_radial_tool_action)
-	_radial_tools.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("tools"))
 	_canvas_host.add_child(_radial_tools)
 
 	_radial_pal = RadialButton.new()
@@ -641,7 +633,7 @@ func _build_canvas_host(parent: Control) -> void:
 	_radial_pal.offset_left = -72
 	_radial_pal.offset_top = -72
 	_radial_pal.action_triggered.connect(_on_radial_palette_action)
-	_radial_pal.edit_shortcuts_requested.connect(func() -> void: radial_modal.open_modal("palette"))
+	_radial_pal.color_edit_requested.connect(_on_radial_color_edit)
 	_canvas_host.add_child(_radial_pal)
 
 func _build_side_panel(parent: Control) -> void:
@@ -876,7 +868,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	_radial_pal.close_fan()
 	slot_picker.close_modal()
 	tpl_modal.close_modal()
-	radial_modal.close_modal()
 	io_modal.close_modal()
 	studio_dialog.close_dialog()
 	get_viewport().set_input_as_handled()
@@ -1058,22 +1049,55 @@ func _sync_all() -> void:
 
 func _sync_radials() -> void:
 	var dist: float = float(state.radial_config.get("swipe_distance", 38.0))
-	var show_l: bool = bool(state.radial_config.get("show_labels", true))
-	var tool_shortcuts: Dictionary = state.radial_config.get("tools", {})
-	var tool_signature: String = str(hash([tool_shortcuts, state.active_tool, dist, show_l]))
+	var show_l: bool = true
+	var tool_signature: String = str(hash([state.active_tool, dist]))
 	if tool_signature != _radial_tools_signature:
 		_radial_tools_signature = tool_signature
-		_radial_tools.configure("tools", "left", TOOL_ITEMS, tool_shortcuts, state.active_tool, dist, show_l)
+		_radial_tools.configure("tools", "left", TOOL_ITEMS, {}, state.active_tool, dist, show_l)
 
-	var palette_shortcuts: Dictionary = state.radial_config.get("palette", {})
-	var palette_signature: String = str(hash([state.palette, palette_shortcuts, state.active_color, dist, show_l]))
+	var palette_signature: String = str(hash([state.palette, state.active_color, dist]))
 	if palette_signature != _radial_palette_signature:
 		_radial_palette_signature = palette_signature
 		var pal_items: Array = []
 		for hex in state.palette:
 			var h: String = str(hex)
 			pal_items.append({"id": h, "label": h, "color": Color(h)})
-		_radial_pal.configure("palette", "right", pal_items, palette_shortcuts, state.active_color, dist, show_l)
+		_radial_pal.configure("palette", "right", pal_items, {}, state.active_color, dist, show_l)
+
+func _on_radial_color_edit(color_id: String) -> void:
+	var palette_index: int = state.palette.find(color_id)
+	if palette_index < 0:
+		return
+	var dialog := AcceptDialog.new()
+	dialog.title = "Edit Palette Color"
+	dialog.size = Vector2i(360, 420)
+	var content := VBoxContainer.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 16.0
+	content.offset_top = 16.0
+	content.offset_right = -16.0
+	content.offset_bottom = -64.0
+	content.add_theme_constant_override("separation", 8)
+	var hint := ThemeFactory.make_label("Choose a replacement color.", 13, ThemeFactory.TEXT_DIM)
+	content.add_child(hint)
+	var picker := ColorPicker.new()
+	picker.color = Color(color_id)
+	picker.custom_minimum_size = Vector2(280, 300)
+	content.add_child(picker)
+	dialog.add_child(content)
+	add_child(dialog)
+	dialog.confirmed.connect(func() -> void:
+		var replacement: String = "#" + picker.color.to_html(false).to_lower()
+		state.palette[palette_index] = replacement
+		if state.active_color.to_lower() == color_id.to_lower():
+			state.set_active_color(replacement)
+		state.save_to_disk()
+		_radial_palette_signature = ""
+		_sync_radials()
+	)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(360, 420))
 
 func _get_inspector_tab() -> String:
 	return _inspector_tab
@@ -1294,7 +1318,6 @@ func _open_top_menu() -> void:
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
-		{"label": "Radial Swipe Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
 		{"type": "divider"},
 		{"type": "header", "label": "Canvas & View"},
@@ -1594,7 +1617,6 @@ func _open_canvas_context_menu(global_pos: Vector2) -> void:
 		{"label": "Reset Zoom / Fit", "callback": func() -> void: _pixel_canvas.fit_view()},
 		{"type": "toggle", "label": "Grid", "value": state.show_grid, "callback": cb_grid},
 		{"type": "toggle", "label": "Mirror X", "value": state.get_asset_symmetry(asset, "x"), "callback": cb_sym_x},
-		{"label": "Open Radial Shortcuts", "callback": func() -> void: radial_modal.open_modal("tools")},
 	]
 	ctx_menu.open_menu(global_pos, entries)
 

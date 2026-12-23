@@ -1,46 +1,47 @@
 extends Control
-## Floating thumb-friendly radial corner button (Tools bottom-left, Palette bottom-right).
-## Tap = opens curved arc fan; Press & Swipe = triggers 1 of 4 editable shortcuts.
+## Floating radial control: tap opens the fan; swipe selects from that same fan.
+## Palette swatches select on tap and open their editor on a sustained hold.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
 signal action_triggered(value: String)
-signal edit_shortcuts_requested
+signal color_edit_requested(color_id: String)
 
 const BTN_SIZE := 60.0
-const DIRS := ["up", "right", "down", "left"]
+const HOLD_SECONDS := 0.55
 
-var mode: String = "tools" # "tools" or "palette"
-var corner: String = "left" # "left" or "right"
-var items: Array = [] # Array of { "id": String, "label": String, "color": Color }
-var shortcuts: Dictionary = {} # { "up": id, "right": id, "down": id, "left": id }
+var mode: String = "tools"
+var corner: String = "left"
+var items: Array = []
 var active_id: String = ""
 var swipe_distance: float = 38.0
 var show_labels: bool = true
 
-var _fan_open: bool = false
-var _pressing: bool = false
-var _active_touch_index: int = -1
-var _swiping: bool = false
-var _press_start: Vector2 = Vector2.ZERO
-var _press_curr: Vector2 = Vector2.ZERO
-var _swipe_dir: String = ""
-var _fan_buttons: Array = []
+var _fan_open := false
+var _pressing := false
+var _active_touch_index := -1
+var _swiping := false
+var _press_start := Vector2.ZERO
+var _swipe_item_id := ""
+var _fan_buttons: Array[Button] = []
+var _fan_positions: Array[Vector2] = []
+var _hold_timers: Array[Timer] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(BTN_SIZE, BTN_SIZE)
 	size = Vector2(BTN_SIZE, BTN_SIZE)
+	resized.connect(_on_resized)
 
-func configure(p_mode: String, p_corner: String, p_items: Array, p_shortcuts: Dictionary, p_active_id: String, p_dist: float, p_show_labels: bool) -> void:
+func configure(p_mode: String, p_corner: String, p_items: Array, _p_shortcuts: Dictionary, p_active_id: String, p_dist: float, p_show_labels: bool) -> void:
 	mode = p_mode
 	corner = p_corner
-	items = p_items
-	shortcuts = p_shortcuts
+	items = p_items.duplicate(true)
 	active_id = p_active_id
 	swipe_distance = maxf(20.0, p_dist)
 	show_labels = p_show_labels
-	_rebuild_fan_buttons()
+	if _fan_open:
+		_rebuild_fan_buttons()
 	queue_redraw()
 
 func set_active_id(aid: String) -> void:
@@ -50,240 +51,244 @@ func set_active_id(aid: String) -> void:
 		_rebuild_fan_buttons()
 
 func close_fan() -> void:
+	if not _fan_open:
+		return
+	_fan_open = false
+	_clear_fan_buttons()
+	queue_redraw()
+
+func _on_resized() -> void:
 	if _fan_open:
-		_fan_open = false
-		_clear_fan_buttons()
-		queue_redraw()
+		_rebuild_fan_buttons()
+	queue_redraw()
+
+func _available_radius() -> float:
+	var host := get_parent() as Control
+	if host == null:
+		return 112.0
+	var usable := minf(host.size.x, host.size.y) - 84.0
+	return clampf(usable * 0.34, 76.0, 190.0)
+
+func _fan_point(index: int, radius: float) -> Vector2:
+	var center := size * 0.5
+	var start_angle := -PI * 0.5
+	var end_angle := 0.0 if corner == "left" else -PI
+	if mode == "tools":
+		if index < mini(items.size(), 5):
+			var t := float(index) / float(maxi(1, mini(items.size(), 5) - 1))
+			var angle := lerpf(start_angle, end_angle, t)
+			return center + Vector2(cos(angle), sin(angle)) * radius
+		var inner_count := maxi(1, items.size() - 5)
+		var inner_index := index - 5
+		var inner_t := (float(inner_index) + 0.5) / float(inner_count)
+		var inner_angle := lerpf(start_angle, end_angle, inner_t)
+		return center + Vector2(cos(inner_angle), sin(inner_angle)) * radius * 0.62
+	if index < mini(items.size(), 8):
+		var outer_t := float(index) / float(maxi(1, mini(items.size(), 8) - 1))
+		var outer_angle := lerpf(start_angle, end_angle, outer_t)
+		return center + Vector2(cos(outer_angle), sin(outer_angle)) * radius
+	var inner_count := maxi(1, items.size() - 8)
+	var inner_index := index - 8
+	var inner_t := (float(inner_index) + 0.5) / float(inner_count)
+	var inner_angle := lerpf(start_angle, end_angle, inner_t)
+	return center + Vector2(cos(inner_angle), sin(inner_angle)) * radius * 0.62
 
 func _clear_fan_buttons() -> void:
-	for b in _fan_buttons:
-		if is_instance_valid(b):
-			b.queue_free()
+	for timer in _hold_timers:
+		if is_instance_valid(timer):
+			timer.stop()
+	_hold_timers.clear()
+	for button in _fan_buttons:
+		if is_instance_valid(button):
+			button.queue_free()
 	_fan_buttons.clear()
+	_fan_positions.clear()
 
 func _rebuild_fan_buttons() -> void:
 	_clear_fan_buttons()
 	if not _fan_open:
 		return
-	var total: int = items.size() + 1 # +1 for settings gear
-	var start_ang: float = -PI * 0.5
-	var end_ang: float = 0.0 if corner == "left" else -PI
-	var center: Vector2 = size * 0.5
-	var palette_radius: float = 220.0
-	if mode == "palette":
-		var host: Control = get_parent() as Control
-		if host != null:
-			palette_radius = clampf(minf(host.size.x - 90.0, host.size.y - 90.0), 120.0, 260.0)
-	var palette_inner_radius: float = palette_radius * 0.58
-	var palette_button_size: float = clampf(palette_radius * 0.15, 18.0, 40.0)
-
-	for idx in range(total):
-		var is_gear: bool = (idx == total - 1)
-		var b_pos: Vector2 = center
-		if mode == "tools":
-			if is_gear:
-				b_pos = center + Vector2(0.0, -210.0)
-			elif idx < 5:
-				# Outer ring: 5 tools spaced ~62px apart at r=160
-				var t_out: float = float(idx) / 4.0
-				var a_out: float = lerpf(start_ang, end_ang, t_out)
-				b_pos = center + Vector2(cos(a_out), sin(a_out)) * 160.0
-			else:
-				# Inner ring: remaining tools spaced ~54px apart at r=104
-				var inner_count: int = maxi(1, items.size() - 5)
-				var t_in: float = float(idx - 5) / float(maxi(1, inner_count - 1))
-				var a_in: float = lerpf(start_ang, end_ang, t_in)
-				b_pos = center + Vector2(cos(a_in), sin(a_in)) * 104.0
+	var radius := _available_radius()
+	var button_size := clampf(radius * 0.23, 28.0, 42.0) if mode == "tools" else clampf(radius * 0.15, 24.0, 30.0)
+	for index in range(items.size()):
+		var item: Dictionary = items[index]
+		var item_id := str(item.get("id", ""))
+		var button := Button.new()
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(button_size, button_size)
+		button.size = Vector2(button_size, button_size)
+		var point := _fan_point(index, radius)
+		button.position = point - button.size * 0.5
+		button.set_meta("fan_item_id", item_id)
+		if mode == "palette":
+			var swatch: Color = item.get("color", Color.WHITE)
+			var selected := item_id.to_lower() == active_id.to_lower()
+			var style := ThemeFactory.make_box(swatch, Color.WHITE if selected else Color("#20304a"), int(button_size * 0.5), 3 if selected else 1, 0, 0)
+			button.add_theme_stylebox_override("normal", style)
+			button.add_theme_stylebox_override("hover", style)
+			button.add_theme_stylebox_override("pressed", style)
+			button.text = ""
+			var hold_timer := Timer.new()
+			hold_timer.one_shot = true
+			hold_timer.wait_time = HOLD_SECONDS
+			button.add_child(hold_timer)
+			hold_timer.timeout.connect(_on_swatch_hold_timeout.bind(button, item_id))
+			button.button_down.connect(hold_timer.start)
+			button.button_up.connect(hold_timer.stop)
+			button.pressed.connect(_on_swatch_tapped.bind(button, item_id))
+			_hold_timers.append(hold_timer)
 		else:
-			if is_gear:
-				# Place settings beyond the arc so it cannot overlap the first inner swatch.
-				b_pos = center + Vector2(-palette_radius * 0.95, -palette_radius * 0.95)
-			elif idx < 8:
-				var outer_t: float = float(idx) / 7.0
-				var outer_ang: float = lerpf(start_ang, end_ang, outer_t)
-				b_pos = center + Vector2(cos(outer_ang), sin(outer_ang)) * palette_radius
-			else:
-				# Offset the inner ring between outer swatches to keep tap rectangles separate.
-				var inner_count: int = maxi(1, total - 9)
-				var inner_t: float = (float(idx - 8) + 0.5) / float(inner_count)
-				var inner_ang: float = lerpf(start_ang, end_ang, inner_t)
-				b_pos = center + Vector2(cos(inner_ang), sin(inner_ang)) * palette_inner_radius
+			button.text = str(item.get("label", "?"))
+			var selected := item_id.to_lower() == active_id.to_lower()
+			ThemeFactory.style_button(button, selected, ThemeFactory.ACCENT, 11, 2, 2, int(button_size * 0.5))
+			button.pressed.connect(_on_fan_item_pressed.bind(item_id))
+		add_child(button)
+		_fan_buttons.append(button)
+		_fan_positions.append(point - size * 0.5)
 
-		var btn: Button = Button.new()
-		btn.focus_mode = Control.FOCUS_NONE
-		var b_sz: float = 48.0 if mode == "tools" and not is_gear else (palette_button_size if mode == "palette" else 36.0)
-		btn.custom_minimum_size = Vector2(b_sz, b_sz)
-		btn.size = Vector2(b_sz, b_sz)
-		btn.position = b_pos - btn.size * 0.5
-
-		if is_gear:
-			btn.text = "⚙"
-			ThemeFactory.style_button(btn, false, ThemeFactory.WARN, 16, 2, 2, int(b_sz * 0.5))
-			btn.pressed.connect(_on_gear_pressed)
-		else:
-			var item: Dictionary = items[idx]
-			var iid: String = str(item.get("id", ""))
-			var is_act: bool = (iid.to_lower() == active_id.to_lower())
-			if mode == "palette":
-				var sw_col: Color = item.get("color", Color.WHITE)
-				var sb: StyleBoxFlat = ThemeFactory.make_box(sw_col, Color.WHITE if is_act else Color("#20304a"), int(b_sz * 0.5), 3 if is_act else 1, 0, 0)
-				btn.add_theme_stylebox_override("normal", sb)
-				btn.add_theme_stylebox_override("hover", sb)
-				btn.add_theme_stylebox_override("pressed", sb)
-				btn.text = ""
-			else:
-				btn.text = str(item.get("label", "?"))
-				ThemeFactory.style_button(btn, is_act, ThemeFactory.ACCENT, 11, 2, 2, int(b_sz * 0.5))
-			btn.pressed.connect(_on_fan_item_pressed.bind(iid))
-		add_child(btn)
-		_fan_buttons.append(btn)
-
-func _on_fan_item_pressed(iid: String) -> void:
-	action_triggered.emit(iid)
+func _on_swatch_hold_timeout(button: Button, item_id: String) -> void:
+	if not is_instance_valid(button):
+		return
+	button.set_meta("hold_edit_fired", true)
+	color_edit_requested.emit(item_id)
 	close_fan()
 
-func _on_gear_pressed() -> void:
+func _on_swatch_tapped(button: Button, item_id: String) -> void:
+	if bool(button.get_meta("hold_edit_fired", false)):
+		button.set_meta("hold_edit_fired", false)
+		return
+	_on_fan_item_pressed(item_id)
+
+func _on_fan_item_pressed(item_id: String) -> void:
+	action_triggered.emit(item_id)
 	close_fan()
-	edit_shortcuts_requested.emit()
 
 func _draw() -> void:
-	var c: Vector2 = size * 0.5
-	var r: float = BTN_SIZE * 0.5 - 2.0
-
-	# Active swipe sector feedback ring
+	var center := size * 0.5
+	var radius := BTN_SIZE * 0.5 - 2.0
 	if _swiping:
-		draw_arc(c, swipe_distance + 12.0, 0.0, TAU, 32, Color(0.0, 0.9, 1.0, 0.25), 2.0)
-		for d in DIRS:
-			var ang: float = _dir_to_angle(d)
-			var pos: Vector2 = c + Vector2(cos(ang), sin(ang)) * (swipe_distance + 20.0)
-			var is_sel: bool = (d == _swipe_dir)
-			var pill_col: Color = ThemeFactory.ACCENT if is_sel else Color(0.07, 0.1, 0.16, 0.9)
-			draw_circle(pos, 18.0 if is_sel else 13.0, pill_col)
-			var sid: String = str(shortcuts.get(d, ""))
-			if mode == "palette" and sid.begins_with("#"):
-				draw_circle(pos, 11.0 if is_sel else 8.0, Color(sid))
-			elif show_labels:
-				var short_lbl: String = _label_for_id(sid)
-				if mode == "palette" and sid.begins_with("action:"):
-					short_lbl = sid.trim_prefix("action:").replace("_", " ").to_upper()
-				var font: Font = ThemeDB.fallback_font
-				draw_string(font, pos + Vector2(-14.0, 4.0), short_lbl.substr(0, 4), HORIZONTAL_ALIGNMENT_CENTER, 28.0, 10, Color.BLACK if is_sel else Color.WHITE)
-		if show_labels and not _swipe_dir.is_empty():
-			var sel_id: String = str(shortcuts.get(_swipe_dir, ""))
-			var sel_lbl: String = _label_for_id(sel_id) if mode == "tools" else sel_id.to_upper()
-			if mode == "palette" and sel_id.begins_with("action:"):
-				sel_lbl = sel_id.trim_prefix("action:").replace("_", " ").to_upper()
-			var font2: Font = ThemeDB.fallback_font
-			var badge_pos: Vector2 = c + Vector2(0.0, -swipe_distance - 50.0)
-			draw_rect(Rect2(badge_pos.x - 46.0, badge_pos.y - 16.0, 92.0, 24.0), Color("#0b1220e8"))
-			draw_string(font2, Vector2(badge_pos.x - 42.0, badge_pos.y), sel_lbl, HORIZONTAL_ALIGNMENT_CENTER, 84.0, 12, ThemeFactory.ACCENT)
-
-	# Main floating corner button
-	draw_circle(c + Vector2(0, 3), r, Color(0, 0, 0, 0.45))
-	var fill_col: Color = Color("#182438")
-	var ring_col: Color = ThemeFactory.ACCENT if (_fan_open or _swiping) else ThemeFactory.BORDER_BRIGHT
-	draw_circle(c, r, fill_col)
-	draw_arc(c, r, 0.0, TAU, 32, ring_col, 2.5)
-	if mode == "palette":
-		var col: Color = Color(active_id) if active_id.begins_with("#") else Color.CYAN
-		draw_circle(c, r - 10.0, col)
-		draw_arc(c, r - 10.0, 0.0, TAU, 24, Color.WHITE, 1.5)
+		draw_arc(center, swipe_distance + 12.0, 0.0, TAU, 32, Color(0.0, 0.9, 1.0, 0.25), 2.0)
+		for button_index in range(_fan_positions.size()):
+			var point := center + _fan_positions[button_index]
+			var selected := str(_fan_buttons[button_index].get_meta("fan_item_id", "")) == _swipe_item_id
+			draw_circle(point, 19.0 if selected else 13.0, ThemeFactory.ACCENT if selected else Color(0.07, 0.1, 0.16, 0.9))
+			if selected and show_labels:
+				var label := _label_for_id(_swipe_item_id)
+				draw_string(ThemeDB.fallback_font, point + Vector2(-28.0, 4.0), label.substr(0, 8), HORIZONTAL_ALIGNMENT_CENTER, 56.0, 10, Color.BLACK)
+		if show_labels and not _swipe_item_id.is_empty():
+			var selected_label := _label_for_id(_swipe_item_id)
+			draw_string(ThemeDB.fallback_font, center + Vector2(-48.0, -swipe_distance - 18.0), selected_label, HORIZONTAL_ALIGNMENT_CENTER, 96.0, 12, ThemeFactory.ACCENT)
+		draw_arc(center, radius, 0.0, TAU, 32, ThemeFactory.ACCENT, 2.5)
 	else:
-		var lbl: String = _label_for_id(active_id)
-		var f: Font = ThemeDB.fallback_font
-		draw_string(f, Vector2(4.0, c.y + 5.0), lbl.substr(0, 5), HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 12, ThemeFactory.ACCENT.lightened(0.25))
+		draw_circle(center + Vector2(0, 3), radius, Color(0, 0, 0, 0.45))
+		draw_circle(center, radius, Color("#182438"))
+		draw_arc(center, radius, 0.0, TAU, 32, ThemeFactory.BORDER_BRIGHT, 2.5)
+	if mode == "palette":
+		var color := Color(active_id) if active_id.begins_with("#") else Color.CYAN
+		draw_circle(center, radius - 10.0, color)
+		draw_arc(center, radius - 10.0, 0.0, TAU, 24, Color.WHITE, 1.5)
+	else:
+		var label := _label_for_id(active_id)
+		draw_string(ThemeDB.fallback_font, Vector2(4.0, center.y + 5.0), label.substr(0, 5), HORIZONTAL_ALIGNMENT_CENTER, size.x - 8.0, 12, ThemeFactory.ACCENT.lightened(0.25))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
-		var st: InputEventScreenTouch = event
-		if st.pressed:
-			# A radial gesture belongs to the first finger that touched it.
-			# Secondary fingers must not replace its origin or complete the gesture.
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
 			if _active_touch_index == -1:
-				_active_touch_index = st.index
-				_begin_press(st.position)
-		elif st.index == _active_touch_index:
-			_end_press(st.position)
+				_active_touch_index = touch.index
+				_begin_press(touch.position)
+		elif touch.index == _active_touch_index:
+			_end_press(touch.position)
 			_active_touch_index = -1
 		accept_event()
 	elif event is InputEventScreenDrag:
-		var sd: InputEventScreenDrag = event
-		if sd.index == _active_touch_index:
-			_move_press(sd.position)
+		var drag := event as InputEventScreenDrag
+		if drag.index == _active_touch_index:
+			_move_press(drag.position)
 			accept_event()
 	elif event is InputEventMouseButton:
-		var mb: InputEventMouseButton = event
-		if mb.device == -1:
+		var mouse := event as InputEventMouseButton
+		if mouse.device == -1:
 			return
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				_begin_press(mb.position)
+		if mouse.button_index == MOUSE_BUTTON_LEFT:
+			if mouse.pressed:
+				_begin_press(mouse.position)
 			else:
-				_end_press(mb.position)
+				_end_press(mouse.position)
 			accept_event()
 	elif event is InputEventMouseMotion:
-		var mm: InputEventMouseMotion = event
-		if mm.device == -1:
-			return
-		if _pressing:
-			_move_press(mm.position)
+		var motion := event as InputEventMouseMotion
+		if motion.device != -1 and _pressing:
+			_move_press(motion.position)
 			accept_event()
 
-func _begin_press(pos: Vector2) -> void:
+func _begin_press(position: Vector2) -> void:
 	_pressing = true
 	_swiping = false
-	_swipe_dir = ""
-	_press_start = pos
-	_press_curr = pos
+	_swipe_item_id = ""
+	_press_start = position
 	queue_redraw()
 
-func _move_press(pos: Vector2) -> void:
+func _move_press(position: Vector2) -> void:
 	if not _pressing:
 		return
-	_press_curr = pos
-	var delta: Vector2 = pos - _press_start
+	var delta := position - _press_start
 	if delta.length() >= swipe_distance:
 		_swiping = true
-		_swipe_dir = _vec_to_dir(delta)
-		if _fan_open:
-			close_fan()
+		_swipe_item_id = _item_for_swipe(delta)
 	else:
-		_swipe_dir = ""
+		_swiping = false
+		_swipe_item_id = ""
 	queue_redraw()
 
-func _end_press(pos: Vector2) -> void:
+func _item_for_swipe(delta: Vector2) -> String:
+	if items.is_empty():
+		return ""
+	var direction := delta.normalized()
+	var target_radius := clampf(delta.length(), swipe_distance, _available_radius())
+	var best_id := ""
+	var best_score := INF
+	for index in range(_fan_positions.size()):
+		var point: Vector2 = _fan_positions[index]
+		var point_radius := point.length()
+		var angle_score := 1.0 - clampf(direction.dot(point.normalized()), -1.0, 1.0)
+		var radius_score := absf(point_radius - target_radius) / maxf(_available_radius(), 1.0)
+		var score := angle_score + radius_score * 0.7
+		if score < best_score:
+			best_score = score
+			best_id = str(_fan_buttons[index].get_meta("fan_item_id", ""))
+		if best_score < 0.001:
+			break
+	# If the fan has not been opened yet, calculate positions without instantiating controls.
+	if _fan_positions.is_empty():
+		var radius := _available_radius()
+		for index in range(items.size()):
+			var point := _fan_point(index, radius) - size * 0.5
+			var score := (1.0 - clampf(direction.dot(point.normalized()), -1.0, 1.0)) + absf(point.length() - target_radius) / maxf(radius, 1.0) * 0.7
+			if score < best_score:
+				best_score = score
+				best_id = str((items[index] as Dictionary).get("id", ""))
+	return best_id
+
+func _end_press(position: Vector2) -> void:
 	if not _pressing:
 		return
 	_pressing = false
-	var delta: Vector2 = pos - _press_start
-	if _swiping and delta.length() >= swipe_distance and not _swipe_dir.is_empty():
-		var target_id: String = str(shortcuts.get(_swipe_dir, ""))
-		if not target_id.is_empty():
-			action_triggered.emit(target_id)
+	var delta := position - _press_start
+	if _swiping and delta.length() >= swipe_distance and not _swipe_item_id.is_empty():
+		action_triggered.emit(_swipe_item_id)
+		close_fan()
 	else:
 		_fan_open = not _fan_open
 		_rebuild_fan_buttons()
 	_swiping = false
-	_swipe_dir = ""
+	_swipe_item_id = ""
 	queue_redraw()
 
-func _vec_to_dir(v: Vector2) -> String:
-	if absf(v.x) > absf(v.y):
-		return "right" if v.x > 0.0 else "left"
-	return "down" if v.y > 0.0 else "up"
-
-func _dir_to_angle(d: String) -> float:
-	if d == "up":
-		return -PI * 0.5
-	if d == "right":
-		return 0.0
-	if d == "down":
-		return PI * 0.5
-	return PI
-
-func _label_for_id(iid: String) -> String:
-	for it in items:
-		var d: Dictionary = it
-		if str(d.get("id", "")) == iid:
-			return str(d.get("label", iid))
-	return iid.capitalize()
+func _label_for_id(item_id: String) -> String:
+	for item_variant in items:
+		var item: Dictionary = item_variant
+		if str(item.get("id", "")) == item_id:
+			return str(item.get("label", item_id))
+	return item_id.capitalize()

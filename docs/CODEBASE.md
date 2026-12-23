@@ -51,7 +51,7 @@ project.godot
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
 | scripts/ui/template_modal.gd | Premade and custom template workflow. |
 | scripts/ui/context_menu.gd | Reusable contextual popup controls. |
-| scripts/ui/radial_button.gd | Floating radial tool/palette control. |
+| scripts/ui/radial_button.gd | Floating radial tool/palette control with tap-open fan, direct swipe selection using fan positions, multi-touch ownership, and hold-to-edit palette swatches. |
 | scripts/ui/radial_editor_modal.gd | Radial shortcut configuration interface. |
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
