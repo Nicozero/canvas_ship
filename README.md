@@ -77,10 +77,6 @@ chmod +x build/desktop/dankyanz-linux-x86_64
 (cd build/desktop && zip -j dankyanz-linux-x86_64.zip dankyanz-linux-x86_64)
 ~~~
 
-## Android Termux Bridge
-
-Use the [GitHub-backed Termux bridge](docs/TERMUX_GITHUB_BRIDGE.md) to request allowlisted device checks and test commands from ChatGPT through GitHub, without an OpenAI API key. The Android agent polls GitHub outbound and never exposes an inbound shell.
-
 ## Run Validation (Godot 4.8)
 
 Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
