@@ -38,6 +38,7 @@ project.godot
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
+| scripts/core/pixel_selection.gd | Transient per-pixel selection mask with clipped rectangle selection, replace/add/subtract/intersect, inversion, and cached selection bounds. |
 | scripts/core/project_migrator.gd | Converts legacy asset, radial-shortcut, and project-bundle structures into the current DANKYANZ data model. ID allocation and default-state values are supplied by StudioState. |
 | scripts/core/project_persistence.gd | Serializes canonical project state, schedules or flushes disk writes, and loads stable/legacy save paths. StudioState retains bundle application and lifecycle policy. |
 | scripts/core/presets.gd | Starter palette, ASCII sprite decoder, slot metadata, premade assets/templates and radial defaults. |
