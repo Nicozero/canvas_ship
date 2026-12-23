@@ -16,11 +16,12 @@ func _run_checks() -> void:
 	if prototype == null:
 		_fail("prototype root is not Node2D")
 		return
-	root.add_child(prototype)
-	await process_frame
 	prototype.set("_shot_cooldown", 10.0)
 	prototype.set("_wave_cooldown", 10.0)
-	prototype.set("_player_bullets", [])
+	root.add_child(prototype)
+	await process_frame
+	var initial_bullets: Array = prototype.get("_player_bullets")
+	initial_bullets.clear()
 	if prototype.get("player_texture") == null or prototype.get("enemy_texture") == null:
 		_fail("placeholder visual slots did not receive generated textures")
 	if prototype.get("player_bullet_texture") == null or prototype.get("enemy_bullet_texture") == null:
