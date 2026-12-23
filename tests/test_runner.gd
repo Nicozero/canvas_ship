@@ -1933,9 +1933,11 @@ func test_profile_switch_is_undoable() -> bool:
 
 func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
 	state.init_defaults()
-	var original_save_path: String = state._project_persistence.save_path
+	var original_persistence: RefCounted = state._project_persistence
 	var test_save_path: String = "user://ki009_profile_switch_regression.json"
-	state._project_persistence.save_path = test_save_path
+	var test_persistence = ProjectPersistenceScript.new()
+	test_persistence.setup(state, test_save_path, [], 3)
+	state._project_persistence = test_persistence
 	var ship_asset: Dictionary = state.get_active_asset()
 	var ship_layer: Dictionary = state.get_active_layer_dict(ship_asset)
 	var ship_layer_id: String = str(ship_layer.get("id", ""))
@@ -1949,7 +1951,9 @@ func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
 
 	var reloaded = StateScript.new()
 	reloaded.init_defaults()
-	reloaded._project_persistence.save_path = test_save_path
+	var reload_persistence = ProjectPersistenceScript.new()
+	reload_persistence.setup(reloaded, test_save_path, [], 3)
+	reloaded._project_persistence = reload_persistence
 	reloaded.load_from_disk()
 	_expect(reloaded.active_profile_id == "bullet", "reload restores the active profile selected before saving")
 	_expect(reloaded.profiles.has("ship"), "reload retains the edited owning profile")
@@ -1959,7 +1963,7 @@ func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
 		_expect(str(restored_pixels.get(edited_pixel, "")) == "#d14b9a", "edited pixel survives profile switch, save, and reload")
 	else:
 		_expect(false, "edited ship profile is present after reload")
-	state._project_persistence.save_path = original_save_path
+	state._project_persistence = original_persistence
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save_path))
 	state.init_defaults()
 	return true
