@@ -51,7 +51,8 @@ project.godot
 | scripts/ui/timeline_view.gd | Layer-by-frame timeline controls, cel/component indicators, in-place pixel-status refresh, selection styling, and timeline scrolling. |
 | scripts/ui/frame_strip_view.gd | Animation frame strip controls, selection/shared-exposure styling, thumbnail caching, and horizontal scrolling. |
 | scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
-| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
+| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |
+| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
 | scripts/ui/playtest_overlay.gd | Reusable fullscreen playtest sandbox for the editor and standalone Play scene, with configurable exit label and exit signal. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
@@ -70,7 +71,8 @@ project.godot
 | tools/colab_graphics_test.ipynb | Google Colab workflow for Godot 4.8 regression checks and Xvfb/Mesa scene captures. |
 | docs/COLAB_GRAPHICS_TESTING.md | Colab setup, visual capture workflow, and rendering limitations. |
 | docs/ANDROID_DEVICE_TESTING.md | Termux/Godot Android workflow, automatic device-run diagnostics, screenshots, and report limitations. |
-| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
+| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |
+| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
 
@@ -128,6 +130,9 @@ godot --headless --path . --script res://tests/touch_smoke.gd
 godot --headless --path . --script res://tests/radial_touch_smoke.gd
 godot --headless --path . --script res://tests/playtest_smoke.gd
 godot --headless --path . --script res://tests/timeline_smoke.gd
+godot --headless --path . --script res://tests/animation_playback_smoke.gd
+godot --headless --path . --script res://tests/button_visual_smoke.gd
+godot --headless --path . --script res://tests/main_menu_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
