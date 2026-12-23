@@ -30,7 +30,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Dependencies and blockers
 
-- Explicit owner approval is required for the roadmap/architecture reconciliation proposal.
+- Owner approved the recommended reconciliation direction on 2026-12-24; a focused implementation PR remains queued behind overlapping PR #120.
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
 - Open PRs #118, #120 and #122 must be rechecked for overlap before integration.
@@ -50,7 +50,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 ## Outstanding work
 
 - Submit and review the coordination PR; verify CI on its exact head.
-- Obtain owner approval for the roadmap reconciliation proposal.
+- Prepare the focused roadmap/architecture/known-issues reconciliation PR after PR #120 is resolved.
 - Release W1/W2 research and W3 cleanup independently after coordination approval; release W4 architecture design after roadmap alignment.
 - Reconcile old W0–W8 technical workstream numbering with the new permanent W0–W4 identities.
 - Approve shared runtime/import contracts before implementation.
@@ -71,7 +71,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Exact next action
 
-Inspect the complete PR #125 diff, verify CI against its latest head SHA, then request explicit owner approval for D-005. Do not start worker tasks before the approval/release gates are resolved.
+Inspect the complete PR #125 diff, verify CI against its latest head SHA, then integrate the already-approved D-005 direction once PR #120 is resolved. Do not start worker tasks before the approval/release gates are resolved.
 
 ## Handoff/update requirements
 
