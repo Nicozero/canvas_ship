@@ -1933,10 +1933,9 @@ func test_profile_switch_is_undoable() -> bool:
 
 func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
 	state.init_defaults()
-	var persistence: RefCounted = state._project_persistence
-	var original_save_path: String = persistence.save_path
+	var original_save_path: String = state._project_persistence.save_path
 	var test_save_path: String = "user://ki009_profile_switch_regression.json"
-	persistence.save_path = test_save_path
+	state._project_persistence.save_path = test_save_path
 	var ship_asset: Dictionary = state.get_active_asset()
 	var ship_layer: Dictionary = state.get_active_layer_dict(ship_asset)
 	var ship_layer_id: String = str(ship_layer.get("id", ""))
@@ -1960,7 +1959,7 @@ func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
 		_expect(str(restored_pixels.get(edited_pixel, "")) == "#d14b9a", "edited pixel survives profile switch, save, and reload")
 	else:
 		_expect(false, "edited ship profile is present after reload")
-	persistence.save_path = original_save_path
+	state._project_persistence.save_path = original_save_path
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save_path))
 	state.init_defaults()
 	return true
