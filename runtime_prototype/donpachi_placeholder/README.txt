@@ -19,6 +19,13 @@ Controls:
 - Arrow keys / WASD to steer.
 - The main weapon autofires.
 
+Prototype starting values (not claimed as DonPachi source constants):
+- Player speed: 360 px/s; weapon cadence: 0.14 s.
+- Opening wave delay: 0.8 s; later wave interval: 2.0 s.
+- Player/enemy projectile speed: 650/220 px/s.
+- Player hit radius: 4.5 px. Enemy projectile collision uses its center point,
+  inspired by DonPachi-Recomp's documented point-based bullet hit test.
+
 Replacement path:
 - Assign editor-created textures to the exported player, enemy, player-shot,
   and enemy-shot texture slots on the prototype scene.
