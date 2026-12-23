@@ -8,7 +8,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 - Owns `docs/th07/MASTER_PLAN.md`, `WORK_TRACKER.md`, `DECISIONS.md`, and this document.
 - Coordinates all worker documents and approves changes crossing ownership boundaries.
-- Owns project-level roadmap/architecture/known-issues proposals, but product-direction edits require explicit project-owner approval.
+- Owns project-level roadmap/architecture/known-issues proposals; the project owner approved the reconciliation direction on 2026-12-24.
 - Owns shared TH07 contracts and integration decisions.
 - Does not take over worker research or implementation deliverables without recording a reassignment.
 
@@ -16,13 +16,13 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 - Audit repository/PR/branch/CI state.
 - Assign and release work after dependency checks.
-- Reconcile project documents after approval.
+- Reconcile project documents in the owner-approved direction.
 - Review diffs, tests, CI and integration behavior.
 - Record durable decisions and resolve conflicting proposals.
 
 ## Prohibited work
 
-- Do not silently replace the existing roadmap.
+- Do not silently replace the existing roadmap or exceed the approved direction.
 - Do not authorize broad gameplay implementation before alignment and contracts.
 - Do not commit local copyrighted TH07 assets.
 - Do not merge failing, pending or outdated CI.
@@ -30,14 +30,15 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Dependencies and blockers
 
-- Owner approved the recommended reconciliation direction on 2026-12-24; a focused implementation PR remains queued behind overlapping PR #120.
+- Roadmap reconciliation direction is owner-approved; implementation remains queued until PR #120 is resolved because it overlaps `docs/ARCHITECTURE.md`.
+- PR #125 has successful CI on exact head `26bc69a89df613e34d15e798002db8c16f223561`, but has no independent review and is not merged.
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
-- Open PRs #118, #120 and #122 must be rechecked for overlap before integration.
+- Recheck open PRs #118, #120 and #122 for overlap before integration.
 
 ## Current status
 
-**In progress — coordination PR only.** No gameplay or worker implementation has started.
+**Review — coordination PR only.** PR #125 is open and unmerged. No worker implementation has started or been released.
 
 ## Completed work
 
@@ -45,22 +46,23 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - Confirmed root `AGENTS.md` is absent.
 - Read `ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, and `runtime_prototype/TH07_CONVERSION_TASK.md`.
 - Confirmed `docs/th07/` did not exist and established this coordination document set on a dedicated branch.
-- Identified roadmap conflict and recorded the owner-approval gate.
+- Recorded the owner-approved roadmap reconciliation direction in D-005.
+- Verified PR #125 exact-head CI run #1898 succeeded; verified PR #120 CI run #1839 succeeded but PR #120 is currently reported not mergeable.
 
 ## Outstanding work
 
-- Submit and review the coordination PR; verify CI on its exact head.
-- Prepare the focused roadmap/architecture/known-issues reconciliation PR after PR #120 is resolved.
-- Release W1/W2 research and W3 cleanup independently after coordination approval; release W4 architecture design after roadmap alignment.
-- Reconcile old W0–W8 technical workstream numbering with the new permanent W0–W4 identities.
+- Obtain an independent review of PR #125; recheck exact-head CI and mergeability before merge.
+- Resolve PR #120 before editing the overlapping `docs/ARCHITECTURE.md`; then prepare the focused roadmap/architecture/known-issues reconciliation PR.
+- After #125 merges, release W1 research and W3 cleanup independently; release W2 after local source access is confirmed; release W4 after roadmap alignment.
+- Reconcile old W0–W8 technical workstream numbering with the permanent W0–W4 identities.
 - Approve shared runtime/import contracts before implementation.
 
 ## Decisions and findings
 
-- See `DECISIONS.md`; key blockers are D-005 (roadmap approval) and D-006 (worker numbering).
+- See `DECISIONS.md`; D-005 records owner-approved roadmap direction, D-006 records worker numbering, and D-007 separates research from implementation.
 - Main baseline at audit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`.
-- PR #124 is merged; open PRs #118, #120, #122 were present at audit.
-- Main-head Godot CI push run was successful.
+- PR #124 is merged; current open PRs are #118, #120, #122 and #125.
+- PR #125 exact-head CI succeeded; independent review remains outstanding.
 
 ## Branch and PR
 
@@ -68,10 +70,11 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - PR: [#125](https://github.com/Nicozero/canvas_ship/pull/125)
 - Base: `main`
 - Last verified base commit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`
+- Current branch head: `26bc69a89df613e34d15e798002db8c16f223561`
 
 ## Exact next action
 
-Inspect the complete PR #125 diff, verify CI against its latest head SHA, then integrate the already-approved D-005 direction once PR #120 is resolved. Do not start worker tasks before the approval/release gates are resolved.
+Obtain independent review for PR #125. Before merging, recheck that all required CI checks succeeded for the exact latest head SHA and that GitHub reports it mergeable. Do not release workers until the coordination PR is merged. Resolve PR #120 before the roadmap/architecture reconciliation.
 
 ## Handoff/update requirements
 
