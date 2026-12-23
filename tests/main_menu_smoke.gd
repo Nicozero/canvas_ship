@@ -45,6 +45,7 @@ func _run() -> void:
 	_expect(play_mode != null and play_mode.scene_file_path == "res://scenes/play_mode.tscn", "Play opens the standalone Play scene")
 	if play_mode != null:
 		await process_frame
+		await process_frame
 		var overlay: Node = play_mode.get_node_or_null("PlaytestOverlay")
 		_expect(overlay != null and bool(overlay.get("_running")), "Play scene opens the reusable playtest overlay")
 		if overlay != null:
