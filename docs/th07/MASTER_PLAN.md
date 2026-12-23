@@ -32,7 +32,7 @@ This coordination PR does **not** silently rewrite the roadmap or architecture. 
 
 | Milestone | Scope | Depends on | Exit criteria |
 |---|---|---|---|
-| M0 — Coordination | Persistent worker docs, exclusive ownership, tracker, decision log | This PR | All seven coordination docs reviewed; workers know their boundaries and handoff rules |
+| M0 — Coordination | Persistent worker docs, exclusive ownership, tracker, decision log | This PR | All eight coordination docs reviewed; workers know their boundaries and handoff rules |
 | M1 — Product/architecture alignment | Owner-approved reconciliation of ROADMAP, ARCHITECTURE, KNOWN_ISSUES; preserve P0 | Explicit owner approval; W0 proposal | Focused docs PR merged; TH07/editor/sandbox boundaries and sequencing unambiguous |
 | M2 — Evidence gathering | W1 reference behavior matrix; W2 local asset/data inventory and minimal import proof proposal; W3 DonPachi audit/removal | W0 releases workers; W2 requires access to local source files; W3 requires complete repository reference audit | Findings are sourced; local originals remain uncommitted; all DonPachi code/assets/tests/CI references removed with tests updated |
 | M3 — Runtime contracts | Tick/frame semantics, coordinate spaces, input edges, RNG, asset/resource identity, local import/cache contract | M1 and M2 findings | W0-approved, versioned contract notes; interface owners and tests agreed |
