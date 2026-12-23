@@ -81,7 +81,12 @@ func _run_checks() -> void:
 	if wave_enemies.size() != 3:
 		_fail("opening enemy wave did not spawn three enemies")
 
-	prototype.call("debug_spawn_enemy_bullet", prototype.get("_player_position"))
+	var hit_position: Vector2 = prototype.get("_player_position")
+	prototype.call("debug_spawn_enemy_bullet", hit_position + Vector2(5.0, 0.0))
+	prototype.call("debug_resolve_collisions")
+	if int(prototype.get("_lives")) != 3:
+		_fail("point projectile outside the tiny hitbox caused damage")
+	prototype.call("debug_spawn_enemy_bullet", hit_position + Vector2(4.0, 0.0))
 	prototype.call("debug_resolve_collisions")
 	if int(prototype.get("_lives")) != 2:
 		_fail("enemy projectile did not damage the player")
