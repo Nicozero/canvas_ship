@@ -65,13 +65,13 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 ## Branch and PR
 
 - Branch: `docs/th07-multi-worker-coordination`
-- PR: pending creation
+- PR: [#125](https://github.com/Nicozero/canvas_ship/pull/125)
 - Base: `main`
 - Last verified base commit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`
 
 ## Exact next action
 
-Create the coordination PR, inspect its complete diff, verify CI against its latest head SHA, then request explicit owner approval for D-005. Do not start worker tasks before the approval/release gates are resolved.
+Inspect the complete PR #125 diff, verify CI against its latest head SHA, then request explicit owner approval for D-005. Do not start worker tasks before the approval/release gates are resolved.
 
 ## Handoff/update requirements
 
