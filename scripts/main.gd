@@ -39,6 +39,7 @@ const TOOL_ITEMS: Array = [
 	{"id": "erase", "label": "Erase"},
 	{"id": "fill", "label": "Fill"},
 	{"id": "pick", "label": "Pick"},
+	{"id": "select", "label": "Select"},
 	{"id": "line", "label": "Line"},
 	{"id": "rect", "label": "Rect"},
 	{"id": "rect_fill", "label": "Box"},
@@ -1819,7 +1820,7 @@ func _on_radial_tool_action(tool_id: String) -> void:
 		"play_pause":
 			_toggle_anim_play()
 			return
-	var valid_tools: Array = ["brush", "erase", "fill", "pick", "line", "rect", "rect_fill", "pan", "slot_move"]
+	var valid_tools: Array = ["brush", "erase", "fill", "pick", "select", "line", "rect", "rect_fill", "pan", "slot_move"]
 	if not valid_tools.has(tool_id):
 		return
 	state.active_tool = tool_id
