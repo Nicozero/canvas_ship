@@ -51,7 +51,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 - Submit and review the coordination PR; verify CI on its exact head.
 - Obtain owner approval for the roadmap reconciliation proposal.
-- Release W1–W4 assignments in dependency order.
+- Release W1/W2 research and W3 cleanup independently after coordination approval; release W4 architecture design after roadmap alignment.
 - Reconcile old W0–W8 technical workstream numbering with the new permanent W0–W4 identities.
 - Approve shared runtime/import contracts before implementation.
 
