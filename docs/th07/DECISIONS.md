@@ -1,0 +1,63 @@
+# TH07 Project Decisions
+
+This is the durable decision log. Do not erase superseded entries; append a replacement and link the earlier decision.
+
+## D-001 — TH07 is the approved runtime conversion target
+
+- **Date:** 2026-12-23
+- **Status:** Approved for planning
+- **Decision:** Target a near-complete, faithful Godot conversion of Touhou 7: Perfect Cherry Blossom, using `th07_web` as the primary behavioral/data-format reference and locally imported TH07 installation files as original data/asset reference.
+- **Evidence:** `runtime_prototype/TH07_CONVERSION_TASK.md`, merged PR #124.
+- **Rationale:** Explicit project-owner direction recorded in the repository.
+- **Constraints:** Native typed GDScript/Godot implementation; no embedding/blind port of the TypeScript engine; local copyrighted files and extracted assets stay out of Git and distributed exports.
+- **Supersedes:** The assumption that the DonPachi-feel prototype is the future game direction. It does not itself edit or supersede the current roadmap text.
+
+## D-002 — DonPachi is removed, not retained as a mode
+
+- **Date:** 2026-12-23
+- **Status:** Approved; removal not yet completed
+- **Decision:** DonPachi is not a fallback, alternate mode or parallel game. Remove all DonPachi-specific prototype code, scenes, assets, tests and CI references in a separate focused cleanup.
+- **Evidence:** `TH07_CONVERSION_TASK.md` and main commit `9541853ef6dfb3ee2ad25a77cdda599299912a92` introduced the isolated DonPachi-feel prototype.
+- **Rationale:** Keep the project direction unambiguous and prevent obsolete prototype systems from becoming accidental dependencies.
+- **Implementation status:** Pending W3 audit and PR.
+
+## D-003 — Preserve the pixel editor as a separate product
+
+- **Date:** 2026-12-23
+- **Status:** Approved
+- **Decision:** Keep the existing DANKYANZ pixel editor separate from the TH07 runtime. Do not couple editor state, UI or serialization to runtime internals without an explicit, demonstrated contract.
+- **Evidence:** `TH07_CONVERSION_TASK.md`.
+- **Rationale:** Preserve the editor's independent product value and reduce conversion risk.
+
+## D-004 — Local copyrighted TH07 source files never enter Git
+
+- **Date:** 2026-12-23
+- **Status:** Approved
+- **Decision:** Use local TH07 installation files as source/reference inputs; do not commit original files or extracted copyrighted assets and do not include them in distributed exports.
+- **Evidence:** `TH07_CONVERSION_TASK.md`.
+- **Rationale:** Keep proprietary source data local and separate from reproducible importer/runtime code.
+
+## D-005 — Roadmap reconciliation requires explicit owner approval
+
+- **Date:** 2026-12-24
+- **Status:** Pending approval of the proposed edits
+- **Decision:** Do not silently change `ROADMAP.md`, `docs/ARCHITECTURE.md` or `docs/KNOWN_ISSUES.md`. The current roadmap remains the recorded editor-first P0–P4 baseline until the owner approves a focused reconciliation proposal.
+- **Conflict:** The TH07 plan targets a near-complete TH07 conversion; the existing roadmap targets an editor-authored shmup proof and vertical slice. These scopes and acceptance criteria are not interchangeable.
+- **Required proposal:** Preserve P0 editor stabilization unless separately changed; separate editor and TH07 runtime boundaries; replace or re-sequence obsolete P2–P4 assumptions; keep editor known issues distinct from TH07 fidelity/import gaps; define release sequencing and dependencies.
+- **Rationale:** The planning direction is approved, but specific edits to the standing product roadmap have not been authorized by this coordination task.
+- **Next step:** W0 submits the reconciliation proposal to the project owner before changing those files.
+
+## D-006 — Worker numbering is scoped to the five-worker coordination system
+
+- **Date:** 2026-12-24
+- **Status:** Active
+- **Decision:** W0–W4 in `docs/th07/WORKER_0.md` through `WORKER_4.md` are the permanent coordination identities. They do not renumber the older W0–W8 technical workstreams in `runtime_prototype/TH07_CONVERSION_TASK.md`. In particular, coordination W3 is DonPachi removal and coordination W4 is architecture research; neither is the old runtime-core/player W3/W4.
+- **Rationale:** Avoid assigning two different responsibilities to the same worker number across chats.
+- **Next step:** W0 must reconcile the older task document's workstream numbering before future runtime implementation assignments.
+
+## D-007 — Research and implementation are separately gated
+
+- **Date:** 2026-12-24
+- **Status:** Active
+- **Decision:** No worker implementation task starts during coordination initialization. W1/W2 research and W3 cleanup are released individually by W0; runtime implementation begins only after roadmap alignment, evidence review and shared contracts.
+- **Rationale:** Avoid parallel code being built against unresolved product and architecture assumptions.
