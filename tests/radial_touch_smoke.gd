@@ -11,7 +11,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_watchdog = create_timer(20.0)
 	_watchdog.timeout.connect(_on_watchdog_timeout)
-	_run_checks()
+	await _run_checks()
 
 
 func _on_watchdog_timeout() -> void:
@@ -80,8 +80,8 @@ func _run_checks() -> void:
 	down.pressed = false
 	radial.call("_gui_input", down)
 
-	print("Radial smoke: palette hold")
-	# Palette swatches select on tap, but a sustained hold requests editing.
+	print("Radial smoke: palette tap and hold")
+	# A short tap selects; the actual swatch Timer fires the hold-edit signal.
 	var palette := RadialButton.new()
 	palette.position = Vector2(648, 1208)
 	host.add_child(palette)
@@ -100,10 +100,25 @@ func _run_checks() -> void:
 	var palette_actions: Array[String] = []
 	palette.color_edit_requested.connect(func(value: String) -> void: edits.append(value))
 	palette.action_triggered.connect(func(value: String) -> void: palette_actions.append(value))
-	palette.call("_on_swatch_hold_timeout", swatch_buttons[0], "#22d3ee")
-	palette.call("_on_swatch_tapped", swatch_buttons[0], "#22d3ee")
-	if edits.size() != 1 or edits[0] != "#22d3ee" or not palette_actions.is_empty():
-		push_error("Radial smoke: holding a swatch did not request editing exclusively.")
+	var tap_button: Button = swatch_buttons[0]
+	tap_button.button_down.emit()
+	tap_button.button_up.emit()
+	tap_button.pressed.emit()
+	if palette_actions.size() != 1 or palette_actions[0] != "#22d3ee" or not edits.is_empty():
+		push_error("Radial smoke: a short swatch tap did not select the color.")
+		quit(1)
+		return
+	palette.set("_fan_open", true)
+	palette.call("_rebuild_fan_buttons")
+	swatch_buttons = palette.get("_fan_buttons")
+	var hold_button: Button = swatch_buttons[1]
+	var hold_timer: Timer = hold_button.get_child(0) as Timer
+	hold_timer.wait_time = 0.01
+	hold_button.button_down.emit()
+	await hold_timer.timeout
+	palette.call("_on_swatch_tapped", hold_button, "#ff0000")
+	if edits.size() != 1 or edits[0] != "#ff0000" or palette_actions.size() != 1:
+		push_error("Radial smoke: holding a swatch did not edit without also selecting.")
 		quit(1)
 		return
 
