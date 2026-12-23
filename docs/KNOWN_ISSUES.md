@@ -29,6 +29,18 @@ This document separates known implementation gaps and uncompleted validation fro
 - Repeat the workflows with touch and mouse input.
 - Preserve existing timeline smoke coverage and add end-to-end checks where gaps remain.
 
+### KI-009 — Data-bearing profile-switch save/reload regression is missing
+
+**Status:** Open  
+**Milestone:** P0 — Editor stabilization  
+**Evidence:** `tests/test_runner.gd` covers profile switching with undo/redo, and separate tests cover persistence and asset/project round trips. The current regression suite does not combine a real data edit, switching to another profile, saving, and reloading into one end-to-end workflow.
+
+**Needed**
+- Make a data-bearing edit to one profile (for example, change a pixel in an existing cel).
+- Switch to a different profile, then save and reload the project through the normal persistence path.
+- Verify the edited pixel and its owning profile data are preserved, and that the expected active profile is restored.
+- Keep the test independent of UI timing; use the production state and persistence APIs.
+
 ### KI-003 — Animation authoring is not yet complete
 
 **Status:** Open  

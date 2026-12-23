@@ -275,7 +275,9 @@ Build these incrementally when a milestone needs them:
 | **R1 — Creation Studio + Test Ship** | Dependable editor, animation workflow, usable asset interchange, and a small playable test arena | P0–P3 |
 | **R2 — Playable DANKYANZ** | A complete short shmup experience built from editor-created assets | P4 |
 | **R3 — Creator ecosystem** | Specialized editors, reusable asset architecture, offline packages, and data-driven content mods | P5–P7 |
-| **R4 — Connected platform** | Online services and multiplayer, only if feasibility and product value are established | P9–P10 |
+| **R4 — Connected platform** | Online services plus only the multiplayer/collaboration scope from P10, and only if feasibility and product value are established | P9 and the separately approved multiplayer/collaboration portion of P10 |
+
+R4 does not make every P10 experience part of the connected-platform release. Story and Roguelite remain separate Future vision decisions and are not R4 prerequisites; collaborative editing and co-op gameplay also require independent feasibility and scope approval.
 
 A release checkpoint is not complete merely because its code exists. Required tests, representative asset round-trips, target-device validation, and documentation must pass.
 
