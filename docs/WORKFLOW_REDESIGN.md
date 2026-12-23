@@ -12,10 +12,11 @@ The redesign changes how assets are authored and assembled; it must not discard 
 
 ## Source of truth and planning boundaries
 
-- This document defines the detailed editor workflow, invariants, implementation order, and acceptance criteria.
-- `ROADMAP.md` owns the larger product phases and future gameplay/community directions.
-- `docs/CODEBASE.md` is the code-navigation guide.
-- `docs/DATA_MODEL.md` documents the current state and serialization model.
+- This document defines detailed editor workflows, invariants, implementation order, and workflow-level acceptance criteria. Its checked items describe individual workflow capabilities; they do not set P0–P10 milestone status.
+- `ROADMAP.md` is the single source of truth for all P0–P10 commitments, milestone status, and release gates.
+- `docs/ARCHITECTURE.md` records production system boundaries; `docs/KNOWN_ISSUES.md` records verified defects and outstanding validation.
+- `docs/CODEBASE.md` is the code-navigation guide and local validation-command reference.
+- `docs/DATA_MODEL.md` documents the current state and serialization model; `docs/STATE_API.md` documents public state operations; `docs/ASEPRITE_DRAWING_PIPELINE.md` records drawing/undo behavior.
 - Inspect the current source and tests before changing behavior. Update these documents when implementation changes make them inaccurate.
 - Maintain one production editor implementation. The production workspace in `scenes/main.tscn` is authoritative; experimental editor replacements must not become parallel long-lived implementations. Require a complete workflow migration and acceptance gate before any future cutover.
 
