@@ -31,7 +31,7 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). The tracked `latest_*` files there are replaceable per-run snapshots, not canonical reference fixtures; inspect before committing replacements or deleting them. |
+| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). The generated `reports/android/` directory contains replaceable per-run snapshots, not canonical reference fixtures, and is excluded from version control by `.gitignore`. |
 | scenes/main_menu.tscn | Main menu scene root. |
 | scenes/play_mode.tscn | Standalone Play destination that hosts the reusable playtest overlay. |
 | scripts/play_mode.gd | Loads the saved StudioState, opens the playtest overlay, and returns to the main menu on exit. |
