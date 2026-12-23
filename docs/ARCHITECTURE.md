@@ -188,7 +188,7 @@ Online profiles, cloud saves, sharing, and leaderboards are future vision. Colla
 ## 9. Validation strategy
 
 Use Godot 4.8 and the repository's documented CI workflow. The current CI includes:
-- Python bridge tests and GDScript lint.
+- Pinned GDScript lint.
 - Resource import and full GDScript compile check.
 - Regression tests and editor-v1 migration fixtures.
 - Canvas/radial touch, playtest, animation, timeline, performance, button visual, layout, menu, and startup smoke tests.
