@@ -139,18 +139,16 @@ func _spawn_enemy(spawn_position: Vector2, lane: int = 0) -> void:
 	})
 
 func _update_player_bullets(delta: float) -> void:
-	var height: float = get_viewport_rect().size.y
 	for index: int in range(_player_bullets.size() - 1, -1, -1):
 		var bullet: Dictionary = _player_bullets[index]
 		var position: Vector2 = bullet["position"]
-		position += (bullet["velocity"] as Vector2) * delta
+		var velocity: Vector2 = bullet["velocity"]
+		position += velocity * delta
 		if position.y < -24.0:
 			_player_bullets.remove_at(index)
 		else:
 			bullet["position"] = position
 			_player_bullets[index] = bullet
-		if height <= 0.0:
-			break
 
 func _update_enemies(delta: float) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
@@ -182,7 +180,8 @@ func _update_enemy_bullets(delta: float) -> void:
 	for index: int in range(_enemy_bullets.size() - 1, -1, -1):
 		var bullet: Dictionary = _enemy_bullets[index]
 		var position: Vector2 = bullet["position"]
-		position += (bullet["velocity"] as Vector2) * delta
+		var velocity: Vector2 = bullet["velocity"]
+		position += velocity * delta
 		if position.y > viewport_size.y + 24.0 or position.x < -24.0 or position.x > viewport_size.x + 24.0:
 			_enemy_bullets.remove_at(index)
 		else:
@@ -238,9 +237,11 @@ func _draw() -> void:
 		draw_circle(Vector2(star.x, fposmod(star.y + _elapsed * (12.0 + float(index % 4) * 5.0), viewport_size.y)), 1.0, Color(0.42, 0.66, 0.88, twinkle))
 
 	for bullet: Dictionary in _player_bullets:
-		draw_texture(player_bullet_texture, (bullet["position"] as Vector2) - Vector2(2.5, 3.5))
+		var bullet_position: Vector2 = bullet["position"]
+		draw_texture(player_bullet_texture, bullet_position - Vector2(2.5, 3.5))
 	for bullet: Dictionary in _enemy_bullets:
-		draw_texture(enemy_bullet_texture, (bullet["position"] as Vector2) - Vector2(2.0, 2.0))
+		var bullet_position: Vector2 = bullet["position"]
+		draw_texture(enemy_bullet_texture, bullet_position - Vector2(2.0, 2.0))
 	for enemy: Dictionary in _enemies:
 		var enemy_position: Vector2 = enemy["position"]
 		draw_texture(enemy_texture, enemy_position - Vector2(6.0, 5.0))
