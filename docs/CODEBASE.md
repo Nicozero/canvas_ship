@@ -4,7 +4,7 @@ This guide describes the repository as inspected in Godot 4.8. It is a code-navi
 
 ## Runtime flow
 
-The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and opens scenes/main.tscn, whose root script constructs the Asset Studio UI at runtime.
+The configured startup scene is scenes/main_menu.tscn. Its script builds the DANKYANZ menu and preloads scenes/main.tscn in the background. Selecting R&D opens the already-loaded PackedScene; the editor then initializes its canvas first and spreads frame-strip, timeline, inspector and preview construction over separate frames. The editor emits startup_completed after those views are usable, records phase durations for state loading, workspace construction and each initial view, and avoids compositing the initial canvas twice. AndroidTestReporter records both total menu-tap-to-ready duration and the phase breakdown.
 
 ```text
 project.godot
@@ -29,11 +29,12 @@ project.godot
 | Path | Responsibility |
 |---|---|
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
-| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, and the editor performance snapshot. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
+| scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
 | scenes/main_menu.tscn | Main menu scene root. |
-| scripts/main_menu.gd | Builds the DANKYANZ title screen; opens the editor or quits. |
+| scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings and loading overlays, background-preloads the editor scene, and reports menu-tap-to-ready timing. |
+| scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Its initial full view sync waits two process frames for nested Containers to settle. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
+| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Initial synchronization is staged across frames: canvas first, then frame strip, timeline, inspector and preview. Emits startup_completed with menu-tap-to-ready duration. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -44,8 +45,7 @@ project.godot
 | scripts/ui/timeline_view.gd | Layer-by-frame timeline controls, cel/component indicators, in-place pixel-status refresh, selection styling, and timeline scrolling. |
 | scripts/ui/frame_strip_view.gd | Animation frame strip controls, selection/shared-exposure styling, thumbnail caching, and horizontal scrolling. |
 | scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
-| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |
-| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
+| scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
 | scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
@@ -63,8 +63,7 @@ project.godot
 | tools/colab_graphics_test.ipynb | Google Colab workflow for Godot 4.8 regression checks and Xvfb/Mesa scene captures. |
 | docs/COLAB_GRAPHICS_TESTING.md | Colab setup, visual capture workflow, and rendering limitations. |
 | docs/ANDROID_DEVICE_TESTING.md | Termux/Godot Android workflow, automatic device-run diagnostics, screenshots, and report limitations. |
-| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |
-| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
+| docs/STATE_API.md | Method-level reference for StudioState ownership, cel operations, mounted components, rendering, undo/redo, serialization, and persistence. |\n| docs/ASEPRITE_DRAWING_PIPELINE.md | Aseprite source-reference map and the corresponding Dankyanz gesture, sparse-undo, dirty-view invalidation, and rendering architecture. |
 | docs/WORKFLOW_REDESIGN.md | Target editor workflow and acceptance criteria. |
 | ROADMAP.md | Proposed product direction and sequencing. |
 
@@ -72,7 +71,7 @@ project.godot
 
 ### Main menu
 
-scripts/main_menu.gd builds its UI using ThemeFactory. The Open Asset Studio action changes to scenes/main.tscn. Quit exits the application.
+scripts/main_menu.gd builds its UI using ThemeFactory over the independent `TitleMenuBackdrop` drawing control. The R&D / Asset Editor action changes to scenes/main.tscn. Play remains a Coming Soon placeholder until a separate player-facing game scene exists. Settings currently toggles runtime-only starfield and ship-follow behavior; Quit exits the application. See `docs/TITLE_MENU_PROTOTYPE.md`.
 
 ### Editor orchestrator
 
