@@ -53,9 +53,9 @@ func _ready() -> void:
 		var x: float = float((index * 97 + 31) % maxi(1, int(viewport_size.x)))
 		var y: float = float((index * 193 + 17) % maxi(1, int(viewport_size.y)))
 		_stars.append(Vector2(x, y))
-	set_process(true)
+	set_physics_process(true)
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if _game_over:
 		queue_redraw()
 		return
