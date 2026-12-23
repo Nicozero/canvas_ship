@@ -29,17 +29,13 @@ This document separates known implementation gaps and uncompleted validation fro
 - Repeat the workflows with touch and mouse input.
 - Preserve existing timeline smoke coverage and add end-to-end checks where gaps remain.
 
-### KI-009 — Data-bearing profile-switch save/reload regression is missing
+### KI-009 — Data-bearing profile-switch save/reload regression
 
-**Status:** Open  
+**Status:** Closed  
 **Milestone:** P0 — Editor stabilization  
-**Evidence:** `tests/test_runner.gd` covers profile switching with undo/redo, and separate tests cover persistence and asset/project round trips. The current regression suite does not combine a real data edit, switching to another profile, saving, and reloading into one end-to-end workflow.
+**Evidence:** `tests/test_runner.gd::test_profile_switch_preserves_pixel_after_save_reload` writes a pixel into the Ship profile, switches to Bullet, saves through `ProjectPersistence`, reloads into a fresh `StudioState`, and verifies both the active profile and original Ship pixel. The test passed in GitHub Actions run 1817 (Godot 4.8 lint, import, compile, regression, and smoke job).
 
-**Needed**
-- Make a data-bearing edit to one profile (for example, change a pixel in an existing cel).
-- Switch to a different profile, then save and reload the project through the normal persistence path.
-- Verify the edited pixel and its owning profile data are preserved, and that the expected active profile is restored.
-- Keep the test independent of UI timing; use the production state and persistence APIs.
+The test is UI-independent and uses the production state and persistence services. Physical Android/desktop acceptance remains tracked separately under KI-001.
 
 ### KI-003 — Animation authoring is not yet complete
 
