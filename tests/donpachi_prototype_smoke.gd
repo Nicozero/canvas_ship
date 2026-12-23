@@ -18,6 +18,9 @@ func _run_checks() -> void:
 		return
 	root.add_child(prototype)
 	await process_frame
+	prototype.set("_shot_cooldown", 10.0)
+	prototype.set("_wave_cooldown", 10.0)
+	prototype.set("_player_bullets", [])
 	if prototype.get("player_texture") == null or prototype.get("enemy_texture") == null:
 		_fail("placeholder visual slots did not receive generated textures")
 	if prototype.get("player_bullet_texture") == null or prototype.get("enemy_bullet_texture") == null:
@@ -38,6 +41,10 @@ func _run_checks() -> void:
 		var velocity: Vector2 = bullet["velocity"]
 		if velocity.y >= 0.0:
 			_fail("player projectile is not traveling upward")
+		var expected_muzzle: Vector2 = player_position + prototype.get("player_muzzle_offset")
+		var actual_muzzle: Vector2 = bullet["position"]
+		if actual_muzzle.distance_to(expected_muzzle) > 0.01:
+			_fail("player projectile did not use the configured muzzle offset")
 
 	prototype.call("debug_spawn_enemy", Vector2(240.0, 240.0))
 	prototype.call("debug_fire_player_weapon")
@@ -68,6 +75,11 @@ func _run_checks() -> void:
 				_fail("second projectile did not defeat the enemy")
 			if int(prototype.get("_score")) != 100:
 				_fail("enemy defeat did not award score")
+
+	prototype.call("_spawn_wave")
+	var wave_enemies: Array = prototype.get("_enemies")
+	if wave_enemies.size() != 3:
+		_fail("opening enemy wave did not spawn three enemies")
 
 	prototype.call("debug_spawn_enemy_bullet", prototype.get("_player_position"))
 	prototype.call("debug_resolve_collisions")
