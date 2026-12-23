@@ -1,6 +1,7 @@
 """Unit tests for the GitHub task payload allowlist and safe Git operations."""
 import importlib.util
 import unittest
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -44,7 +45,14 @@ class ParseCommandTests(unittest.TestCase):
 
 class GitCommandTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.config = {"project_path": "/tmp/canvas_ship"}
+        self._project_dir = tempfile.TemporaryDirectory()
+        self.project = Path(self._project_dir.name)
+        (self.project / ".git").mkdir()
+        (self.project / "project.godot").write_text("", encoding="utf-8")
+        self.config = {"project_path": str(self.project)}
+
+    def tearDown(self) -> None:
+        self._project_dir.cleanup()
 
     @patch.object(bridge, "run_process")
     def test_git_log_uses_fixed_arguments(self, run_process: unittest.mock.Mock) -> None:
