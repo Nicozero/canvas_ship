@@ -55,6 +55,18 @@ func _run_checks() -> void:
 		enemies = prototype.get("_enemies")
 		if int(enemies[0].get("hp", 0)) != 1:
 			_fail("first projectile did not damage an enemy")
+		else:
+			prototype.call("debug_fire_player_weapon")
+			player_bullets = prototype.get("_player_bullets")
+			var finishing_shot: Dictionary = player_bullets[player_bullets.size() - 1]
+			finishing_shot["position"] = enemies[0]["position"]
+			player_bullets[player_bullets.size() - 1] = finishing_shot
+			prototype.set("_player_bullets", player_bullets)
+			prototype.call("debug_resolve_collisions")
+			if not (prototype.get("_enemies") as Array).is_empty():
+				_fail("second projectile did not defeat the enemy")
+			if int(prototype.get("_score")) != 100:
+				_fail("enemy defeat did not award score")
 
 	prototype.call("debug_spawn_enemy_bullet", prototype.get("_player_position"))
 	prototype.call("debug_resolve_collisions")
