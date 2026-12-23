@@ -33,7 +33,7 @@ This document separates known implementation gaps and uncompleted validation fro
 
 **Status:** Closed  
 **Milestone:** P0 — Editor stabilization  
-**Evidence:** `tests/test_runner.gd::test_profile_switch_preserves_pixel_after_save_reload` writes a pixel into the Ship profile, switches to Bullet, saves through `ProjectPersistence`, reloads into a fresh `StudioState`, and verifies both the active profile and original Ship pixel. The test passed in GitHub Actions run 1817 (Godot 4.8 lint, import, compile, regression, and smoke job).
+**Evidence:** `tests/test_runner.gd::test_profile_switch_preserves_pixel_after_save_reload` writes a pixel into the Ship profile, switches to Bullet, saves through `ProjectPersistence`, reloads into a fresh `StudioState`, and verifies both the active profile and original Ship pixel. The test passed in GitHub Actions run 1819 (Godot 4.8 lint, import, compile, regression, and smoke job).
 
 The test is UI-independent and uses the production state and persistence services. Physical Android/desktop acceptance remains tracked separately under KI-001.
 
