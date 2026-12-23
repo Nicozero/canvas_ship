@@ -3,7 +3,7 @@
 **Coordinator:** W0  
 **Last verified repository commit:** `0e12e6be69d83a3200574ad3c939a48e32f0b474`  
 **Tracking branch:** `docs/th07-multi-worker-coordination`  
-**Coordination PR:** Pending creation  
+**Coordination PR:** [#125](https://github.com/Nicozero/canvas_ship/pull/125)  
 **Last reconciled:** 2026-12-24
 
 Statuses: **Not started** = assigned but no work authorized/performed; **In progress** = active on an approved branch; **Blocked** = cannot proceed; **Review** = PR awaiting review/CI; **Done** = acceptance criteria verified and merged.
@@ -21,7 +21,7 @@ Statuses: **Not started** = assigned but no work authorized/performed; **In prog
 
 | Worker | Assignment | Status | Branch / PR | Dependencies / blockers | Last verified commit | Next action |
 |---|---|---|---|---|---|---|
-| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | In progress | `docs/th07-multi-worker-coordination` / pending | Owner approval required before roadmap/architecture product-direction edits | `0e12e6be69d83a3200574ad3c939a48e32f0b474` | Complete and submit this coordination PR; request explicit approval for roadmap reconciliation |
+| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | In progress | `docs/th07-multi-worker-coordination` / #125 | Owner approval required before roadmap/architecture product-direction edits | `0e12e6be69d83a3200574ad3c939a48e32f0b474` | Review PR #125 and verify exact-head CI; request explicit approval for roadmap reconciliation |
 | W1 | TH07 gameplay behavior research and fidelity matrix | Not started | None | W0 release; use `th07_web` as evidence, distinguish behavior requiring original-game confirmation | `0e12e6be69d83a3200574ad3c939a48e32f0b474` | Await W0 start authorization; then audit reference structure and record sourced findings under `runtime_prototype/th07/reference_notes/` |
 | W2 | Local TH07 asset/data discovery and import research | Blocked | None | W0 release and approved import interface; local source installation path/access must be confirmed | `0e12e6be69d83a3200574ad3c939a48e32f0b474` | Await W0 authorization and local source access; inventory formats and propose a non-committing parser proof |
 | W3 | Complete DonPachi-specific removal | Not started | None | W0 release; audit all references before deletion; CI workflow edit requires W0 approval | `0e12e6be69d83a3200574ad3c939a48e32f0b474` | Await W0 release; enumerate and remove only DonPachi-specific paths/references in a focused PR |
