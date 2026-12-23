@@ -20,13 +20,13 @@ The approved planning direction recorded in [TH07_CONVERSION_TASK.md](../../runt
 
 The current `ROADMAP.md` remains editor-first: active P0–P4, including a small editor-authored runtime proof and playable vertical slice. `docs/ARCHITECTURE.md` likewise describes the sandbox and P2/P4 direction. The TH07 task instead targets a near-complete conversion. These are materially different product plans.
 
-This coordination PR does **not** silently rewrite the roadmap or architecture. W0 must obtain explicit owner approval for a proposed reconciliation before editing those project-level documents. Until then:
-- Existing P0 editor stabilization commitments remain active; no P0 work is displaced by implication.
+This coordination PR does **not** silently rewrite the roadmap or architecture. The project owner approved W0's recommended reconciliation direction on 2026-12-24; implementation of that direction remains a separate, focused documentation PR after overlapping PR #120 is resolved. Until the reconciliation PR is merged:
+- Existing P0 editor stabilization and P1 animation workflow commitments remain active; neither is displaced.
 - No broad TH07 gameplay implementation begins.
-- Worker research assignments remain not started until W0 releases them.
-- The existing sandbox remains a separate boundary.
-- The eventual roadmap must distinguish the editor product from the TH07 runtime, define the sequencing/dependency between them, and replace obsolete P2–P4 assumptions only after approval.
-- `KNOWN_ISSUES.md` must continue to track editor defects separately from TH07 conversion gaps.
+- Worker research/cleanup assignments remain not started until W0 releases them after coordination PR #125 is merged.
+- The existing PlaytestOverlay sandbox remains a separate boundary and is not converted into the TH07 runtime.
+- The roadmap reconciliation will replace the old P2–P4 runtime proof/vertical-slice direction with a separately gated TH07 conversion program, while retaining editor P0/P1 and separating editor validation issues from TH07 conversion gaps.
+- Story, Roguelite, online, co-op and mod scripting remain future-vision/separate-decision topics.
 
 ## 3. Milestones and dependencies
 
