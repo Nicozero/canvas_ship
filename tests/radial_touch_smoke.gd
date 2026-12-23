@@ -110,10 +110,9 @@ func _initialize() -> void:
 				quit(1)
 				return
 
-	radial.queue_free()
-	palette.queue_free()
-	layout.queue_free()
-	host.queue_free()
-	await process_frame
+	# These controls are test-owned. Free their parent branches immediately so
+	# the runner does not depend on a final frame just to finish cleanup.
+	layout.free()
+	host.free()
 	print("Radial touch smoke: 0 failed")
 	quit(0)
