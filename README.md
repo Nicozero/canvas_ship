@@ -1,217 +1,200 @@
-# DANKYANZ — Shmup Asset Studio (Godot 4.8)
+# DANKYANZ
 
-Modular, Android-first pixel art editor for shoot-'em-up assets built directly in **Godot 4.8** (`GL Compatibility` renderer).
+**Android-first pixel-art and animation studio for shoot-'em-up (shmup) assets**, built with **Godot 4.8**, GDScript, and the GL Compatibility renderer.
 
-## Code documentation
+DANKYANZ combines a touch-oriented pixel editor with reusable shmup components and an assembled-ship preview. The project also includes a playtest sandbox for checking authored assets. The production editor is the existing Asset Studio; the retired Editor V2 is not an active implementation.
 
-- [Codebase Guide](docs/CODEBASE.md) — runtime flow, module ownership, project structure and test commands.
-- [Data Model Reference](docs/DATA_MODEL.md) — asset, layer/frame/cel, sharing, component-instance and persistence concepts.
-- [Baseline Audit](docs/development/BASELINE_AUDIT.md) — verified repository state, UI/input findings, and validation boundaries.
-- [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) — Godot 4.8 Colab validation, software-rendered captures, and screenshot review workflow.
-- [Editor V2 Retirement](docs/archive/EDITOR_V2_RETIREMENT.md) — rationale for keeping one production editor.
+> **Development status:** P0 editor stabilization and P1 animation workflow are active. P2 runtime proof, P3 asset interchange, and P4 playable vertical slice are also active roadmap commitments, but are not complete. See [ROADMAP.md](ROADMAP.md) and [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) for current status and outstanding validation.
 
-## Project planning
+## Contents
 
-The product direction and proposed development phases are documented in [ROADMAP.md](ROADMAP.md). The active editor workflow and staged redesign are specified in [docs/WORKFLOW_REDESIGN.md](docs/WORKFLOW_REDESIGN.md). The roadmap records candidate future features; it does not imply that deferred gameplay, online, or community systems are currently implemented.
+- [Product overview](#product-overview)
+- [Current capabilities](#current-capabilities)
+- [Getting started](#getting-started)
+- [Validation](#validation)
+- [Builds](#builds)
+- [Project structure](#project-structure)
+- [Project documentation](#project-documentation)
+- [Development direction](#development-direction)
 
-## Editor redesign
+## Product overview
 
-The workflow specification records the inspected baseline, target timeline/cel behavior, integrated component editing, preserved shmup features, and deferred gameplay ideas.
+The editor is designed around a familiar pixel-animation workflow:
 
-## How to Open in Godot 4.8
-1. Download the repository ZIP from GitHub and extract it, or clone the repository.
-2. Open **Godot 4.8** -> choose **Import** -> select this project's `project.godot`.
-3. Let Godot import the project and generate its local `.godot/` cache, then press **Play (▶)** to launch.
+- A pixel canvas for drawing and editing.
+- Persistent layers and a layer-by-frame timeline.
+- Frames, cel exposures, and reusable cel content with explicit sharing.
+- An inspector and reusable asset libraries.
+- Mounted shmup components and an assembled-ship preview.
+- Animation playback and onion-skin tools.
 
-## Google Colab Graphics Testing
+The project targets Android portrait first while retaining desktop and landscape support. The configured startup scene is the main menu. Its destinations are **Play**, **R&D** (the Asset Studio), and **Settings**.
 
-Open [`tools/colab_graphics_test.ipynb`](tools/colab_graphics_test.ipynb) in Google Colab to run the automated checks and capture scene screenshots for visual review. See [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) for setup and limitations.
+The standalone Play destination opens the playtest sandbox using saved project data. It is a development and asset-validation tool—not yet the production game runtime or a general stage-data system.
 
-## Run Validation (Godot 4.8)
+## Current capabilities
 
-Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
+The following are present in the current codebase; their presence does not mean every workflow has completed physical-device acceptance.
 
-Install and run the pinned static GDScript linter:
+### Editor and animation
+
+- Pixel drawing tools, selection masks, zoom and pan.
+- Generic layers with visibility, locking, opacity, and blend modes.
+- Layer-by-frame timeline with stable cel-content IDs.
+- Shared cels, Make Unique, and reference-aware cel cleanup.
+- Frame and layer operations with undo/redo.
+- Loop, Once, and Ping-Pong playback; onion skin and frame sequence operations.
+- Mounted-component editing, instance transforms, overrides, and Follow/Hold/Reverse animation mapping.
+
+### Shmup asset workflow
+
+- Reusable ship, gun, bullet, thruster, accessory, and effect assets.
+- Gun-to-bullet references.
+- Ship assembly preview and reusable templates.
+- Project/asset JSON import and export.
+- PNG and horizontal spritesheet export.
+
+### Mobile interaction and testing
+
+- Portrait and landscape responsive layouts.
+- Touch-oriented radial tools and palette controls.
+- Optional accelerometer steering in the playtest sandbox, with neutral calibration and touch/keyboard alternatives.
+- Main-menu and standalone Play flows.
+- AndroidTestReporter diagnostics for startup, scene captures, logs, frame-time metrics, and UI/performance snapshots.
+
+See the [Codebase Guide](docs/CODEBASE.md) for the inspected implementation map and [Editor Workflow Redesign](docs/WORKFLOW_REDESIGN.md) for detailed interaction requirements and remaining workflow work.
+
+## Getting started
+
+### Requirements
+
+- Godot **4.8** (standard build; .NET is not required).
+- Git, if cloning the repository.
+- Python 3.13 and `gdtoolkit==4.8.0` only when running the repository's GDScript linter.
+
+### Open the project
+
+1. Clone the repository or download and extract its ZIP.
+2. Open Godot 4.8 and import the folder containing `project.godot`.
+3. Wait for the initial resource import to finish.
+4. Run the project. The main menu is the configured startup scene.
+
+For a Git checkout:
+
+```sh
+git clone https://github.com/Nicozero/canvas_ship.git
+cd canvas_ship
+```
+
+## Validation
+
+Run commands from the repository root. On a fresh checkout, import resources before running scripts.
+
+### GDScript lint
 
 ```sh
 python -m pip install gdtoolkit==4.8.0
 gdlint scripts tests
 ```
 
+### Core Godot checks
+
 ```sh
 godot --headless --path . --import
 godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
 godot --headless --path . --script res://tests/test_runner.gd
-godot --headless --path . --script res://tests/touch_smoke.gd
-godot --headless --path . --script res://tests/radial_touch_smoke.gd
-godot --headless --path . --script res://tests/playtest_smoke.gd
-godot --headless --path . --script res://tests/timeline_smoke.gd
-godot --headless --path . --quit-after 300
 ```
 
-GitHub Actions runs production-editor regression, persistence, export, timeline, input, rendering, animation, layout, menu, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
+The CI workflow also runs focused smoke tests for editor fixtures and legacy migration, touch and radial gestures, Playtest, animation playback, timeline workflows, performance and button diagnostics, rendered button visuals, responsive layout, title/main-menu navigation, and main-scene startup. It additionally exports and verifies the Android debug APK and Linux desktop build. The exact CI commands are maintained in [godot-ci.yml](.github/workflows/godot-ci.yml).
 
-## Android Debug Build
+Headless CI is not a substitute for physical Android and desktop acceptance. In particular, real touch behavior, scrolling, orientation changes, accelerometer behavior, safe areas, APK installation, and sustained device performance require hardware testing.
 
-The **Android Debug** export preset targets ARM64 and uses the provisional package ID **com.nicozero.dankyanz**. CI installs Godot 4.8 export templates and the Android SDK, exports a debug-signed APK, verifies the package/signature/ARM64 payload, and uploads the APK as the **dankyanz-android-debug** workflow artifact. This is a debug build, not a release-signed store artifact.
+### Google Colab visual testing
 
-With Godot 4.8, matching export templates, Java 17, and Android SDK packages installed:
+The repository includes [tools/colab_graphics_test.ipynb](tools/colab_graphics_test.ipynb) for Godot 4.8 validation and software-rendered scene captures. Follow [the Colab Graphics Testing guide](docs/COLAB_GRAPHICS_TESTING.md) for setup, output, and limitations. Colab/Mesa captures are visual aids, not proof of Android GPU or touch behavior.
 
-~~~sh
+## Builds
+
+### Android debug APK
+
+The **Android Debug** export preset targets ARM64 and uses the provisional package ID `com.nicozero.dankyanz`. CI creates a debug-signed APK, verifies its package/signature/ARM64 payload, and uploads it as the `dankyanz-android-debug` artifact.
+
+With Godot 4.8, matching export templates, Java 17, and the Android SDK configured:
+
+```sh
 mkdir -p build/android
 godot --headless --editor --path . --quit
 godot --headless --path . --export-debug "Android Debug" build/android/dankyanz-debug.apk
-~~~
+```
 
-See [the device acceptance matrix](docs/development/ANDROID_DEVICE_QA.md) before treating an APK as release-ready. Headless export does not validate physical touch, sensors, safe areas, or frame pacing.
+This is a debug build, not a store-release-signed APK. Use the [Android and Desktop Device QA Matrix](docs/development/ANDROID_DEVICE_QA.md) before treating a build as release-ready.
 
-## Linux Desktop Build
+### Linux desktop
 
-The **Linux/X11** preset exports an x86_64 release executable with the project resources embedded. CI smoke-tests the exported executable headlessly, packages it as a ZIP, and uploads the **dankyanz-linux-x86_64** artifact. This archive targets 64-bit desktop Linux and is separate from the Android APK.
+The **Linux/X11** preset exports an x86_64 release executable. CI smoke-tests it and uploads a ZIP artifact named `dankyanz-linux-x86_64`.
 
-~~~sh
+```sh
 mkdir -p build/desktop
 godot --headless --editor --path . --quit
 godot --headless --path . --export-release "Linux/X11" build/desktop/dankyanz-linux-x86_64
 chmod +x build/desktop/dankyanz-linux-x86_64
 (cd build/desktop && zip -j dankyanz-linux-x86_64.zip dankyanz-linux-x86_64)
-~~~
-
-## Run Validation (Godot 4.8)
-
-Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
-
-Install and run the pinned static GDScript linter:
-
-```sh
-python -m pip install gdtoolkit==4.8.0
-gdlint scripts editor_v2 tests
 ```
 
-```sh
-godot --headless --path . --import
-godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
-godot --headless --path . --script res://tests/test_runner.gd
-godot --headless --path . --script res://tests/touch_smoke.gd
-godot --headless --path . --script res://tests/radial_touch_smoke.gd
-godot --headless --path . --script res://tests/playtest_smoke.gd
-godot --headless --path . --script res://tests/timeline_smoke.gd
-godot --headless --path . --quit-after 300
-```
-
-GitHub Actions also runs the Editor v2 model, domain, repository, workspace, persistence, export, timeline, input, rendering, animation, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
-
-## Android Debug Build
-
-The **Android Debug** export preset targets ARM64 and uses the provisional package ID **com.nicozero.dankyanz**. CI installs Godot 4.8 export templates and the Android SDK, exports a debug-signed APK, verifies the package/signature/ARM64 payload, and uploads the APK as the **dankyanz-android-debug** workflow artifact. This is a debug build, not a release-signed store artifact.
-
-With Godot 4.8, matching export templates, Java 17, and Android SDK packages installed:
-
-~~~sh
-mkdir -p build/android
-godot --headless --editor --path . --quit
-godot --headless --path . --export-debug "Android Debug" build/android/dankyanz-debug.apk
-~~~
-
-See [the device acceptance matrix](docs/development/ANDROID_DEVICE_QA.md) before treating an APK as release-ready. Headless export does not validate physical touch, sensors, safe areas, or frame pacing.
-
-## Project Structure
+## Project structure
 
 ```text
 canvas_ship/
 ├── project.godot
+├── export_presets.cfg
 ├── scenes/
-│   ├── main_menu.tscn       # Configured startup scene
-│   └── main.tscn            # Asset Studio scene
+│   ├── main_menu.tscn
+│   ├── main.tscn
+│   └── play_mode.tscn
 ├── scripts/
-│   ├── main_menu.gd         # DANKYANZ title screen
-│   ├── main.gd              # Current editor composition root and action routing
-│   ├── core/                # State, persistence, migration, rendering, cels, presets, theme
-│   └── ui/                  # Canvas, timeline, inspector, frame strip, dialogs and playtest
-├── tests/                   # Regression, domain, workspace and interaction smoke suites
-├── .agents/skills/          # Project-specific Godot implementation and testing guidance
-├── .github/workflows/       # Godot 4.8 CI validation
-└── docs/                    # Architecture, workflow, data model and audit documentation
+│   ├── core/                 # State, persistence, migration, rendering and diagnostics
+│   ├── ui/                   # Canvas, timeline, inspector, menus and playtest UI
+│   ├── main.gd               # Asset Studio composition root
+│   ├── main_menu.gd          # Main menu and destination flow
+│   └── play_mode.gd          # Standalone Play sandbox entry
+├── tests/                    # Regression, smoke and rendered-UI tests
+├── tools/                    # Colab graphics testing notebook
+├── .agents/skills/           # Project-specific Godot implementation guidance
+├── .github/workflows/        # Godot 4.8 CI and export checks
+├── docs/                     # Architecture, workflow, data model and QA guides
+└── ROADMAP.md
 ```
 
-The configured startup scene is `scenes/main_menu.tscn`, which opens the production Asset Studio at `scenes/main.tscn`. Editor V2 is retired; its design history is preserved in `docs/archive/EDITOR_V2_RETIREMENT.md`.
+The primary editor entry point is `scenes/main.tscn`, composed by `scripts/main.gd`. The canonical editor state is owned by `scripts/core/state.gd`. The main menu is `scenes/main_menu.tscn`; standalone Play uses `scenes/play_mode.tscn` and the playtest overlay.
 
-## Key Features Included
-- **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
-- **Generic Reorderable Layers** (`Layer 1`, `Layer 2`, …), visibility, duplicate, merge down, flip H/V, 1px shift D-pad, delete (2-tap confirm)
-- **Real Frame-by-Frame Animation** (numbered frame thumbnails), layer-by-frame timeline, shared cels, explicit Share target, and Make Unique, Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
-- **Unified Slots** (`Thruster`, `Gun`, `Accessory`) — single-tap buttons open the library directly
-- **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
-- **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts
-- **5 Animated Premade Ship Templates** + save custom templates
-- **Hold-to-Show Button Descriptions** (`450ms` long-press)
-- **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
-- **Export/Import** — project and asset JSON, PNG and horizontal Spritesheet PNG exports to `user://exports/`, plus clipboard copy/paste
+## Project documentation
 
-## Project Structure
+| Document | Purpose |
+|---|---|
+| [ROADMAP.md](ROADMAP.md) | Product phases P0–P10, commitment levels, status, and completion criteria. |
+| [Known Issues](docs/KNOWN_ISSUES.md) | Verified outstanding defects and validation gaps. |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime/editor boundaries, ownership, data and serialization constraints. |
+| [Codebase Guide](docs/CODEBASE.md) | Runtime flow, source map, and test navigation. |
+| [Editor Workflow Redesign](docs/WORKFLOW_REDESIGN.md) | Editor interaction model, invariants, and remaining workflow work. |
+| [Data Model Reference](docs/DATA_MODEL.md) | Layers, frames, cels, assets, IDs, and persistence concepts. |
+| [State API](docs/STATE_API.md) | Public state operations and usage guidance. |
+| [Android Device Testing](docs/ANDROID_DEVICE_TESTING.md) | Android test reporting and manual device workflow. |
+| [Device QA Matrix](docs/development/ANDROID_DEVICE_QA.md) | Physical Android and desktop acceptance checklist. |
+| [Colab Graphics Testing](docs/COLAB_GRAPHICS_TESTING.md) | Automated validation and software-rendered capture workflow. |
+| [Aseprite Drawing Pipeline](docs/ASEPRITE_DRAWING_PIPELINE.md) | Drawing, undo, and rendering pipeline notes. |
+| [Pixel Selection](docs/PIXEL_SELECTION.md) | Pixel-selection behavior and implementation notes. |
+| [Editor V2 Retirement Record](docs/archive/EDITOR_V2_RETIREMENT.md) | Historical rationale; Editor V2 is retired, not a parallel production editor. |
 
-```text
-canvas_ship/
-├── project.godot
-├── scenes/
-│   ├── main_menu.tscn       # Configured startup scene
-│   └── main.tscn            # Asset Studio scene
-├── scripts/
-│   ├── main_menu.gd         # DANKYANZ title screen
-│   ├── main.gd              # Current editor composition root and action routing
-│   ├── core/                # State, persistence, migration, rendering, cels, presets, theme
-│   └── ui/                  # Canvas, timeline, inspector, frame strip, dialogs and playtest
-├── editor_v2/               # Parallel editor rebuild; not yet the production cutover
-├── tests/                   # Regression, domain, workspace and interaction smoke suites
-├── .agents/skills/          # Project-specific Godot implementation and testing guidance
-├── .github/workflows/       # Godot 4.8 CI validation
-└── docs/                    # Architecture, workflow, data model and audit documentation
-```
+## Development direction
 
-The configured startup scene is `scenes/main_menu.tscn`, which opens the current Asset Studio at `scenes/main.tscn`. Editor v2 is intentionally developed in parallel until the migration plan's acceptance gates pass; do not delete or redirect the current editor before that cutover is verified.
+The current roadmap keeps editor stabilization and animation workflow work at the front of development, while validating a small saved-asset runtime alongside them. Asset interchange and a playable vertical slice follow. Modular editors, creator/community features, online systems, and multiplayer remain gated future work.
 
-## Key Features Included
-- **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
-- **Generic Reorderable Layers** (`Layer 1`, `Layer 2`, …), visibility, duplicate, merge down, flip H/V, 1px shift D-pad, delete (2-tap confirm)
-- **Real Frame-by-Frame Animation** (numbered frame thumbnails), layer-by-frame timeline, shared cels, explicit Share target, and Make Unique, Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
-- **Unified Slots** (`Thruster`, `Gun`, `Accessory`) — single-tap buttons open the library directly
-- **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
-- **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts
-- **5 Animated Premade Ship Templates** + save custom templates
-- **Hold-to-Show Button Descriptions** (`450ms` long-press)
-- **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
-- **Export/Import** — project and asset JSON, PNG and horizontal Spritesheet PNG exports to `user://exports/`, plus clipboard copy/paste
+The guiding constraints are:
 
-## Project Structure
+- Maintain one production editor.
+- Build the editor and runtime in small, evidence-based slices.
+- Preserve user work across undo/redo, save/load, migration, and import/export.
+- Prefer offline file-based workflows before online services.
+- Do not treat sandbox features or headless test success as completion of production runtime or device acceptance.
 
-```text
-canvas_ship/
-├── project.godot
-├── scenes/
-│   ├── main_menu.tscn       # Configured startup scene
-│   └── main.tscn            # Asset Studio scene
-├── scripts/
-│   ├── main_menu.gd         # DANKYANZ title screen
-│   ├── main.gd              # Current editor composition root and action routing
-│   ├── core/                # State, persistence, migration, rendering, cels, presets, theme
-│   └── ui/                  # Canvas, timeline, inspector, frame strip, dialogs and playtest
-├── editor_v2/               # Parallel editor rebuild; not yet the production cutover
-├── tests/                   # Regression, domain, workspace and interaction smoke suites
-├── .agents/skills/          # Project-specific Godot implementation and testing guidance
-├── .github/workflows/       # Godot 4.8 CI validation
-└── docs/                    # Architecture, workflow, data model and audit documentation
-```
-
-The configured startup scene is `scenes/main_menu.tscn`, which opens the current Asset Studio at `scenes/main.tscn`. Editor v2 is intentionally developed in parallel until the migration plan's acceptance gates pass; do not delete or redirect the current editor before that cutover is verified.
-
-## Key Features Included
-- **Portrait & Landscape Android Layouts** (`Auto / Port / Land` override in Top Bar `⋯`)
-- **Generic Reorderable Layers** (`Layer 1`, `Layer 2`, …), visibility, duplicate, merge down, flip H/V, 1px shift D-pad, delete (2-tap confirm)
-- **Real Frame-by-Frame Animation** (numbered frame thumbnails), layer-by-frame timeline, shared cels, explicit Share target, and Make Unique, Play/Pause, FPS stepper (`1–24`), Onion Skin, Duplicate, Copy/Paste, Reorder
-- **Unified Slots** (`Thruster`, `Gun`, `Accessory`) — single-tap buttons open the library directly
-- **Bullet-to-Gun Linking** — every Gun links to a Bullet sprite (plus optional per-placed-gun override in the Slots tab)
-- **Floating Radial Tools & Palette Corner Buttons** — tap to open curved arc fan, press & swipe for 4 editable directional shortcuts
-- **5 Animated Premade Ship Templates** + save custom templates
-- **Hold-to-Show Button Descriptions** (`450ms` long-press)
-- **Playtest Mode** (`Waves` / `Dummies` / `Free Fly`, `Auto-Fire`, `∞ HP`, `Scale`, `BG Speed`, `Hitboxes`)
-- **Export/Import** — project and asset JSON, PNG and horizontal Spritesheet PNG exports to `user://exports/`, plus clipboard copy/paste
+For milestone status and acceptance criteria, use [ROADMAP.md](ROADMAP.md) as the source of truth.
