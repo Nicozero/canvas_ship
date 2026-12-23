@@ -31,27 +31,7 @@ Open [`tools/colab_graphics_test.ipynb`](tools/colab_graphics_test.ipynb) in Goo
 
 ## Run Validation (Godot 4.8)
 
-Run these commands from the repository root. Import first on a fresh checkout so Godot registers global script classes.
-
-Install and run the pinned static GDScript linter:
-
-```sh
-python -m pip install gdtoolkit==4.8.0
-gdlint scripts tests
-```
-
-```sh
-godot --headless --path . --import
-godot --headless --path . --script res://.agents/skills/godot-gdscript/assets/check_scripts_compile.gd
-godot --headless --path . --script res://tests/test_runner.gd
-godot --headless --path . --script res://tests/touch_smoke.gd
-godot --headless --path . --script res://tests/radial_touch_smoke.gd
-godot --headless --path . --script res://tests/playtest_smoke.gd
-godot --headless --path . --script res://tests/timeline_smoke.gd
-godot --headless --path . --quit-after 300
-```
-
-GitHub Actions runs production-editor regression, persistence, export, timeline, input, rendering, animation, layout, menu, and inspector smoke suites. The workflow is the authoritative list of automated checks. Headless validation does not replace physical Android sensor, touch, APK-install, or desktop acceptance testing.
+The complete local lint, import, compile, regression, and smoke-test sequence is maintained in the [Codebase Guide](docs/CODEBASE.md#validation) alongside the GitHub Actions coverage. The rendered button-visual check requires Xvfb/Mesa; CI also builds the Android debug APK and Linux desktop archive. Automated checks do not replace physical Android and desktop acceptance.
 
 ## Android Debug Build
 
