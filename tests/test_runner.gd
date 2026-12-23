@@ -34,6 +34,7 @@ func _initialize() -> void:
 		"test_pixel_stroke_uses_sparse_undo_history",
 		"test_timeline_pixel_refresh_preserves_existing_controls",
 		"test_profile_switch_is_undoable",
+		"test_profile_switch_preserves_pixel_after_save_reload",
 		"test_state_queries_do_not_mutate_editor_selection",
 		"test_state_snapshot_rejects_malformed_payloads",
 		"test_id_counter_restores_from_project_data",
@@ -1929,6 +1930,43 @@ func test_profile_switch_is_undoable() -> bool:
 	state.init_defaults()
 	return true
 
+
+func test_profile_switch_preserves_pixel_after_save_reload() -> bool:
+	state.init_defaults()
+	var original_persistence: RefCounted = state._project_persistence
+	var test_save_path: String = "user://ki009_profile_switch_regression.json"
+	var test_persistence = ProjectPersistenceScript.new()
+	test_persistence.setup(state, test_save_path, [], 3)
+	state._project_persistence = test_persistence
+	var ship_asset: Dictionary = state.get_active_asset()
+	var ship_layer: Dictionary = state.get_active_layer_dict(ship_asset)
+	var ship_layer_id: String = str(ship_layer.get("id", ""))
+	var edited_pixel: String = "11,13"
+	state.get_active_pixel_map(ship_asset)[edited_pixel] = "#d14b9a"
+	state.save_to_disk()
+	_expect(FileAccess.file_exists(test_save_path), "data-bearing ship edit is written before profile switch")
+	_expect(state.activate_profile("bullet"), "switch to a second profile after editing ship")
+	state.flush_save_to_disk()
+	_expect(state.active_profile_id == "bullet", "save records the destination active profile")
+
+	var reloaded = StateScript.new()
+	reloaded.init_defaults()
+	var reload_persistence = ProjectPersistenceScript.new()
+	reload_persistence.setup(reloaded, test_save_path, [], 3)
+	reloaded._project_persistence = reload_persistence
+	reloaded.load_from_disk()
+	_expect(reloaded.active_profile_id == "bullet", "reload restores the active profile selected before saving")
+	_expect(reloaded.profiles.has("ship"), "reload retains the edited owning profile")
+	if reloaded.profiles.has("ship"):
+		var restored_ship: Dictionary = reloaded.profiles["ship"]
+		var restored_pixels: Dictionary = reloaded.get_cel_pixels_copy(restored_ship, 0, ship_layer_id)
+		_expect(str(restored_pixels.get(edited_pixel, "")) == "#d14b9a", "edited pixel survives profile switch, save, and reload")
+	else:
+		_expect(false, "edited ship profile is present after reload")
+	state._project_persistence = original_persistence
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save_path))
+	state.init_defaults()
+	return true
 
 func test_layer_opacity_compositing_and_merge_safety() -> bool:
 	state.init_defaults()
