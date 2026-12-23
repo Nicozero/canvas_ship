@@ -63,7 +63,8 @@ func _run_checks() -> void:
 			player_bullets[player_bullets.size() - 1] = finishing_shot
 			prototype.set("_player_bullets", player_bullets)
 			prototype.call("debug_resolve_collisions")
-			if not (prototype.get("_enemies") as Array).is_empty():
+			var remaining_enemies: Array = prototype.get("_enemies")
+			if not remaining_enemies.is_empty():
 				_fail("second projectile did not defeat the enemy")
 			if int(prototype.get("_score")) != 100:
 				_fail("enemy defeat did not award score")
