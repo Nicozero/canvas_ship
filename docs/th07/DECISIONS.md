@@ -37,16 +37,15 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 - **Evidence:** `TH07_CONVERSION_TASK.md`.
 - **Rationale:** Keep proprietary source data local and separate from reproducible importer/runtime code.
 
-## D-005 — Roadmap reconciliation requires explicit owner approval
+## D-005 — Owner-approved roadmap reconciliation direction
 
 - **Date:** 2026-12-24
-- **Status:** Direction approved by project owner on 2026-12-24; implementation pending
-- **Decision:** Do not silently change `ROADMAP.md`, `docs/ARCHITECTURE.md` or `docs/KNOWN_ISSUES.md`. The project owner approved W0's recommended reconciliation direction on 2026-12-24. The current roadmap text remains unchanged until a focused reconciliation PR is reviewed and merged.
+- **Status:** Direction approved; implementation pending
+- **Decision:** The project owner approved W0's recommended roadmap reconciliation direction on 2026-12-24. The current roadmap and architecture remain unchanged until a focused reconciliation PR is reviewed and merged.
 - **Conflict:** The TH07 plan targets a near-complete TH07 conversion; the existing roadmap targets an editor-authored shmup proof and vertical slice. These scopes and acceptance criteria are not interchangeable.
-- **Required proposal:** Preserve P0 editor stabilization unless separately changed; separate editor and TH07 runtime boundaries; replace or re-sequence obsolete P2–P4 assumptions; keep editor known issues distinct from TH07 fidelity/import gaps; define release sequencing and dependencies.
-- **Rationale:** The planning direction is approved, but specific edits to the standing product roadmap have not been authorized by this coordination task.
 - **Approved direction:** Preserve P0 editor stabilization and P1 animation workflow; keep the pixel editor independent; replace the old P2–P4 DonPachi-feel/vertical-slice runtime direction with a separately gated TH07 conversion program; keep TH07 local source/import boundaries explicit; do not promote Story, Roguelite, online, co-op or mod scripting into commitments without separate approval.
-- **Next step:** W0 prepares a focused roadmap/architecture/known-issues reconciliation PR after overlapping PR #120 is resolved. This owner approval authorizes that direction, not broad gameplay implementation.
+- **Rationale:** The owner approved this product direction, but implementation must remain a separate, reviewable documentation change and must not authorize broad gameplay implementation.
+- **Next step:** W0 prepares a focused ROADMAP/ARCHITECTURE/KNOWN_ISSUES reconciliation PR after overlapping PR #120 is resolved.
 
 ## D-006 — Worker numbering is scoped to the five-worker coordination system
 
