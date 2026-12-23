@@ -196,7 +196,7 @@ func _resolve_collisions() -> void:
 		for enemy_index: int in range(_enemies.size() - 1, -1, -1):
 			var enemy: Dictionary = _enemies[enemy_index]
 			var enemy_position: Vector2 = enemy["position"]
-			if bullet_position.distance_squared_to(enemy_position) <= 15.0 * 15.0:
+			if bullet_position.distance_squared_to(enemy_position) <= (ENEMY_HIT_RADIUS + 3.0) * (ENEMY_HIT_RADIUS + 3.0):
 				var hp: int = int(enemy["hp"]) - int(bullet["damage"])
 				if hp <= 0:
 					_enemies.remove_at(enemy_index)
@@ -219,7 +219,7 @@ func _resolve_collisions() -> void:
 	for bullet_index: int in range(_enemy_bullets.size() - 1, -1, -1):
 		var bullet: Dictionary = _enemy_bullets[bullet_index]
 		var bullet_position: Vector2 = bullet["position"]
-		if bullet_position.distance_squared_to(_player_position) <= 10.0 * 10.0:
+		if bullet_position.distance_squared_to(_player_position) <= (PLAYER_HIT_RADIUS + 2.0) * (PLAYER_HIT_RADIUS + 2.0):
 			_enemy_bullets.remove_at(bullet_index)
 			_damage_player()
 			return
@@ -239,17 +239,24 @@ func _draw() -> void:
 	for index: int in range(_stars.size()):
 		var star: Vector2 = _stars[index]
 		var twinkle: float = 0.45 + 0.35 * sin(_elapsed * 1.8 + float(index))
-		draw_circle(Vector2(star.x, fposmod(star.y + _elapsed * (12.0 + float(index % 4) * 5.0), viewport_size.y)), 1.0, Color(0.42, 0.66, 0.88, twinkle))
+		var star_y: float = fposmod(
+			star.y + _elapsed * (12.0 + float(index % 4) * 5.0),
+			viewport_size.y
+		)
+		draw_circle(Vector2(star.x, star_y), 1.0, Color(0.42, 0.66, 0.88, twinkle))
 
+	var player_bullet_origin: Vector2 = player_bullet_texture.get_size() * 0.5
 	for bullet: Dictionary in _player_bullets:
 		var bullet_position: Vector2 = bullet["position"]
-		draw_texture(player_bullet_texture, bullet_position - Vector2(2.5, 3.5))
+		draw_texture(player_bullet_texture, bullet_position - player_bullet_origin)
+	var enemy_bullet_origin: Vector2 = enemy_bullet_texture.get_size() * 0.5
 	for bullet: Dictionary in _enemy_bullets:
 		var bullet_position: Vector2 = bullet["position"]
-		draw_texture(enemy_bullet_texture, bullet_position - Vector2(2.0, 2.0))
+		draw_texture(enemy_bullet_texture, bullet_position - enemy_bullet_origin)
+	var enemy_origin: Vector2 = enemy_texture.get_size() * 0.5
 	for enemy: Dictionary in _enemies:
 		var enemy_position: Vector2 = enemy["position"]
-		draw_texture(enemy_texture, enemy_position - Vector2(6.0, 5.0))
+		draw_texture(enemy_texture, enemy_position - enemy_origin)
 		if int(enemy["hp"]) == 1:
 			draw_arc(enemy_position, 10.0, 0.0, TAU, 20, Color(1.0, 0.72, 0.22, 0.8), 1.0)
 
@@ -257,9 +264,19 @@ func _draw() -> void:
 		var player_color: Color = Color(1.0, 0.48, 0.38, 1.0) if _hit_flash > 0.0 else Color.WHITE
 		draw_texture(player_texture, _player_position - player_pivot, player_color)
 	draw_circle(_player_position, PLAYER_HIT_RADIUS, Color(0.92, 1.0, 1.0, 0.9))
-	draw_string(ThemeDB.fallback_font, Vector2(16.0, 28.0), "SCORE %07d" % _score, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, Color(0.78, 0.92, 1.0))
-	draw_string(ThemeDB.fallback_font, Vector2(16.0, 50.0), "SHIPS %d" % _lives, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Color(1.0, 0.76, 0.56))
-	draw_string(ThemeDB.fallback_font, Vector2(16.0, viewport_size.y - 18.0), "DRAG TO MOVE  •  AUTO FIRE", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, Color(0.55, 0.68, 0.84))
+	draw_string(
+		ThemeDB.fallback_font, Vector2(16.0, 28.0), "SCORE %07d" % _score,
+		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, Color(0.78, 0.92, 1.0)
+	)
+	draw_string(
+		ThemeDB.fallback_font, Vector2(16.0, 50.0), "SHIPS %d" % _lives,
+		HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Color(1.0, 0.76, 0.56)
+	)
+	draw_string(
+		ThemeDB.fallback_font, Vector2(16.0, viewport_size.y - 18.0),
+		"DRAG TO MOVE  •  AUTO FIRE", HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0, 12, Color(0.55, 0.68, 0.84)
+	)
 	if _game_over:
 		draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.02, 0.01, 0.04, 0.72))
 		draw_string(ThemeDB.fallback_font, viewport_size * 0.5, "SHIP LOST", HORIZONTAL_ALIGNMENT_CENTER, viewport_size.x, 30, Color(1.0, 0.72, 0.56))
