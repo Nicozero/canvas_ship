@@ -37,10 +37,11 @@ Statuses: **Not started** = assigned but no work authorized/performed; **In prog
 - The existing `runtime_prototype/TH07_CONVERSION_TASK.md` has an older W0–W8 numbering. Its W3–W8 are future implementation workstreams and are not the same assignments as this five-worker W0–W4 coordination scheme.
 
 Dependency order:
-1. W0 obtains owner approval for roadmap/architecture reconciliation.
-2. W0 releases W1 and W2 research and W3 removal independently; W4 architecture work follows the alignment gate.
-3. W0 reconciles W1/W2/W4 findings and agrees shared runtime/import contracts.
-4. Only then may W0 define and authorize runtime implementation streams.
+1. W0 obtains owner approval before changing the standing roadmap/architecture documents.
+2. After coordination approval, W0 may release W1 research, W2 import research (once local access/interface are ready), and W3 cleanup independently; these can run alongside the M1 documentation reconciliation.
+3. W4 architecture analysis follows the alignment gate and uses W1/W2 evidence as it becomes available.
+4. W0 reconciles findings and approves shared runtime/import contracts.
+5. Only then may W0 define and authorize runtime implementation streams.
 
 ## 4. Open coordination blockers
 
