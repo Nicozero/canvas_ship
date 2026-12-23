@@ -121,7 +121,6 @@ godot --headless --path . --script res://tests/touch_smoke.gd
 godot --headless --path . --script res://tests/radial_touch_smoke.gd
 godot --headless --path . --script res://tests/playtest_smoke.gd
 godot --headless --path . --script res://tests/timeline_smoke.gd
-xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path . --display-driver x11 --audio-driver Dummy --script res://tests/button_visual_smoke.gd
 godot --headless --path . --quit-after 300
 ```
 
