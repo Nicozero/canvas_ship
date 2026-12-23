@@ -326,6 +326,19 @@ func _notification(what: int) -> void:
 			_save_timer.stop()
 		_flush_project_save()
 
+func _ensure_playtest_overlay() -> PlaytestOverlay:
+	if playtest != null and is_instance_valid(playtest):
+		return playtest
+	playtest = PlaytestOverlay.new()
+	add_child(playtest)
+	playtest.setup(state)
+	return playtest
+
+
+func _open_playtest_sandbox() -> void:
+	_ensure_playtest_overlay().open_playtest()
+
+
 func _init_overlays() -> void:
 	ctx_menu = ContextMenu.new()
 	ctx_menu.action_timing_callback = Callable(self, "_record_button_action_duration")
@@ -351,10 +364,6 @@ func _init_overlays() -> void:
 		_show_toast(msg)
 		_queue_sync_all()
 	)
-
-	playtest = PlaytestOverlay.new()
-	add_child(playtest)
-	playtest.setup(state)
 
 	studio_dialog = StudioDialog.new()
 	add_child(studio_dialog)
@@ -865,7 +874,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
 		return
 	# Let the playtest overlay own Escape while it is active.
-	if playtest != null and playtest._running:
+	if playtest != null and is_instance_valid(playtest) and playtest._running:
 		return
 	ctx_menu.close_menu()
 	_radial_tools.close_fan()
@@ -1341,7 +1350,7 @@ func _open_top_menu() -> void:
 		_queue_sync_all()
 	var entries: Array = [
 		{"type": "header", "label": "Studio Tools"},
-		{"label": "Playtest Sandbox", "callback": func() -> void: playtest.open_playtest()},
+		{"label": "Playtest Sandbox", "callback": _open_playtest_sandbox},
 		{"label": "Ship Templates (5 Premade)", "callback": func() -> void: tpl_modal.open_modal()},
 		{"label": "Export / Import", "callback": func() -> void: io_modal.open_modal("export")},
 		{"type": "divider"},
@@ -1366,6 +1375,8 @@ func _open_top_menu() -> void:
 			{"label": "Port", "value": "portrait"},
 			{"label": "Land", "value": "landscape"},
 		], "callback": cb_layout},
+		{"type": "divider"},
+		{"label": "Return to Main Menu", "callback": _return_to_main_menu},
 	]
 	if _performance_overlay != null:
 		entries.insert(4, {
@@ -1373,6 +1384,13 @@ func _open_top_menu() -> void:
 			"callback": func() -> void: _performance_overlay.toggle_overlay()
 		})
 	ctx_menu.open_menu(_top_more_btn.get_global_rect().end, entries)
+
+func _return_to_main_menu() -> void:
+	_flush_project_save()
+	var error: Error = get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if error != OK:
+		push_error("Could not return to main menu. Error code: %d" % int(error))
+
 
 func _open_frame_menu() -> void:
 	var asset: Dictionary = state.get_active_asset()

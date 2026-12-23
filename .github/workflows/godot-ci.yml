@@ -191,6 +191,15 @@ jobs:
           fi
           grep -Eq '^Title menu smoke: 0 failed$' title-menu.log
 
+      - name: Smoke test main menu and standalone Play mode
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/main_menu_smoke.gd 2>&1 | tee main-menu.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' main-menu.log; then
+            exit 1
+          fi
+          grep -Fq 'Main menu smoke: 0 failed' main-menu.log
+
       - name: Smoke test main scene
         run: |
           set -euo pipefail

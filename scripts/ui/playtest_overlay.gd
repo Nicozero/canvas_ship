@@ -4,6 +4,8 @@ extends CanvasLayer
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 
+signal exited
+
 const PLAYER_HALF_HITBOX := Vector2(6.0, 6.0)
 const ENEMY_HALF_HITBOX := Vector2(10.0, 8.0)
 const BOSS_HALF_HITBOX := Vector2(42.0, 29.5)
@@ -19,6 +21,7 @@ class ArenaView extends Control:
 			owner_overlay._handle_arena_input(event)
 
 var state: RefCounted = null
+var exit_button_text: String = "← Studio"
 var _root: Control
 var _arena: ArenaView
 var _mode_btn: Button
@@ -106,7 +109,7 @@ func _ready() -> void:
 	top_bar.add_child(top_hb)
 
 	var exit_b: Button = Button.new()
-	exit_b.text = "← Studio"
+	exit_b.text = exit_button_text
 	exit_b.custom_minimum_size = Vector2(88, 36)
 	ThemeFactory.style_button(exit_b, false, ThemeFactory.DANGER, 13)
 	exit_b.pressed.connect(close_playtest)
@@ -243,9 +246,13 @@ func _reset_run() -> void:
 	_refresh_buttons()
 
 func close_playtest() -> void:
+	var was_open: bool = _running or (_root != null and is_instance_valid(_root) and _root.visible)
 	_running = false
 	_dragging = false
-	_root.visible = false
+	if _root != null and is_instance_valid(_root):
+		_root.visible = false
+	if was_open:
+		exited.emit()
 
 func _bake_assets() -> void:
 	_ship_frames.clear()
