@@ -1,8 +1,16 @@
 extends SceneTree
 
 var failed: int = 0
+var _watchdog: SceneTreeTimer
+
+func _on_watchdog_timeout() -> void:
+	push_error("Playtest smoke: startup/test watchdog timed out.")
+	quit(1)
+
 
 func _initialize() -> void:
+	_watchdog = create_timer(45.0)
+	_watchdog.timeout.connect(_on_watchdog_timeout)
 	var packed: PackedScene = load("res://scenes/main.tscn")
 	if packed == null:
 		push_error("Playtest smoke: main scene failed to load.")
@@ -10,15 +18,32 @@ func _initialize() -> void:
 		return
 
 	var main: Node = packed.instantiate()
+	var startup: Dictionary = {"completed": false}
+	if not main.has_signal("startup_completed"):
+		failed += 1
+		push_error("Playtest smoke: editor startup signal is missing.")
+		quit(1)
+		return
+	main.connect("startup_completed", func(_duration_ms: float) -> void:
+		startup["completed"] = true
+	, CONNECT_ONE_SHOT)
 	root.add_child(main)
-	await process_frame
+	while not bool(startup["completed"]):
+		await process_frame
 
+	if main.get("playtest") != null:
+		failed += 1
+		push_error("Playtest smoke: playtest overlay was constructed eagerly.")
+	main.call("_open_playtest_sandbox")
+	await process_frame
 	var overlay: Node = main.get("playtest") as Node
 	if overlay == null:
 		failed += 1
-		push_error("Playtest smoke: main scene did not create its playtest overlay.")
+		push_error("Playtest smoke: lazy Playtest Sandbox did not create its overlay.")
 	else:
-		overlay.call("open_playtest")
+		if not bool(overlay.get("_running")):
+			failed += 1
+			push_error("Playtest smoke: lazy Playtest Sandbox did not start.")
 		if not bool(ProjectSettings.get_setting("input_devices/sensors/enable_accelerometer", false)):
 			failed += 1
 			push_error("Playtest smoke: project accelerometer input is not enabled.")
