@@ -45,7 +45,7 @@ Dependency order:
 
 ## 4. Open coordination blockers
 
-- Roadmap/architecture conflict: current editor-first P0–P4 baseline versus approved TH07 near-complete conversion direction. No silent override.
+- Roadmap/architecture reconciliation direction was approved by the owner on 2026-12-24. Implementation is queued behind PR #120 because it overlaps `docs/ARCHITECTURE.md`; keep current P0/P1 active and replace P2–P4 runtime scope in a separate PR.
 - W2 local asset access: exact local import location and access method are not verified in this repository audit.
 - W3 complete-removal scope: current known files are listed in `WORKER_3.md`; a full repository-wide reference audit is required before deletion.
 - Existing PRs #118, #120 and #122 may affect future shared docs or editor work. Recheck them before assigning overlapping files.
