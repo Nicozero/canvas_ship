@@ -78,7 +78,6 @@ project.godot
 | docs/ARCHITECTURE.md | Current system ownership, serialization boundaries, and architecture constraints. |
 | docs/KNOWN_ISSUES.md | Verified defects and outstanding validation gaps. |
 | docs/DATA_MODEL.md | Canonical serialized asset, frame/cel, and persistence model. |
-| docs/ASEPRITE_DRAWING_PIPELINE.md | Drawing gesture, sparse undo, invalidation, and rendering behavior reference. |
 
 ## Architectural responsibilities
 
