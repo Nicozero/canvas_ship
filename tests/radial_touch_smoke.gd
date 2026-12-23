@@ -2,7 +2,25 @@ extends SceneTree
 
 const RadialButton = preload("res://scripts/ui/radial_button.gd")
 
+var _watchdog: SceneTreeTimer
+
 func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	_watchdog = create_timer(20.0)
+	_watchdog.timeout.connect(_on_watchdog_timeout)
+	_run_checks()
+
+
+func _on_watchdog_timeout() -> void:
+	push_error("Radial touch smoke: watchdog timeout before completion.")
+	quit(1)
+
+
+func _run_checks() -> void:
+	print("Radial smoke: begin")
 	var host := Control.new()
 	host.size = Vector2(720, 1280)
 	root.add_child(host)
@@ -20,6 +38,7 @@ func _initialize() -> void:
 	var actions: Array[String] = []
 	radial.action_triggered.connect(func(value: String) -> void: actions.append(value))
 
+	print("Radial smoke: direct swipe")
 	# A direct swipe uses the same fan layout as a tap-open radial menu.
 	var down := InputEventScreenTouch.new()
 	down.index = 0
@@ -42,6 +61,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	print("Radial smoke: multi-touch ownership")
 	# Secondary fingers cannot steal or finish the active gesture.
 	down.pressed = true
 	down.position = Vector2(30, 30)
@@ -60,6 +80,7 @@ func _initialize() -> void:
 	down.pressed = false
 	radial.call("_gui_input", down)
 
+	print("Radial smoke: palette hold")
 	# Palette swatches select on tap, but a sustained hold requests editing.
 	var palette := RadialButton.new()
 	palette.position = Vector2(648, 1208)
@@ -86,6 +107,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
+	print("Radial smoke: palette layout")
 	# All palette buttons remain distinct hit targets.
 	var layout := Control.new()
 	layout.size = Vector2(720, 1280)
