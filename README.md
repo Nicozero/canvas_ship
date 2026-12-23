@@ -68,7 +68,7 @@ See [the device acceptance matrix](docs/development/ANDROID_DEVICE_QA.md) before
 
 ## Linux Desktop Build
 
-The **Linux/X11** preset exports an x86_64 release executable with the project resources embedded. CI smoke-tests the exported executable headlessly, packages it as a ZIP, and uploads the **dankyanz-linux-x86_64** artifact.
+The **Linux/X11** preset exports an x86_64 release executable with the project resources embedded. CI smoke-tests the exported executable headlessly, packages it as a ZIP, and uploads the **dankyanz-linux-x86_64** artifact. This archive targets 64-bit desktop Linux and is separate from the Android APK.
 
 ~~~sh
 mkdir -p build/desktop
