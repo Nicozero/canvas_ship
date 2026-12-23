@@ -33,6 +33,7 @@ Current focus:
 ### Directional animation authoring
 
 Proposed editor capability:
+- Build a reusable active-cel pixel selection mask (rectangular marquee first, then lasso/color selection), followed by selection-aware copy, cut, move, and undoable transforms.
 - Support idle, moving-left, and moving-right animation states.
 - **Mirrored mode:** author one direction and generate the opposite direction through horizontal mirroring.
 - **Independent mode:** author left and right animations separately for asymmetric ships.
