@@ -997,7 +997,13 @@ func _on_radial_color_edit(color_id: String) -> void:
 		return
 	var dialog := AcceptDialog.new()
 	dialog.title = "Edit Palette Color"
+	dialog.size = Vector2i(360, 420)
 	var content := VBoxContainer.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.offset_left = 16.0
+	content.offset_top = 16.0
+	content.offset_right = -16.0
+	content.offset_bottom = -64.0
 	content.add_theme_constant_override("separation", 8)
 	var hint := ThemeFactory.make_label("Choose a replacement color.", 13, ThemeFactory.TEXT_DIM)
 	content.add_child(hint)
@@ -1018,7 +1024,7 @@ func _on_radial_color_edit(color_id: String) -> void:
 	)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.confirmed.connect(dialog.queue_free)
-	dialog.popup_centered()
+	dialog.popup_centered(Vector2i(360, 420))
 
 func _get_inspector_tab() -> String:
 	return _inspector_tab
