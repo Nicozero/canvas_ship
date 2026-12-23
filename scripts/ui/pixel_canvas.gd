@@ -684,14 +684,6 @@ func _draw() -> void:
 					if preview_bounds.size.x > 1:
 						draw_rect(Rect2(preview_position + Vector2(preview_size.x - _cell_size, _cell_size), Vector2(_cell_size, preview_size.y - 2.0 * _cell_size)), col)
 
-	if not _selection.is_empty():
-		_draw_selection_bounds(_selection.get_bounds(), _component_edit_context(), _selection_mirror_copy, false)
-	if _selecting and _selection_dragged:
-		var selection_preview: Rect2i = _get_rect_shape_preview_bounds(
-			_selection_start_px, _selection_hover_px, _component_edit_context(), _selection_mirror_copy
-		)
-		_draw_selection_bounds(selection_preview, {}, false, true)
-
 	if state.show_grid and _cell_size >= 5.0:
 		var grid_col: Color = Color(1.0, 1.0, 1.0, 0.08)
 		for gx in range(1, w):
@@ -744,6 +736,14 @@ func _draw() -> void:
 					var mirrored_bounds: Rect2i = _placed_component_bounds(asset, sd, true)
 					draw_rect(_pixel_bounds_to_canvas_rect(mirrored_bounds), ThemeFactory.ACCENT, false, 1.5)
 					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
+
+	if not _selection.is_empty():
+		_draw_selection_bounds(_selection.get_bounds(), _component_edit_context(), _selection_mirror_copy, false)
+	if _selecting and _selection_dragged:
+		var selection_preview: Rect2i = _get_rect_shape_preview_bounds(
+			_selection_start_px, _selection_hover_px, _component_edit_context(), _selection_mirror_copy
+		)
+		_draw_selection_bounds(selection_preview, {}, false, true)
 
 func _draw_selection_bounds(bounds: Rect2i, context: Dictionary, mirrored: bool, preview: bool) -> void:
 	var display_bounds: Rect2i = bounds
