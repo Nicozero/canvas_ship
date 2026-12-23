@@ -32,7 +32,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check gdtoolkit==4.8.0
 
       - name: Lint project GDScript
-        run: gdlint scripts tests
+        run: gdlint scripts tests runtime_prototype
 
       - name: Install Godot 4.8
         uses: chickensoft-games/setup-godot@v2
@@ -111,6 +111,15 @@ jobs:
             exit 1
           fi
           grep -Eq '^Playtest smoke: 0 failed$' playtest.log
+
+      - name: Smoke test isolated DonPachi-feel prototype
+        run: |
+          set -euo pipefail
+          godot --headless --path . --script res://tests/donpachi_prototype_smoke.gd 2>&1 | tee donpachi-prototype.log
+          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' donpachi-prototype.log; then
+            exit 1
+          fi
+          grep -Fq 'DonPachi prototype smoke: 0 failed' donpachi-prototype.log
 
       - name: Smoke test independent animation playback
         run: |
