@@ -21,6 +21,7 @@ var _startup_scene_path: String = "unavailable"
 var _scene_transition_count: int = 0
 var _editor_startup_status: String = "NOT EXERCISED"
 var _editor_startup_ms: float = -1.0
+var _editor_startup_phases: Dictionary = {}
 var _frame_count: int = 0
 var _frame_time_total_ms: float = 0.0
 var _frame_time_min_ms: float = INF
@@ -96,12 +97,30 @@ func _on_scene_changed() -> void:
 			var startup_callback: Callable = Callable(self, "_on_editor_startup_completed")
 			if not current_scene.is_connected("startup_completed", startup_callback):
 				current_scene.connect("startup_completed", startup_callback, CONNECT_ONE_SHOT)
+			var diagnostics_callback: Callable = Callable(
+				self, "_on_editor_startup_diagnostics_completed"
+			)
+			var has_diagnostics_signal: bool = current_scene.has_signal(
+				"startup_diagnostics_completed"
+			)
+			var diagnostics_connected: bool = current_scene.is_connected(
+				"startup_diagnostics_completed", diagnostics_callback
+			)
+			if has_diagnostics_signal and not diagnostics_connected:
+				current_scene.connect(
+					"startup_diagnostics_completed", diagnostics_callback, CONNECT_ONE_SHOT
+				)
 		_request_scene_capture(current_scene)
 
 
 func _on_editor_startup_completed(duration_ms: float) -> void:
 	_editor_startup_ms = duration_ms
 	_editor_startup_status = "MEASURED"
+	_write_report()
+
+
+func _on_editor_startup_diagnostics_completed(phases: Dictionary) -> void:
+	_editor_startup_phases = phases.duplicate()
 	_write_report()
 
 
@@ -258,6 +277,39 @@ func _write_report() -> void:
 	report += "Requires interaction-level assertions; screenshots do not imply a pass. |\n"
 	report += "| Engine debugger errors | NOT AVAILABLE | "
 	report += "GDScript cannot read the complete Godot Output/Debugger log. |\n\n"
+
+	if not _editor_startup_phases.is_empty():
+		report += "## Editor startup phase timings\n\n"
+		report += "| Phase | Duration |\n|---|---:|\n"
+		var phase_order: Array[String] = [
+			"theme",
+			"state_load_and_normalize",
+			"timers_and_signals",
+			"overlay_construction",
+			"workspace_construction",
+			"performance_overlay",
+			"layout_settle",
+			"initial_controls",
+			"canvas",
+			"frame_strip",
+			"timeline",
+			"inspector",
+			"preview",
+		]
+		var recorded_phase_total_ms: float = 0.0
+		for phase_name in phase_order:
+			if _editor_startup_phases.has(phase_name):
+				var phase_duration_ms: float = float(_editor_startup_phases[phase_name])
+				recorded_phase_total_ms += phase_duration_ms
+				report += "| %s | %.1f ms |\n" % [
+					phase_name.replace("_", " ").capitalize(),
+					phase_duration_ms
+				]
+		var unaccounted_ms: float = maxf(
+			0.0, _editor_startup_ms - recorded_phase_total_ms
+		)
+		report += "| Scene instantiation / unaccounted | %.1f ms |\n" % unaccounted_ms
+		report += "\n"
 
 	report += "## Runtime performance\n\n"
 	report += "- **Frames observed:** %d\n" % _frame_count

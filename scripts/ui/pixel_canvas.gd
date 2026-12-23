@@ -59,6 +59,7 @@ var _last_texture_upload_ms: float = 0.0
 var _last_dirty_pixel_count: int = 0
 var _incremental_refresh_count: int = 0
 var _full_refresh_count: int = 0
+var _texture_refresh_count: int = 0
 var _back_slots_tex: ImageTexture = null
 var _active_layers_tex: ImageTexture = null
 var _front_slots_tex: ImageTexture = null
@@ -79,9 +80,10 @@ func _ready() -> void:
 	resized.connect(_on_resized)
 	_build_checker_texture()
 
-func setup(studio_state: RefCounted) -> void:
+func setup(studio_state: RefCounted, defer_initial_refresh: bool = false) -> void:
 	state = studio_state
-	refresh_textures()
+	if not defer_initial_refresh:
+		refresh_textures()
 	fit_view()
 
 func _on_resized() -> void:
@@ -334,6 +336,7 @@ func refresh_textures() -> void:
 		queue_redraw()
 		return
 	_texture_refresh_signature = signature
+	_texture_refresh_count += 1
 	var context: Dictionary = _component_edit_context()
 	if not context.is_empty():
 		var ship: Dictionary = context["ship"]
@@ -509,7 +512,8 @@ func get_render_diagnostics() -> Dictionary:
 		"last_texture_upload_ms": _last_texture_upload_ms,
 		"last_dirty_pixel_count": _last_dirty_pixel_count,
 		"incremental_refresh_count": _incremental_refresh_count,
-		"full_refresh_count": _full_refresh_count
+		"full_refresh_count": _full_refresh_count,
+		"texture_refresh_count": _texture_refresh_count
 	}
 
 func _build_checker_texture(w: int = 32, h: int = 32) -> void:

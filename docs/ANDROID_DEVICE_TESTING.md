@@ -13,7 +13,7 @@ The report is refreshed after each scene capture and once more when the game exi
 
 ## What is and is not automatic
 
-The reporter can verify that a startup scene exists, observe scene-change signals, and confirm whether screenshots were saved. It also records frame timing and runtime memory/object-count samples.
+The reporter can verify that a startup scene exists, observe scene-change signals, and confirm whether screenshots were saved. It also records frame timing and runtime memory/object-count samples. After the editor is opened, the report includes per-phase startup timings for theme setup, saved-state loading/normalization, overlay and workspace construction, layout settling, canvas refresh, frame strip, timeline, inspector, and preview. These phase values are elapsed wall time for each named stage; they identify where startup time is spent but are not pass/fail thresholds.
 
 It does not automatically validate drawing, erasing, fill, undo/redo, playback semantics, timeline editing, touch accuracy, or save/load correctness. Those require interaction-level tests; the report deliberately marks them as not automated rather than claiming a pass. Godot does not expose a supported GDScript API for reading the complete engine Output/Debugger log, so inspect those panels when investigating script/runtime errors.
 
