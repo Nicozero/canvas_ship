@@ -9,7 +9,7 @@ Selection is an editor interaction state, not asset artwork. It must not be seri
 ## Design constraints
 
 - Selection targets the active cel/layer, matching Aseprite's default pixel-selection behavior.
-- The mask is canvas-sized and stored as a PackedByteArray; it can represent discontiguous regions and is suitable for future lasso and color-based selection.
+- The mask is canvas-sized and stored as a PackedByteArray; it can represent discontiguous regions and is suitable for future lasso and color-based selection. The array is row-major (`y * width + x`) with `1` for selected pixels and `0` for unselected pixels.
 - Rectangle coordinates are half-open (left/top included, right/bottom excluded), matching Godot Rect2i and Image region APIs.
 - Input rectangles are normalized and clipped to canvas bounds.
 - Replace, add, subtract, and intersect are set operations over the mask.
