@@ -4,6 +4,8 @@ extends Control
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
 const TitleBackdrop = preload("res://scripts/ui/title_menu_backdrop.gd")
 const EDITOR_SCENE_PATH: String = "res://scenes/main.tscn"
+const PLAY_SCENE_PATH: String = "res://scenes/play_mode.tscn"
+const SETTINGS_PATH: String = "user://settings.cfg"
 
 var _theme: Theme
 var _backdrop: Control
@@ -14,9 +16,15 @@ var _loading_progress: ProgressBar
 var _editor_button: Button
 var _editor_preload_requested: bool = false
 var _editor_load_in_progress: bool = false
+var _starfield_enabled: bool = true
+var _ship_follow_enabled: bool = true
+var _fullscreen_enabled: bool = false
+var _master_volume: float = 1.0
+var _volume_value_label: Label
 
 
 func _ready() -> void:
+	_load_settings()
 	_theme = ThemeFactory.make_app_theme()
 	# Start parsing the editor scene while the player is still on the title screen.
 	# This moves resource I/O and scene parsing off the tap-to-open critical path.
@@ -32,6 +40,8 @@ func _build_menu() -> void:
 	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_backdrop)
+	_backdrop.call("set_starfield_enabled", _starfield_enabled)
+	_backdrop.call("set_ship_follow_enabled", _ship_follow_enabled)
 
 	var margins := MarginContainer.new()
 	margins.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -85,10 +95,11 @@ func _build_menu() -> void:
 
 	var play_button := Button.new()
 	play_button.name = "PlayButton"
-	play_button.text = "PLAY  //  COMING SOON"
-	play_button.disabled = true
+	play_button.text = "PLAY"
+	play_button.disabled = false
 	play_button.custom_minimum_size = Vector2(0, 52)
-	ThemeFactory.style_button(play_button, false, ThemeFactory.TEXT_MUTED, 14, 12, 8)
+	ThemeFactory.style_button(play_button, false, ThemeFactory.ACCENT, 14, 12, 8)
+	play_button.pressed.connect(_open_play)
 	actions.add_child(play_button)
 
 	var editor_button := Button.new()
@@ -185,19 +196,19 @@ func _build_settings_overlay() -> void:
 
 	var panel := PanelContainer.new()
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -160.0
-	panel.offset_top = -132.0
-	panel.offset_right = 160.0
-	panel.offset_bottom = 132.0
+	panel.offset_left = -170.0
+	panel.offset_top = -184.0
+	panel.offset_right = 170.0
+	panel.offset_bottom = 184.0
 	ThemeFactory.style_panel(panel, ThemeFactory.BG_PANEL, ThemeFactory.BORDER_BRIGHT, 10, 18, 16)
 	_settings_overlay.add_child(panel)
 
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 14)
+	content.add_theme_constant_override("separation", 10)
 	panel.add_child(content)
 
 	var heading := Label.new()
-	heading.text = "TITLE SCREEN SETTINGS"
+	heading.text = "SETTINGS"
 	heading.add_theme_font_size_override("font_size", 13)
 	heading.add_theme_color_override("font_color", ThemeFactory.ACCENT)
 	content.add_child(heading)
@@ -205,18 +216,55 @@ func _build_settings_overlay() -> void:
 	var starfield_toggle := CheckButton.new()
 	starfield_toggle.name = "StarfieldToggle"
 	starfield_toggle.text = "Animated starfield"
-	starfield_toggle.button_pressed = true
+	starfield_toggle.button_pressed = _starfield_enabled
 	starfield_toggle.toggled.connect(_on_starfield_toggled)
 	content.add_child(starfield_toggle)
 
 	var ship_toggle := CheckButton.new()
 	ship_toggle.name = "ShipFollowToggle"
 	ship_toggle.text = "Ship follows pointer / touch"
-	ship_toggle.button_pressed = true
+	ship_toggle.button_pressed = _ship_follow_enabled
 	ship_toggle.toggled.connect(_on_ship_follow_toggled)
 	content.add_child(ship_toggle)
 
+	var fullscreen_toggle := CheckButton.new()
+	fullscreen_toggle.name = "FullscreenToggle"
+	fullscreen_toggle.text = "Fullscreen (desktop)"
+	fullscreen_toggle.button_pressed = _fullscreen_enabled
+	fullscreen_toggle.disabled = not OS.has_feature("pc")
+	fullscreen_toggle.toggled.connect(_on_fullscreen_toggled)
+	content.add_child(fullscreen_toggle)
+
+	var volume_heading := Label.new()
+	volume_heading.text = "MASTER VOLUME"
+	volume_heading.add_theme_font_size_override("font_size", 10)
+	volume_heading.add_theme_color_override("font_color", ThemeFactory.TEXT_DIM)
+	content.add_child(volume_heading)
+
+	var volume_row := HBoxContainer.new()
+	volume_row.add_theme_constant_override("separation", 8)
+	content.add_child(volume_row)
+
+	var volume_slider := HSlider.new()
+	volume_slider.name = "MasterVolumeSlider"
+	volume_slider.min_value = 0.0
+	volume_slider.max_value = 100.0
+	volume_slider.step = 1.0
+	volume_slider.value = _master_volume * 100.0
+	volume_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume_slider.custom_minimum_size = Vector2(220.0, 28.0)
+	volume_slider.value_changed.connect(_on_master_volume_changed)
+	volume_row.add_child(volume_slider)
+
+	_volume_value_label = Label.new()
+	_volume_value_label.name = "MasterVolumeValue"
+	_volume_value_label.custom_minimum_size.x = 42.0
+	_volume_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_volume_value_label.text = "%d%%" % roundi(_master_volume * 100.0)
+	volume_row.add_child(_volume_value_label)
+
 	var close_button := Button.new()
+	close_button.name = "SettingsDoneButton"
 	close_button.text = "DONE"
 	close_button.custom_minimum_size.y = 46
 	ThemeFactory.style_button(close_button, true, ThemeFactory.ACCENT, 13, 10, 6)
@@ -225,15 +273,77 @@ func _build_settings_overlay() -> void:
 
 
 func _on_starfield_toggled(enabled: bool) -> void:
+	_starfield_enabled = enabled
 	_backdrop.call("set_starfield_enabled", enabled)
+	_save_settings()
 
 
 func _on_ship_follow_toggled(enabled: bool) -> void:
+	_ship_follow_enabled = enabled
 	_backdrop.call("set_ship_follow_enabled", enabled)
+	_save_settings()
+
+
+func _on_fullscreen_toggled(enabled: bool) -> void:
+	if not OS.has_feature("pc"):
+		return
+	_fullscreen_enabled = enabled
+	DisplayServer.window_set_mode(
+		DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED
+	)
+	_save_settings()
+
+
+func _on_master_volume_changed(value: float) -> void:
+	_master_volume = clampf(value / 100.0, 0.0, 1.0)
+	var master_bus: int = AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		AudioServer.set_bus_volume_linear(master_bus, _master_volume)
+	if _volume_value_label != null:
+		_volume_value_label.text = "%d%%" % roundi(_master_volume * 100.0)
+
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) == OK:
+		_starfield_enabled = bool(config.get_value("title", "starfield_enabled", true))
+		_ship_follow_enabled = bool(config.get_value("title", "ship_follow_enabled", true))
+		_fullscreen_enabled = bool(config.get_value("display", "fullscreen", false))
+		_master_volume = clampf(float(config.get_value("audio", "master_volume", 1.0)), 0.0, 1.0)
+	var master_bus: int = AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		AudioServer.set_bus_volume_linear(master_bus, _master_volume)
+	if OS.has_feature("pc"):
+		DisplayServer.window_set_mode(
+			DisplayServer.WINDOW_MODE_FULLSCREEN if _fullscreen_enabled else DisplayServer.WINDOW_MODE_WINDOWED
+		)
+
+
+func _save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("title", "starfield_enabled", _starfield_enabled)
+	config.set_value("title", "ship_follow_enabled", _ship_follow_enabled)
+	config.set_value("display", "fullscreen", _fullscreen_enabled)
+	config.set_value("audio", "master_volume", _master_volume)
+	var save_error: Error = config.save(SETTINGS_PATH)
+	if save_error != OK:
+		push_warning("Could not save title menu settings. Error code: %d" % int(save_error))
 
 
 func _toggle_settings() -> void:
+	if _settings_overlay.visible:
+		_save_settings()
 	_settings_overlay.visible = not _settings_overlay.visible
+
+
+func _open_play() -> void:
+	var error: Error = get_tree().change_scene_to_file(PLAY_SCENE_PATH)
+	if error != OK:
+		push_error("Could not open Play mode. Error code: %d" % int(error))
+
+
+func _exit_tree() -> void:
+	_save_settings()
 
 
 func _open_editor() -> void:

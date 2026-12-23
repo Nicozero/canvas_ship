@@ -257,3 +257,21 @@ The Stage 01 playtest scenario is a useful prototype and regression target, but 
 - Preserve user projects through explicit migration and regression tests.
 - Do not implement future gameplay systems merely to make the editor data model extensible.
 - Prefer a small number of coherent, reviewed branches over many overlapping task branches.
+
+## Playback ownership
+
+- The editor toolbar **Play** control toggles playback of the active editable canvas asset and updates the frame-strip Play/Pause control.
+- The live preview has its own frame index and time accumulator. It keeps looping while visible, independent of the canvas playback mode and current editable frame.
+- While editing a mounted component, the preview follows the assembled ship asset; the preview sync control explicitly aligns it with the appropriate asset frame.
+- Selecting a canvas frame stops canvas playback but does not rewind or stop the independent preview.
+- The playtest sandbox remains available from Studio Tools rather than reusing the canvas Play button.
+
+Playback behavior is covered by `tests/animation_playback_smoke.gd` and the `Smoke test independent animation playback` CI step.
+
+## Main menu destinations
+
+The title menu exposes **Play**, **R&D / Asset Editor**, **Settings**, and **Quit**. Play opens a standalone scene that reuses the existing playtest overlay and returns to the title menu through an explicit exit signal. R&D retains the threaded editor preload/loading transition. Settings persist the title backdrop toggles, desktop fullscreen preference, and Master bus volume in `user://settings.cfg`; fullscreen is disabled on non-desktop platforms.
+
+The editor constructs its Playtest Sandbox lazily from Studio Tools and exposes **Return to Main Menu** after flushing pending project saves. `tests/main_menu_smoke.gd` verifies the Play-to-Menu round trip and settings controls.
+
+The Play-to-Menu integration is validated by `tests/main_menu_smoke.gd` in CI.

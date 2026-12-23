@@ -20,9 +20,12 @@ func _initialize() -> void:
 	if backdrop == null or not backdrop.has_method("set_starfield_enabled"):
 		failed += 1
 		push_error("Title menu smoke: animated backdrop is missing.")
-	if play_button == null or not play_button.disabled:
+	if play_button == null or play_button.disabled:
 		failed += 1
-		push_error("Title menu smoke: Play must remain disabled until a game scene exists.")
+		push_error("Title menu smoke: standalone Play destination is unavailable.")
+	if ResourceLoader.load("res://scenes/play_mode.tscn") == null:
+		failed += 1
+		push_error("Title menu smoke: standalone Play scene failed to load.")
 	if editor_button == null or editor_button.disabled:
 		failed += 1
 		push_error("Title menu smoke: R&D / Asset Editor action is unavailable.")

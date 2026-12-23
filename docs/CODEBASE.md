@@ -33,10 +33,13 @@ project.godot
 | project.godot | Engine, display, input, renderer and AndroidTestReporter autoload configuration. |
 | scripts/core/android_test_reporter.gd | Captures visited scene viewports, native Logger errors/warnings, steady-state frame percentiles, capture duration, per-scene memory/object/orphan deltas, read-only UI geometry audits, editor performance snapshots and staged startup timings. Writes Markdown/JSON reports and per-scene PNGs under reports/android/ (user:// fallback for read-only exports). |
 | scenes/main_menu.tscn | Main menu scene root. |
-| scripts/main_menu.gd | Builds the interactive DANKYANZ title screen, settings and loading overlays, background-preloads the editor scene, and reports menu-tap-to-ready timing. |
+| scenes/play_mode.tscn | Standalone Play destination that hosts the reusable playtest overlay. |
+| scripts/play_mode.gd | Loads the saved StudioState, opens the playtest overlay, and returns to the main menu on exit. |
+| tests/main_menu_smoke.gd | Exercises Play-to-Menu navigation, the standalone playtest overlay, and persistent settings controls. |
+| scripts/main_menu.gd | Main menu Play/R&D/Settings/Quit destinations, persistent display/audio/backdrop settings, threaded editor preload, and loading transition. |
 | scripts/ui/title_menu_backdrop.gd | Draws and animates the pixel-art ship, starfield, and horizon; pointer/touch input steers the ship. |
 | scenes/main.tscn | Asset Studio scene root. |
-| scripts/main.gd | Editor composition root: builds the workspace and canvas host, routes editor actions, connects signals, synchronizes views, handles orientation/layout and coordinates overlays. Initial synchronization is staged across frames: canvas first, then frame strip, timeline, inspector and preview. Emits startup_completed with menu-tap-to-ready duration. Timeline presentation is delegated to `scripts/ui/timeline_view.gd`. |
+| scripts/main.gd | Editor composition root, independent live-preview and editable-canvas playback clocks, radial controls, timeline, inspector, startup phases, and action routing. |
 | scripts/core/state.gd | Central data model, asset access, cel/frame/layer operations, full structural snapshots plus sparse pixel-patch undo/redo, migration, persistence and JSON operations. Rendering APIs delegate to `scripts/core/asset_renderer.gd`. |
 | scripts/core/asset_renderer.gd | Pixel-layer compositing, blend modes, mounted-component blitting, gun muzzle extraction, and spritesheet rendering. Uses StudioState for canonical asset and transform queries. |
 | scripts/core/cel_store.gd | Stable cel-content ID storage, legacy frame-link migration, shared-cel lookup, and orphan cleanup. StudioState retains editor actions, undo, and persistence. |
@@ -49,7 +52,7 @@ project.godot
 | scripts/ui/frame_strip_view.gd | Animation frame strip controls, selection/shared-exposure styling, thumbnail caching, and horizontal scrolling. |
 | scripts/ui/inspector_view.gd | Layers/Slots inspector presentation, structure signatures, layer controls, mounted-slot cards, and callback-based editing actions. |
 | scripts/ui/performance_overlay.gd | Debug-only frame-time, CPU, memory, render, full/scoped sync, per-view refresh, and synchronous button-action timing diagnostics; hidden by default and toggled with F3 or the Studio menu. |\n| scripts/ui/pixel_canvas.gd | Pixel drawing surface, tools, zoom/pan, viewport interaction and mounted-component coordinate mapping. Brush, erase, fill and shape gestures record only changed cel coordinates in undo history. |
-| scripts/ui/playtest_overlay.gd | In-editor shmup sandbox that previews the current ship and linked bullet assets. |
+| scripts/ui/playtest_overlay.gd | Reusable fullscreen playtest sandbox for the editor and standalone Play scene, with configurable exit label and exit signal. |
 | scripts/ui/io_modal.gd | JSON import/export and PNG/spritesheet export interface. |
 | scripts/ui/slot_picker_modal.gd | Reusable component library browser and slot selection workflow. |
 | scripts/ui/template_modal.gd | Premade and custom template workflow. |
@@ -59,6 +62,7 @@ project.godot
 | scripts/ui/studio_dialog.gd | Studio dialog UI. |
 | tests/test_runner.gd | Main headless regression runner. |
 | tests/playtest_smoke.gd | Playtest smoke checks. |
+| tests/animation_playback_smoke.gd | Verifies independent looping preview, editable-canvas playback, toolbar Play state, and frame-selection behavior. |
 | tests/button_visual_smoke.gd | Renders normal, hover, mouse-pressed, touch-pressed and disabled button states; audits visible buttons in the Main Menu and Asset Studio and saves visual evidence. |
 | tests/touch_smoke.gd | Touch interaction smoke checks. |
 | tests/radial_touch_smoke.gd | Radial-control touch smoke checks. |
