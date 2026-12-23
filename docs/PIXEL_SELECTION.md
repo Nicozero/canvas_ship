@@ -42,4 +42,4 @@ Dankyanz implements the behavior independently in GDScript. Aseprite source and 
 
 The mask core is validated headlessly through tests/test_runner.gd. Canvas integration must additionally test mouse/touch drags, pinch cancellation, selection boundaries at all canvas edges, active-layer locking, linked cels, undo/redo, and portrait/landscape layouts.
 
-This increment delivers the reusable mask core only; it does not yet add marquee UI or selection-aware pixel operations.
+This increment delivers the reusable mask core only; it does not yet add marquee UI or selection-aware pixel operations. Its headless tests cover clipped rectangles, set operations, inversion, bounds, dimension resets, and copy isolation.
