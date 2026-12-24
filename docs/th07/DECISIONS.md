@@ -45,7 +45,8 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 - **Conflict:** The TH07 plan targets a near-complete TH07 conversion; the existing roadmap targets an editor-authored shmup proof and vertical slice. These scopes and acceptance criteria are not interchangeable.
 - **Approved direction:** Preserve P0 editor stabilization and P1 animation workflow; keep the pixel editor independent; replace the old P2–P4 DonPachi-feel/vertical-slice runtime direction with a separately gated TH07 conversion program; keep TH07 local source/import boundaries explicit; do not promote Story, Roguelite, online, co-op or mod scripting into commitments without separate approval.
 - **Rationale:** The owner approved this product direction, but implementation must remain a separate, reviewable documentation change and must not authorize broad gameplay implementation.
-- **Next step:** W0's focused ROADMAP/ARCHITECTURE/KNOWN_ISSUES reconciliation PR is in review; merge only after self-review and exact-head CI pass.
+- **Resolution:** PR #129 merged at `0b504ee3dc05d2221ffd122d735a790b4b287c1b`; P0/P1 remain active and P2–P6 are now the gated TH07 conversion milestones.
+- **Next step:** Complete M0 prerequisites; no gameplay implementation is authorized until W1/W2 evidence and shared contracts are reviewed.
 
 ## D-006 — Worker numbering is scoped to the five-worker coordination system
 
