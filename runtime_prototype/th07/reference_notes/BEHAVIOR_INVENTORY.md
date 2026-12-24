@@ -146,7 +146,7 @@ Inspected the ECL instruction dispatcher in `src/game/eclvm.ts` at the pinned pr
 - **Broadly implemented families:** arithmetic/control flow, movement, bullet firing, enemy state, boss callbacks, item/effect dispatch, and most laser operations have explicit switch handlers.
 - **Partial host integration:** ops139/140 depend on an optional ambience callback; the dispatcher forwards decoded values but does not prove the global effect is rendered. Op149 intentionally has no effect in the current flat-overlay presentation model.
 - **Resolved at reference-source level:** op142 sets an enemy-local damage-shield duration; while active, boss damage is truncated after division by 9 and non-boss damage is zero. Its countdown advances in the enemy-manager tail using the global slow-motion split clock. See §4K. Retail v1.00b parity remains a separate replay-validation item.
-- **Confirmed no-op / vestigial:** op141 is documented as a dead v1.00b jump-table entry. Op88 is documented as a write-only/vestigial laser status field. Op127 is a no-op in this implementation but needs independent original-game confirmation before classifying it as permanently inert.
+- **Confirmed in the primary dispatcher / not yet retail-classified:** op141 is documented by the reference as a dead v1.00b jump-table entry. Op88 is documented as a write-only/vestigial laser status field. Op127 has an explicit `case 127: return null` in the primary dispatcher, but its original-game semantics remain unconfirmed; do not call it a confirmed native no-op. Numeric IDs 53/60/61/147 have no dispatcher case. These are ECL numeric IDs; similarly numbered ANM opcodes are a separate format and do not establish ECL semantics.
 - **Unimplemented numeric slots:** 53, 60, 61 and 147 have no explicit dispatcher case. Their absence must not be treated as proof that original-game code has no behavior; inspect the executable jump table and shipped ECL use before deciding whether they are reserved, invalid or unsupported.
 - **Parameter masks matter:** ECL instruction headers include rank and parameter masks. Operand readers such as `getInt`/`getFloat` may resolve special variables and consume RNG. Do not read raw arguments indiscriminately or reorder reads: the primary source documents FIRE operand evaluation order as load-bearing for deterministic RNG.
 - **Subroutine state matters:** the VM uses enemy-local variable slots, run-global slots, parameter slots, call frames, interpolation slots, wait timers, interrupts, periodic subroutines and tracked boss slots. A flat instruction loop with a single program counter would not preserve these semantics.
@@ -604,3 +604,59 @@ The pinned primary src/game/dialogue.ts and src/game/eclvm.ts show that MSG is a
 ### Remaining audio/replay boundary
 
 This pass confirms only the primary reference's BGM loop metadata path and MSG-triggered track/fade dispatch. It does not establish parity for every BGM/SFX event, mixer/volume behavior, sound concurrency, replay file compatibility, or recording/playback determinism. Those remain separate audit items; the primary README itself reports replay saving and some persistent UI/score features as incomplete.
+
+
+## 4M. Boss spells, score settlement, stage carry and replay evidence
+
+### Boss and spell lifecycle observations
+
+The pinned primary ECL VM and stage host distinguish several boss/spell endings that must not be merged into a single “boss phase ended” event:
+
+- Spell activation is global to the stage runtime, not merely a property of the boss enemy. The primary comments identify ECL op90/op91 as the global spell-active on/off path; helper enemies spawned during a spell therefore inherit the global rank-scaling context.
+- Boss timer expiry can void capture unless the ECL's timeout flag explicitly permits it. The same timeout callback applies the Cherry boss-timeout penalty (25% of current Cherry) to non-spell timeouts as well as spell timeouts.
+- A player hit during a spell voids the capture bonus but does not by itself suppress the phase-end field sweep. By contrast, the scored phase-end sweep runs only when the spell did not time out. These are separate predicates: capture eligibility and sweep eligibility.
+- The observed spell-end sweep converts bullets into Cherry items with escalating 2,000/+20 popups, then sweeps helper enemies with 2,000/+30 increments; the total is added to score at one tenth scale, and a valid capture bonus is added on top. Ending a spell also removes its helper enemies.
+- Opcode 148 is described by the primary source as an HP-threshold callback mechanism; the old timer-subroutine interpretation is explicitly superseded. The VM stores multiple threshold/subroutine pairs, and the stage host uses those thresholds to select the next callback condition. Do not model op148 as another boss timer without checking its operand layout and interrupt ordering.
+- Boss registration, boss slots, HP threshold callbacks, spell timers and helper-enemy lifetimes all interact with the stage manager's fixed update order. An ECL timeline event can be consumed or held depending on boss registration and active boss slots; the scheduler notes in §4A are therefore relevant to boss behavior.
+
+These are implementation-level observations from the pinned primary reference and its comments/tests, not a complete independent retail trace of every spellcard.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/cherry.ts
+
+### Stage transition and carry observations
+
+The primary stage scene represents a run's cross-stage state with a RunCarry object. Its documented purpose is specifically “everything that survives a stage transition within one credit”; the main route tears down the cleared stage and constructs the next stage with that carry. The source and main-route comments identify at least score, high score, graze, lives, bombs, power and Cherry state as carry data. Cherry, CherryMax, CherryPlus and captured-spell count are explicitly restored into the next stage's CherrySystem.
+
+- Main difficulties progress through stages 1–6; Extra and Phantasm are separate stages 7 and 8. Clearing Stage 6, Extra or Phantasm ends the credit and returns to title in the primary port.
+- The stage-results tally is a separate state from the stage-clear transition. The player may advance after the tally has been visible for more than 90 frames with a shoot/confirm edge, or after a 900-frame timeout.
+- Stage 1–5 arcade progression constructs the next stage with carried run state. Practice returns to title after its single stage; replay progression follows its own route.
+- The primary README reports lower confidence for Extra/Phantasm than Stages 1–6. The Phantasm fixture itself is not frame-exact through the entire stage: the pinned project notes 51,989 of 57,876 frames exact and identifies its boss spell subroutine 127 as ending two frames early. That “sub 127” is an ECL subroutine index, not evidence about numeric ECL opcode 127.
+
+The complete RunCarry field list and every stage-specific exception still need a dedicated line-by-line source audit and retail transition replay comparison. Do not assume the primary port's menu/practice modernization is vanilla behavior.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/main.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/AGENTS.md
+
+### RPY replay container and verification value
+
+The primary parser identifies the replay format as T7RP and records a concrete load pipeline:
+
+- Header magic is T7RP; the parser expects a 0x54-byte header and a maximum 16 MiB input.
+- The body is decrypted in place from offset 0x10 using the byte key at 0x0D (subtract key from each byte, then increment key by 7), an additive checksum is verified, and the body at 0x54 is LZSS-decompressed.
+- Each stage subheader stores stage-end score, point-item count, Cherry/CherryMax/CherryPlus, graze, extend level/threshold, a u16 RNG seed, power, lives, bombs, rank byte, power-item score count, and captured-spell count.
+- The decompressed replay body contains fixed four-byte per-frame records: u16 input word plus u16 auxiliary event word; there is no run-length encoding in this representation.
+- The input word records shoot, bomb, focus, directions and skip. The auxiliary word records engine events such as accepted bomb, player contact, miss, Border start/break, enemy kill and item collection. The auxiliary stream can therefore act as a frame-level event oracle when its recorder alignment is correctly inferred.
+- Two real recording alignments exist (offset 0 and offset 1). The header does not mark which is in use; the primary parser infers the offset by comparing event streams and rejects an ambiguous result rather than silently choosing one.
+- The parser's own comments distinguish directly traced event bits from empirically inferred/unknown fields. For example, one auxiliary bit remains unidentified and is not included in the named event map.
+
+This gives W1 a practical route to deterministic comparisons if authorized retail replay files are available locally. It does not mean the primary reference's own simulation matches every replay; its pinned status notes document substantial remaining Extra/Phantasm and other replay gaps.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/rpy.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/tests/th07-rpy-format.test.mjs  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/AGENTS.md
