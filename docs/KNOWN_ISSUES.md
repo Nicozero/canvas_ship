@@ -117,7 +117,7 @@ These are not current defects. Resolve them when the dependent milestone becomes
 
 - W1 gameplay research is in progress; reference-port observations must remain distinct from original-game-confirmed behavior.
 - W2 local source/data discovery is blocked until the owner confirms the local TH07 installation path and safe import boundary.
-- W3 DonPachi removal is released for audit only; deletion requires W0 approval of the complete tracked-reference list, and CI edits require separate approval.
+- W3 DonPachi removal is complete and present on main in commit `29b4db8`. The exact-head Import, compile, smoke, and regression CI check passed. No active W3 removal task remains.
 - TH07 runtime implementation remains gated by P2–P6 and W0-approved contracts.
 
 ## Explicitly not current issues
