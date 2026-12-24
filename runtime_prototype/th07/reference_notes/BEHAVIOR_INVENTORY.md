@@ -355,3 +355,39 @@ Inspected the relevant managers in the same pinned `stage-scene.ts`. These are d
 
 Confidence is **high for the pinned port's manager code and stated ordering**, but only **medium for original TH07 equivalence**. The port comments cite specific retail routines and replay boundary witnesses, but this pass did not execute the original game or independently compare a complete set of collision traces. The remaining work is to validate enemy bullet hit/graze edge geometry and cadence, bullet cancellation/border interactions, and all laser phase transitions against retail replay traces. No Godot update contract is proposed.
 
+
+
+## 4F. Enemy-bullet hit/graze and enemy-body graze
+
+Inspected `checkEnemyBulletCollision`, `collideEnemyBody`, `collideEnemyBodyAt`, and `onGrazeAward` in the pinned primary stage source. This section captures the port's executable-derived logic and its own documented edge cases.
+
+### Enemy bullet collision and graze
+
+- The player-bullet proximity checks use axis-aligned absolute deltas from bullet center to player center. The bullet's `grazeW/grazeH` are treated as full extents and halved; player hitbox/graze values are likewise used as half-widths.
+- A live player first gets a graze opportunity when the bullet is not already grazed and its age is greater than 15. The graze rectangle is `grazeW/2 + player.grazeboxHalf + 20` horizontally and the corresponding H expression vertically. Contact sets the bullet's grazed latch, so that bullet cannot award another graze.
+- The killbox test uses `grazeW/2 + player.hitboxHalf` and `grazeH/2 + player.hitboxHalf`. It is evaluated after the graze test, so a bullet can award a graze and then hit in the same manager pass if both regions overlap.
+- If the player is in a non-alive state (deathbomb window, death squish or respawn materialize), the code does not use the ordinary graze/hit path. An ungrazed bullet older than 15 returns without contact; already-grazed or younger bullets can be silently removed if they enter the killbox. The source explicitly distinguishes this silent removal from a player contact event.
+- If the player is alive but invulnerable, bombing-invulnerable or already in hit-state, a killbox contact removes the bullet without committing a hit. Otherwise the hit path is entered. Border break is checked by the hit handler only after alive/invulnerability gates pass.
+- Enemy bullet collision runs after movement and culling. Therefore the collision uses the post-move position; ordinary off-screen culling can retire a bullet before it gets a final collision/graze check. Spawn-animation and grace-frame exceptions remain load-bearing.
+
+### Graze rewards and side effects
+
+The shared graze routine is used for enemy bullets, enemy lasers and eligible enemy bodies:
+- Spawn generic effect 8 at the midpoint between player and contact. During an active Border, an unfocused player gets three red particles; other states get one white particle. The port source reports four raw RNG draws per particle, so this cosmetic branch changes the shared gameplay RNG stream.
+- Adjust rank by +6 and add +200 score.
+- Increment the graze counter only when a bomb is not active. The other reward effects are not suppressed by the bomb: score, rank, spell graze bonus, Cherry and particles still occur.
+- During a spell card, add `2500 + floor(current Cherry / 1500) * 20` to the capture-graze bonus using the Cherry value **before** this graze's Cherry update.
+- Apply Cherry/CherryMax gain and play the graze SFX after the above operations. Order matters for the spell bonus threshold and RNG alignment.
+
+### Enemy-body graze
+
+- Enemy bodies are only considered when their ECL graze/sweep flag is armed. The live enemy head is tested first, then configured position-history samples at indices 1, 7, 13, ... up to the configured trail start.
+- Body graze uses enemy hitbox dimensions divided by 1.4, plus player graze half-width and 20 pixels. Its cadence is tied to the enemy boss-timer split clock: a graze is awarded only when the integer timer changes and reaches a multiple of six, avoiding repeat awards while slow motion holds the integer value.
+- The body killbox is a separate, tighter test using enemy hitbox dimensions divided by three plus player hitbox half-width. Graze is evaluated before body hit.
+
+### Confidence and open validation
+
+Confidence is **high for the pinned primary implementation's current geometry, gates, reward order and stated native call references**. Original retail equivalence remains **medium** pending independent trace validation. High-value replay checks include age-15/16 graze eligibility, simultaneous graze-plus-hit, invulnerability bullet consumption, silent despawn during death/respawn states, Border/bomb graze counter suppression, body graze cadence under slow motion, and the exact reward/RNG event order.
+
+**Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
