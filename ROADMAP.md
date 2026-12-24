@@ -40,7 +40,7 @@ Milestone implementation status is described below. Active does not mean complet
 3. **Research before simulation:** TH07 behavior and local source formats must be evidenced before shared runtime contracts or gameplay implementation.
 4. **Preserve user work:** editor migration, save/load, undo/redo, and editor asset import/export must be tested as complete workflows.
 5. **Keep original data local:** original TH07 files and extracted copyrighted assets stay out of Git and distributed exports; importer code and reproducible tests remain in the repository.
-6. **Data-driven mods first:** custom content is the initial mod scope; executable extensions require a later security review.
+6. **If modding is separately approved:** prefer data-driven content; executable extensions require a later security review.
 7. **One production editor:** the current production editor remains authoritative. Do not revive the retired Editor V2 as a parallel implementation.
 8. **No speculative framework:** do not build a general plugin, networking, or mod-scripting framework before its prerequisites and real use cases exist.
 9. **Evidence-based completion:** code alone does not complete a milestone. Required tests, device checks, and documentation must also be satisfied.
