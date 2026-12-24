@@ -84,6 +84,41 @@ Secondary repository source map inspected:
 | Dialogue / title / presentation | `dialogue.ts`, `title-scene.ts`, `anm.ts`, `std.ts` | `ascii.cpp`, `effect.cpp`, `stage.cpp` | Not started | Parser/runtime paths identified; visual fidelity not audited |
 | Audio / replay | `audio/audio.ts`, `bgm.ts`, `rpy.ts` | `sound.cpp`, `midi.cpp`, `replay.cpp`, `docs/replay.md` | Not started | Replay workflow exists; full parity is explicitly not complete upstream |
 
+
+
+## 4A. Frame update order — primary implementation observation
+
+Inspected `src/game/stage-scene.ts::update(input)` at primary revision `3d92f7c2c61630958a7d8732608106b666873d32` (source lines 2064–2356). This is the web port's explicit ordering, with many comments cross-referencing scheduler priorities and original executable routines. It is not yet an independently validated full original-engine schedule.
+
+1. Increment stage frame and synchronize fixed pools.
+2. Continue screen and pause are early-return full gameplay freezes; pause input is handled before normal gameplay.
+3. Process pending stage results / game-over timer / stage-clear presentation and progression.
+4. Snapshot dialogue freeze and message-active predicates. They are deliberately distinct: full dialogue freezes selected managers; timestamp-only MSG may leave gameplay active.
+5. Begin bomb frame; apply bomb Cherry drain for bombs active at frame entry or pending cleanup.
+6. Process held bomb input, Border break, cooldown, bomb activation, and bomb effects. Bomb input is modeled as a held bit, not a pressed edge.
+7. Snapshot shot-allocation permission from bomb state at frame entry.
+8. Advance player-shot collision clock, then player update (movement, focus, shot move/fire state, timers) unless full-dialogue frozen.
+9. Update existing popups; then player death/respawn and stage frame when not frozen.
+10. Advance stage intro/transition and spell presentation runners.
+11. Tick Cherry/Border and Border presentation when not frozen.
+12. Update existing player bullets, fire/allocate new player bullets, then clear aim caches.
+13. Update enemies/ECL; then focus effect and particles. These continue during the primary port's full-dialogue freeze, despite player and priority-12 managers being frozen.
+14. Update items, enemy bullets and lasers when not frozen.
+15. Advance dialogue/MSG at the tail, after priority-12 item/bullet processing. The freeze predicate is captured at frame entry, so dialogue ending mid-frame does not retroactively unfreeze earlier managers.
+16. Finish bomb presentation, update player effects and screen effects, evaluate stage timeline completion/results, then update high score.
+
+**Important ordering consequences explicitly documented by the source:**
+- Existing player shots move before the current frame's firing pass allocates new shots.
+- Enemy manager repopulates player aim snapshots for the *next* player tick; current frame firing consumes previous snapshots.
+- Newly spawned items during the item/bullet callback do not receive their first item update until the next frame.
+- Dialogue started by an enemy timeline during this frame is advanced at the MSG tail on this same frame; a dialogue already active at frame entry controls this frame's freeze.
+- Collision timing is not one universal clock: player-shot collision has a separate slow-motion-aware clock, while enemy/player and bullet systems have their own gates/timing. Exact ordering of each collision subroutine still needs deeper tracing.
+- Bomb handling precedes player movement; moving bomb activation after movement changes the spawn position of player-attached bomb actors.
+
+**Confidence:** High that this is the primary port's current ordering; medium for claims about original scheduler ordering because comments cite executable addresses/priorities but this pass did not independently inspect each cited decompilation function or replay trace. Do not freeze a Godot scheduler contract from this list yet.
+
+**Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts#L2064-L2356
+
 ## 5. Important limitations / unresolved questions
 
 1. The primary README states replay-golden parity is still in progress; Extra/Phantasm have lower confidence than Stages 1–6. The project must not inherit its broad “playable” claim as proof of faithful conversion.
