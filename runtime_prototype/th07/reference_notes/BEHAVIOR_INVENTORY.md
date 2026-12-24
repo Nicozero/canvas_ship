@@ -776,3 +776,37 @@ Independent v1.00b source: `Cirno-Labs/th07` pin `a67fa3569ed179490c3385fe02b05d
 The pinned primary port's `stage-scene.ts::checkEnemyBulletCollision` models the ordinary player graze/hit boxes and invulnerability consumption, but it does not model the native 96 hit-area scan, area item type, result-2 conversion, or per-bullet `0x1000` conversion immunity. Its collision path is therefore an approximation for bomb-created hit-area interactions. The existing W1 audit already notes this gap; this follow-up supplies the native call-flow details and a concrete source example.
 
 Evidence classification: **independent v1.00b source reconstruction cross-check**, not a new canvas_ship execution against retail. Cirno-Labs reports byte-identical executable parity and replay trace comparison at this pin, but W1 has not independently rerun those tests. Godot implementation remains not started.
+
+
+## 4R. Enemy-laser phase and collision timing — source audit
+
+Inspected the pinned primary reference's `src/game/stage-scene.ts` laser updater, collision helper and renderer at `AgentMystia/th07_web@3d92f7c2c61630958a7d8732608106b666873d32`. The implementation annotates these paths against native `FUN_004241c0` (laser manager/update), `FUN_0043b650` (player/laser collision) and `FUN_004253b0` (laser rendering), plus replay-boundary observations. These are primary-port source observations with native address/replay annotations, not a fresh independent retail execution by W1.
+
+### Per-laser update and phase transition order
+
+- Each allocated laser is updated in its pool/list order. Its far endpoint advances by `speed * slowRate`; the near endpoint trails to enforce `maxLength`, then clamps at zero.
+- Phase 0 is GROW. Unless flag bit 0 is set, the visible/collision width remains a 1.2-pixel telegraph for the early part of the phase, then ramps toward the authored width over the final `min(growDuration, 30)` frames. Hit testing is gated separately by `telegraphDelay`.
+- GROW collision is checked before the phase counter advances. If the phase completes, the laser switches to HOLD and resets its phase counter/fraction. The same manager pass performs a second collision call using the old GROW geometry, not the newly expanded HOLD geometry.
+- Phase 1 is HOLD. It sets full display width and checks collision using the full beam length. At completion it transitions to SHRINK, resets its phase clock, and immediately falls through to a phase-0 SHRINK collision in the same pass.
+- Phase 2 is SHRINK. Unless flag bit 0 is set, display width decreases linearly from full width. Its collision shape is a width-sized region around the beam midpoint, not the full beam length. The phase ends by retiring the slot.
+- The shared phase counter advances at the tail using a fractional accumulator under slow motion. Collision therefore sees the current phase number; a separate collision pass after the update would test the next phase number and can miss graze cadence boundaries.
+- A zero shrink duration retires immediately on HOLD completion. The laser is also freed when the near endpoint reaches 640.
+
+### Collision geometry and eligibility
+
+- Player-relative coordinates are transformed into the beam's local frame using the native rotation convention. The source notes that using the opposite angle mirrors angled beams around their anchor; axis-aligned cases do not reveal this defect.
+- Direct-hit geometry is an AABB against the laser's oriented local box, expanded by the player's hitbox half-size. HOLD uses the full beam length; GROW/SHRINK use half the current display width as the along-axis extent, centered at the midpoint between near/far endpoints.
+- GROW collision is disabled before `telegraphDelay`; SHRINK collision is disabled at/after `shrinkCutoff`. This cutoff is collision-only: rendering continues through the allocated shrink tail.
+- Laser graze is checked only when `phaseFrame % 12 == 0`. The graze box is padded by a flat 48 pixels on both local axes. This is distinct from the enemy-bullet path's 20-pixel graze padding and its 16-frame bullet-age delay.
+- Collision returns no hit/graze when the player is not in the ALIVE state. Spawn invulnerability is still ALIVE and is handled by the subsequent player-hit gate; deathbomb/death/respawn non-alive states do not run this laser collision.
+- A laser graze awards through the ordinary graze path; a direct hit records laser contact and enters the player-hit path. Laser collision is separate from bullet hit-area interception and does not use the bullet result-2 item conversion path.
+
+### Fidelity implications / unresolved checks
+
+- Do not reduce laser behavior to a single static rotated rectangle. Phase-specific geometry, telegraph delay, shrink cutoff, per-phase collision call count, transition fallthrough and timer order all affect hit/graze results.
+- Do not stop drawing at `shrinkCutoff`; the primary source explicitly records long shrink tails that remain visible after collision ends.
+- The pinned source records a Stage-3 slot-1 native graze at processing 4504 as a rotation-sign/boundary witness and another at PRE4504 as the phase-12 cadence witness. These are source comments about replay observations; W1 has not independently rerun the native executable or replay harness.
+- This pass did not independently inspect the Cirno-Labs source file because its repository path could not be resolved through the connected GitHub file fetch. The existing §4Q independent player/bullet collision cross-check remains valid; this laser phase audit is currently primary-source-only.
+- No Godot implementation or shared scheduler contract is proposed.
+
+Evidence classification: **primary-port source audit with native function/address annotations and replay-boundary claims**. Native retail parity remains unverified by W1. Source: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
