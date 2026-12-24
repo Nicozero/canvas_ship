@@ -628,7 +628,7 @@ These are implementation-level observations from the pinned primary reference an
 
 ### Stage transition and carry observations
 
-The primary stage scene represents a run's cross-stage state with a RunCarry object. Its documented purpose is specifically “everything that survives a stage transition within one credit”; the main route tears down the cleared stage and constructs the next stage with that carry. The source and main-route comments identify at least score, high score, graze, lives, bombs, power and Cherry state as carry data. Cherry, CherryMax, CherryPlus and captured-spell count are explicitly restored into the next stage's CherrySystem.
+The primary stage scene represents a run's cross-stage state with a RunCarry object. Its exact declared fields are score, hiScore, graze, pointItems, lives, bombs, power, cherry, cherryMax, cherryPlus, spellsCaptured, extendLevel, rank, optional rankAccumulator, and optional powerItemCountForScore. The main route tears down the cleared stage and constructs the next stage with this carry. The primary parser restores cumulative replay snapshots separately from stage-entry baselines.
 
 - Main difficulties progress through stages 1–6; Extra and Phantasm are separate stages 7 and 8. Clearing Stage 6, Extra or Phantasm ends the credit and returns to title in the primary port.
 - The stage-results tally is a separate state from the stage-clear transition. The player may advance after the tally has been visible for more than 90 frames with a shoot/confirm edge, or after a 900-frame timeout.
@@ -687,7 +687,7 @@ The stage host distinguishes cumulative run counters from the values shown in a 
 
 The RPY stage subheader includes point-item count, graze, score-at-end and extend progress alongside the gameplay state. The primary parser therefore provides evidence to compare both cumulative run state and stage-local result accounting; comparing only the visible final score is insufficient to validate result settlement.
 
-The exact result-screen formula, player-penalty multiplier branches and every stage-specific carry exception are not fully reconstructed in this pass. The primary source notes at least two penalty scale branches (3 -> 5/10 and 4 -> 2/10) in its replay metadata comments, but this inventory does not promote those isolated notes into a complete clear-bonus formula.
+The exact result-screen formula is now recorded from the primary stage host's annotated clear-bonus routine: internal base = stage * 100,000 + stageGraze * 50 + stagePointItems * 5,000 + CherryMax; route-final clears add lives * 2,000,000 and bombs * 400,000 when stage >= 7, or Stage 6 passes the Gui.cpp:1365 practice/replay gate. Difficulty multipliers are Easy ×0.5, Normal ×1, Hard ×1.2, Lunatic ×1.5, Extra ×2, Phantasm ×1.0. Player Penalty then scales the whole amount by ×0.5 when startingLives is 3 or ×0.2 when it is 4; the parser comments identify this as a starting-lives byte, not a continues count. The tally displays internal values ×10. This is the primary reference's documented executable mapping; stage-specific gate behavior and retail parity still need replay validation.
 
 **Sources:**  
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
