@@ -112,7 +112,7 @@ Research streams W1 and W2 can begin concurrently. Implementation streams I1–I
 - Separate stage content data from interpreter behavior.
 - Start with one representative encounter before expanding coverage.
 
-**Depends on:** W1 behavior map, W2 import contract, W3 simulation, W5 bullet API.  
+**Depends on:** W1 behavior map, W2 import contract, I1 simulation, I3 bullet API.  
 **Deliverable:** data-driven stage/boss execution with replayable encounter tests.
 
 ### I5 — Scoring, Cherry/Border, items, progression
@@ -122,7 +122,7 @@ Research streams W1 and W2 can begin concurrently. Implementation streams I1–I
 - Implement item pickup/collection, power, score, extends, lives/continues, and bonuses.
 - Verify thresholds, rounding, timing, and interactions with bombs, graze, and boss/spellcard outcomes.
 
-**Depends on:** W1 specification, I1 game-state contract, W5 collision/graze events, W6 stage/boss events.  
+**Depends on:** W1 specification, I1 game-state contract, I3 collision/graze events, I4 stage/boss events.  
 **Deliverable:** scoring/progression subsystem with table-driven tests.
 
 ### I6 — Rendering, presentation, audio
