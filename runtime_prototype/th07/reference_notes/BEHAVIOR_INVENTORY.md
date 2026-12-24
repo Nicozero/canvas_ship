@@ -660,3 +660,36 @@ This gives W1 a practical route to deterministic comparisons if authorized retai
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/rpy.ts  
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/tests/th07-rpy-format.test.mjs  
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/AGENTS.md
+
+
+## 4N. SFX slot model and score-result boundaries
+
+### Sound-effect slot model
+
+The pinned primary stage host documents a native sound-effect slot table read from the executable at 0x494a78:
+
+- The table contains 38 entries, each 8 bytes: WAV index, signed volume in millibels, and priority.
+- ECL, SHT and engine sound IDs index this slot table, not the shorter WAV filename list. Multiple slots may refer to the same WAV at different configured volumes.
+- Initialization duplicates the source buffer per slot and applies the slot's volume. Playback restarts that slot's duplicated buffer, so the native model is one voice per slot rather than an unlimited voice per WAV.
+- The primary source cites enemy death sounds alternating between slots 2 and 3, which reference the same WAV at -1200 and -1500 millibels.
+- The primary implementation's own player-shot comment notes that the SHT per-shot SFX ID is parsed but not wired through; the current host uses a fixed fire sound instead. This is an explicit upstream fidelity gap, not a behavior to copy into Godot.
+
+The table and playback comments provide a concrete target for a Godot-native SFX slot model, but no audio runtime should be designed from this alone: priority arbitration, interruption behavior across all slots, attenuation, device output and exact per-frame playback timing still require dedicated verification.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/player.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts
+
+### Results and per-stage counters
+
+The stage host distinguishes cumulative run counters from the values shown in a particular stage's clear tally. Its comments state that point-item and graze totals persist across stages, while the clear-result screen captures per-stage deltas from entry baselines. Replay snapshots restore cumulative totals, so the stage scene retains separate entry baselines to compute the result deltas.
+
+The RPY stage subheader includes point-item count, graze, score-at-end and extend progress alongside the gameplay state. The primary parser therefore provides evidence to compare both cumulative run state and stage-local result accounting; comparing only the visible final score is insufficient to validate result settlement.
+
+The exact result-screen formula, player-penalty multiplier branches and every stage-specific carry exception are not fully reconstructed in this pass. The primary source notes at least two penalty scale branches (3 -> 5/10 and 4 -> 2/10) in its replay metadata comments, but this inventory does not promote those isolated notes into a complete clear-bonus formula.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/rpy.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/AGENTS.md
