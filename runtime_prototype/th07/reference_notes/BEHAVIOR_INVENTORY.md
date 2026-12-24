@@ -465,3 +465,49 @@ The secondary source also exposes the native hit-area lifecycle:
 - Hit-area collision is evaluated before normal player graze/hit state checks. Therefore, this bomb-created area can intercept enemy bullets and convert them to items according to the manager's result-code path.
 
 Source: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
+
+
+## 4I. Native bullet cancellation, pool exhaustion and item conversion
+
+A further pass over `Cirno-Labs/th07/src/bullet.cpp`, `src/item.cpp`, `src/player.cpp` and `src/bomb.cpp` separates several operations that can look like one generic “clear bullets” effect. These are source-level findings from the clean-room reconstruction; they have not been validated against a controlled retail replay in this project.
+
+### Bullet clear APIs are not interchangeable
+
+- `BulletManager::ClearAll(mode)` scans all 1,024 bullet slots and skips both free state 0 and dying state 5. For modes 1–2 it spawns the configured `clearItemType` using the same mode as the item state, then zeroes the bullet record. For modes 3–8 it spawns item type 8 in state 1, then zeroes the record. Mode 0 and modes 9+ do not immediately free the bullet: they set state 5 and let the dying animation/update path finish.
+- The same `ClearAll` pass scans 64 laser slots. An active laser carrying flag 4 is exempt unless the clear mode is exactly 10. A laser before its ending state is transitioned to state 2, its timer reset and width restored. For modes 1–8, item drops are distributed along the beam from start offset toward end offset in 32-unit steps; modes 1–2 use `clearItemType`, modes 3–8 use item type 8. The beam's end-hit frame counter is reset.
+- `ClearAllWithBonus(maxBonus, toItems)` is a different operation. It skips only free state 0, so it also visits bullets already in dying state 5. Each visited bullet creates a `clearItemType` item, gets a popup, contributes to the returned bonus, and is set to state 5. Per-bullet popup bonus begins at 2,000 and rises by 20 until capped at `maxBonus`. Active lasers transition toward ending; when `toItems` is true, this routine creates one item at the laser origin and additional items every 32 units along the beam. This routine sets the same 10-frame `clearAllFrames` suppression window.
+- `ConvertBulletsToItems(pos, radius)` is separate again: it uses squared Euclidean distance from the supplied center, skips states 0 and 5, spawns item type 6 in state 1 at each qualifying bullet position, and zeroes the bullet record. It does not use the clear-item type or the clear-all suppression timer.
+- `SpawnBullet` checks `clearAllFrames`; during that window newly spawned bullets are placed directly into dying state 5 unless their flags include `0x1000`. Laser spawning has a separate gate: during the same window it is rejected unless shooter flag 4 is set.
+
+These distinctions matter for item type, item launch state, whether a bullet is immediately reusable or remains in its dying animation, whether lasers are exempt, and whether new bullets are suppressed after the clear.
+
+### Bullet pool allocation and update
+
+- The manager owns 1,024 usable bullet slots plus a sentinel slot at index `0x400`. Reset marks that sentinel with state 6 and initializes `nextBullet` to the first slot.
+- Spawn allocation starts at `nextBullet`, scans forward at most 1,024 slots, wraps when it reaches the sentinel, and returns failure if no state-0 slot is found. On success the cursor advances to the following slot (or wraps to the first slot at the sentinel). Thus allocation is cursor-relative rather than a fresh scan from slot zero.
+- The update pass calls item update first, resets `bulletCount`, then scans bullet slot 0 followed by slots 1023 down to 1. It increments `bulletCount` for every nonzero state, including dying bullets. Spawn-animation states use their own slower movement and sprite-update path; they do not enter ordinary movement/cull/player-collision logic until the spawn animation completes.
+- Ordinary bullet movement and bounds handling precede player graze/hit tests. A normal off-field bullet is freed before collision on its first out-of-bounds observation; bullets with direction-change/bounce flags in mask `0xDC0` can remain out of bounds for up to 127 counted frames and are freed when the counter reaches 128. A configured bounds-check delay postpones this test.
+- Dying state 5 is still updated and drawn through its own sprite path; it is not the same as a free slot. This is why clear modes that only set state 5 do not immediately make capacity available.
+
+### Item pool and spawn side effects
+
+- The item manager has `0x44c` (1,100) usable slots. Spawn starts at `nextIndex`, advances/wraps through the pool, and initializes the first inactive slot. If all slots are active it returns the sentinel item at index `0x44c`; callers should not treat that sentinel as a successfully spawned item.
+- At power 128 or above, item types 0 and 2 are converted to type 7 before allocation. This is an allocation-time conversion, distinct from the later `ConvertPowerItems` pass, which changes already-active power items and resets their vertical velocity when needed.
+- All newly spawned items start with velocity (0, -2.2) and retain the requested state except for special state remapping: state 3 becomes state 1, and state 4 becomes state 0. State 2 chooses a random target (x in [48,336), y in [-64,128)) using two RNG draws and stores the original position as its initial velocity for the interpolation path. Thus scatter-style item spawning changes the shared RNG stream; a full pool does not reach those initialization/RNG operations.
+- `CollectAll` does not immediately deactivate items: it changes every active item's state to 1 and sets velocity to (0, -0.5). The subsequent item update owns collection/movement progression.
+
+### Hit-area allocation correction
+
+The native hit-area array has 96 entries, but `AddHitArea` and `AddHitAreaCircle` scan indices 0 through 94 (`i < 0x5f`) when searching for a free entry, while collision checks and per-frame expiry update scan all 96 entries (`i < 0x60`). This is a source-level asymmetry: the last slot is checked/updated but is not selected by these allocation helpers. Do not simplify the implementation to assume all 96 slots are allocatable through these functions.
+
+The AABB helper marks an area active by nonzero width; the circle helper marks it by nonzero radius. Expiry clears radius and width when `framesLeft <= 0`; otherwise it decrements the lifetime and then grows the radius. The player bomb's initial radius-32, growth-8, 16-frame area and its later expanding/orb hit areas are concrete call sites, so the earlier radius-32 / 16-per-frame / 50-frame summary should not be treated as the only native hit-area use. For example, the inspected Sakuya B bomb path also creates a radius-32, growth-8, 16-frame area, and subsequent orb paths create additional circular areas.
+
+### Confidence and unresolved validation
+
+Confidence is **high for the inspected secondary-source control flow and constants**, not for universal original-game parity. Replay checks should distinguish: clear modes 0, 1, 2, 3–8, 9 and 10; bullet flags `0x1000` and `0xDC0`; already-dying bullets during bonus clears; laser flag-4 exemption; full bullet/item pools; state-2 item RNG consumption; power-128 item conversion; and overlapping hit-area allocation/expiry. The secondary repository's moving `main` reference should be pinned to an exact commit before any later implementation contract relies on these details.
+
+**Sources:**
+- https://github.com/Cirno-Labs/th07/blob/main/src/bullet.cpp
+- https://github.com/Cirno-Labs/th07/blob/main/src/item.cpp
+- https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
+- https://github.com/Cirno-Labs/th07/blob/main/src/bomb.cpp
