@@ -54,7 +54,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Validate clear modes, laser flag-4 exemption, `0x1000` clear immunity, pool exhaustion and item RNG effects against retail replay traces; the source-level dying-state inclusion mapping is now documented.
 - Confirm whether authorized local retail SHT/replay inputs are available; the upstream generated data alone cannot establish independent retail parity.
 - Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; 53/60/61/147 remain unhandled in the primary dispatcher, op127 is an explicit primary-port no-op but not yet classified for retail, and op141 is reported as a dead jump-table entry.
-- Complete the exact RunCarry field/exception audit, stage-specific boss/spell transitions and the full score/clear-bonus formula audit; current §4M/§4N are initial source-level passes.
+- Exact RunCarry fields and the primary clear-bonus formula are now documented in §4M/§4N. Remaining: verify every Stage 6 practice/replay gate and stage-specific carry exception against retail traces.
 - Complete BGM transition and replay playback/recording parity audit; §4L/M establish only the documented primary paths.
 - Independently verify SFX priority arbitration and all 38 slot playback/interrupt semantics against retail traces; the current audit only establishes the documented table and one-voice-per-slot model.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
@@ -69,7 +69,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue the remaining detailed score/clear-bonus, stage-carry, BGM and replay parity audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Continue the remaining Stage 6 clear-bonus gate and carry exceptions, BGM transition and replay parity audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
