@@ -55,13 +55,13 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 ## Branch and PR
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
-- Latest W1 head at this handoff: `6de27ab2aa1b7a5052059fb3457dbcac029c250c`.
-- Current base check: W1 branch is 24 commits ahead and 3 behind `main`; the changed W1 worker file overlaps W0 coordination updates and needs careful reconciliation before PR readiness.
+- Latest research commits include the bullet-clear/pool audit and secondary-source pin; the live branch head is tracked by PR #128.
+- Current base check: W1 branch is 27 commits ahead and 4 behind `main`; the changed W1 worker file overlaps W0 coordination updates and needs careful reconciliation before PR readiness.
 - Exact-head CI lookup: no pull-request workflow runs were returned for this head. This is not a passing CI result; documentation-only changes do not remove the repository CI gate. Do not mark PR ready or merge.
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Next pin the secondary decompilation to an exact commit and continue ECL opcode cross-checks only where concrete implementation evidence exists. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Continue ECL opcode cross-checks only where concrete implementation evidence exists; otherwise focus on tracing clear/item semantics against available source and retain retail replay validation as an explicit gate. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
