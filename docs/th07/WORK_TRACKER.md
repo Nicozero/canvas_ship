@@ -13,7 +13,7 @@ Statuses: **Not started** = assigned but no work authorized/performed; **In prog
 - Default branch `main` remains at `0e12e6be69d83a3200574ad3c939a48e32f0b474` (`docs: record TH07 conversion parallel work plan (#124)`).
 - Open PRs: #125 coordination; #122 README rebuild; #120 repository guidance alignment; #118 rectangular marquee selection.
 - PR #125 is open and reported mergeable, but has no independent review.
-- GitHub Actions run #1905 (ID `51386649423`) passed on the exact current PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI if the PR head changes.
+- GitHub Actions run #1905 (ID `51386649423`) passed on the previous PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI against the current head before merge.
 - PR #120 is open and currently reported not mergeable; head `6351f9ab5be57fef78542bf02529f4e019d53f95`; its GitHub Actions run #1839 (ID `51338840994`) passed. It changes `docs/ARCHITECTURE.md`, overlapping the planned roadmap reconciliation.
 - PR #118 and #122 are open and were reported mergeable at the last check. Recheck their heads/CI before integration.
 - Main-head Godot CI baseline for the audited main SHA completed successfully. This is not a substitute for PR-specific checks.
