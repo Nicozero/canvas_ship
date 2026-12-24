@@ -15,11 +15,11 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 ## D-002 — DonPachi is removed, not retained as a mode
 
 - **Date:** 2026-12-23
-- **Status:** Approved; removal not yet completed
+- **Status:** Approved; removal completed
 - **Decision:** DonPachi is not a fallback, alternate mode or parallel game. Remove all DonPachi-specific prototype code, scenes, assets, tests and CI references in a separate focused cleanup.
 - **Evidence:** `TH07_CONVERSION_TASK.md` and main commit `9541853ef6dfb3ee2ad25a77cdda599299912a92` introduced the isolated DonPachi-feel prototype.
 - **Rationale:** Keep the project direction unambiguous and prevent obsolete prototype systems from becoming accidental dependencies.
-- **Implementation status:** Pending W3 audit and PR.
+- **Implementation status:** Complete on main commit `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`; PR #130 was superseded/closed after the focused removal landed directly on main. Exact-head Import, compile, smoke and regression CI passed.
 
 ## D-003 — Preserve the pixel editor as a separate product
 
@@ -40,13 +40,12 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 ## D-005 — Owner-approved roadmap reconciliation direction
 
 - **Date:** 2026-12-24
-- **Status:** Direction approved; implementation pending
-- **Decision:** The project owner approved W0's recommended roadmap reconciliation direction on 2026-12-24. The current roadmap and architecture remain unchanged until a focused reconciliation PR is reviewed and merged.
-- **Conflict:** The TH07 plan targets a near-complete TH07 conversion; the existing roadmap targets an editor-authored shmup proof and vertical slice. These scopes and acceptance criteria are not interchangeable.
+- **Status:** Implemented
+- **Decision:** The project owner approved W0's recommended roadmap reconciliation direction on 2026-12-24; it was implemented in PR #129.
+- **Resolution:** The roadmap and architecture conflict was resolved by merged PR #129 (`0b504ee3dc05d2221ffd122d735a790b4b287c1b`).
 - **Approved direction:** Preserve P0 editor stabilization and P1 animation workflow; keep the pixel editor independent; replace the old P2–P4 DonPachi-feel/vertical-slice runtime direction with a separately gated TH07 conversion program; keep TH07 local source/import boundaries explicit; do not promote Story, Roguelite, online, co-op or mod scripting into commitments without separate approval.
-- **Rationale:** The owner approved this product direction, but implementation must remain a separate, reviewable documentation change and must not authorize broad gameplay implementation.
-- **Resolution:** PR #129 merged at `0b504ee3dc05d2221ffd122d735a790b4b287c1b`; P0/P1 remain active and P2–P6 are now the gated TH07 conversion milestones.
-- **Next step:** Complete M0 prerequisites; no gameplay implementation is authorized until W1/W2 evidence and shared contracts are reviewed.
+- **Rationale:** Keep P0/P1 editor commitments active while gating the separate TH07 conversion behind research, import evidence and reviewed contracts.
+- **Current gate:** P0/P1 remain active; P2–P6 are gated TH07 conversion milestones. No gameplay implementation is authorized until W1/W2 evidence and shared contracts are reviewed.
 
 ## D-006 — Worker numbering is scoped to the five-worker coordination system
 
