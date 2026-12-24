@@ -9,7 +9,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
 ## Current status
-**In progress — source inventory, SHT aggregate audit, collision/graze tracing, native collision result-code audit, and bullet-clear/pool/item-conversion audit committed to the W1 branch.**
+**In progress — source inventory, SHT aggregate audit, collision/graze and native hit-area audit, bullet-clear/pool/item-conversion audit, ECL op142 correction, Cherry/Border economy, and MSG/audio scheduling audit committed to the W1 branch.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
@@ -35,7 +35,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 
 ## Findings
 - Player movement uses priority resolution rather than cancelling opposing directions; the source documents right-over-left and up-over-down. The deathbomb meter persists across hits and is not reset on each collision; successful late deathbombs can shorten later windows.
-- The primary ECL VM is broad but not uniformly complete: ambience ops 139/140 have incomplete host/render integration, op142's shield expiry is unresolved, op149 is a presentation no-op in the current port, and numeric IDs 53/60/61/147 have no handler. Op141 is documented as a confirmed dead jump-table entry; op127 still needs independent confirmation.
+- The primary ECL VM is broad but not uniformly complete: ambience ops 139/140 have incomplete host/render integration, op142 is implemented in the pinned reference as an N-frame shield with manager-tail slow-motion split-clock countdown, op149 is a presentation no-op in the current port, and numeric IDs 53/60/61/147 have no handler. Op141 is documented as a confirmed dead jump-table entry; op127 still needs independent confirmation. Retail v1.00b parity for op142 remains a replay gate.
 - Primary reference is a TypeScript browser implementation driven by original ECL/STD/ANM/MSG/SHT data; its own README reports playable Stages 1–8 but lower confidence for Extra/Phantasm and explicitly incomplete replay parity and several UI/persistence features.
 - The primary code uses a 60 Hz fixed-step loop with bounded catch-up, held/pressed-edge input, an executable-derived 16-bit RNG, SHT-driven player movement/shot tables, an ECL VM, and a separate Cherry/Border state machine.
 - Six character/shot combinations are represented; SHT records supply movement, hitbox/graze, item radii, deathbomb window and power-tiered shot records.
@@ -44,6 +44,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Important open gap: exact simulation update order, collision timing, coordinate-space conversion and RNG call order are not yet established. No shared runtime contracts have been proposed.
 
 - Added `runtime_prototype/th07/reference_notes/ECL_OP142_FOLLOWUP.md`: corrected the initial op142 uncertainty using the pinned primary reference's implementation, manager-tail split-clock countdown, damage settlement path and focused slow-motion regression test. Retail v1.00b replay confirmation remains open.
+- Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle) and §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata). These are source-level audits, not blanket retail-parity claims.
 
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
@@ -52,7 +53,8 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Validate native hit-area item conversion, `0x1000` bullet-flag behavior, and result-code edge cases against retail replay traces; the primary port does not currently model the native 96 hit-area array.
 - Validate clear modes, laser flag-4 exemption, `0x1000` clear immunity, pool exhaustion and item RNG effects against retail replay traces; the source-level dying-state inclusion mapping is now documented.
 - Confirm whether authorized local retail SHT/replay inputs are available; the upstream generated data alone cannot establish independent retail parity.
-- Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; current inventory is based on the primary port's dispatcher and comments.
+- Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; 53/60/61/147 remain unhandled in the primary dispatcher, and op127 remains unclassified.
+- Complete boss/spellcard phase, score/bonus, stage-transition carry, and audio/replay source audits; distinguish source behavior from the primary reference's own known Extra/Phantasm and replay gaps.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
 - Distinguish web-reference behavior from original-game-confirmed behavior throughout.
 
@@ -60,12 +62,12 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
 - Latest research commits include the bullet-clear/pool audit and secondary-source pin; the live branch head is tracked by PR #128.
-- Current base check: W1 branch is 27 commits ahead and 4 behind `main`; the changed W1 worker file overlaps W0 coordination updates and needs careful reconciliation before PR readiness.
+- Current base check must be refreshed against live `main` before rebase; the W1 worker file overlaps W0 coordination updates and needs careful reconciliation before PR readiness.
 - Exact-head CI lookup: no pull-request workflow runs were returned for this head. This is not a passing CI result; documentation-only changes do not remove the repository CI gate. Do not mark PR ready or merge.
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue ECL opcode cross-checks only where concrete implementation evidence exists; otherwise focus on tracing clear/item semantics against available source and retain retail replay validation as an explicit gate. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Continue the boss/spellcard, scoring, stage-transition and audio/replay source audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
