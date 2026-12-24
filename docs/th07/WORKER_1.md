@@ -43,6 +43,8 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Secondary clean-room source provides independent cross-reference for player, bomb, bullet, enemy script, item and stage manager behavior. It reports byte-identity with retail TH07 v1.00b, but its claims and comments still require careful source/replay verification.
 - Important open gap: exact simulation update order, collision timing, coordinate-space conversion and RNG call order are not yet established. No shared runtime contracts have been proposed.
 
+- Added `runtime_prototype/th07/reference_notes/ECL_OP142_FOLLOWUP.md`: corrected the initial op142 uncertainty using the pinned primary reference's implementation, manager-tail split-clock countdown, damage settlement path and focused slow-motion regression test. Retail v1.00b replay confirmation remains open.
+
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
 - Validate the decoded twelve SHT tables against authorized local retail files and replay traces; current aggregate table counts and behavior-selector mapping are verified against the pinned web-port embedded data only.
