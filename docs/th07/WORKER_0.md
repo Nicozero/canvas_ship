@@ -31,7 +31,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 ## Dependencies and blockers
 
 - Roadmap reconciliation direction is owner-approved; implementation remains queued until PR #120 is resolved because it overlaps `docs/ARCHITECTURE.md`.
-- PR #125 had a successful CI run on prior head `26bc69a89df613e34d15e798002db8c16f223561`. Subsequent coordination-document commits advanced the branch; no workflow run or status is currently recorded for the latest head.
+- GitHub Actions run #1905 (ID `51386649423`) passed on the exact PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI if the head changes.
 - PR #125 has no independent review and is not merged.
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
@@ -48,11 +48,11 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - Read `ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, and `runtime_prototype/TH07_CONVERSION_TASK.md`.
 - Confirmed `docs/th07/` did not exist and established this coordination document set on a dedicated branch.
 - Recorded the owner-approved roadmap reconciliation direction in D-005.
-- Verified PR #125 CI run #1898 succeeded on the earlier head; the latest head still needs a CI run.
+- Verified PR #125 CI run #1905 (ID `51386649423`) succeeded on exact head `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
 
 ## Outstanding work
 
-- Obtain an independent review of PR #125; ensure CI runs and passes on the exact latest head before merge.
+- Obtain an independent review of PR #125; recheck CI if the head changes before merge.
 - Resolve PR #120 before editing the overlapping `docs/ARCHITECTURE.md`; then prepare the focused roadmap/architecture/known-issues reconciliation PR.
 - After #125 merges, release W1 research and W3 cleanup independently; release W2 after local source access is confirmed; release W4 after roadmap alignment.
 - Reconcile old W0–W8 technical workstream numbering with the permanent W0–W4 identities.
@@ -63,7 +63,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - See `DECISIONS.md`; D-005 records owner-approved roadmap direction, D-006 records worker numbering, and D-007 separates research from implementation.
 - Main baseline at audit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`.
 - PR #124 is merged; current open PRs are #118, #120, #122 and #125.
-- PR #125 remains unreviewed and unmerged; latest-head CI is not yet verified.
+- PR #125 remains unreviewed and unmerged; exact-head CI run #1905 passed on `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
 
 ## Branch and PR
 
@@ -74,7 +74,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Exact next action
 
-Obtain independent review for PR #125 and arrange a CI run for its exact latest head SHA. Before merging, confirm GitHub reports it mergeable and all required checks passed for that exact SHA. Do not release workers until the coordination PR is merged. Resolve PR #120 before the roadmap/architecture reconciliation.
+Obtain independent review for PR #125. Before merging, confirm GitHub still reports it mergeable and all required checks passed for the exact current head SHA. Do not release workers until the coordination PR is merged. Resolve PR #120 before the roadmap/architecture reconciliation.
 
 ## Handoff/update requirements
 
