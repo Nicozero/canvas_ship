@@ -749,3 +749,30 @@ External references:
 - https://github.com/N0zoM1z0/th07
 
 This does not close the original-game validation gates by itself. The replay files are available online, but the retail executable is still required for native execution/trace validation; do not replace it with the v1.00 binary or a reconstructed executable whose runtime playability is not established.
+
+
+## 4Q. Native hit-area collision and bullet conversion follow-up
+
+Independent v1.00b source: `Cirno-Labs/th07` pin `a67fa3569ed179490c3385fe02b05deedaf83d7a`, files `src/player.cpp`, `src/player.h`, `src/bullet.cpp`, `src/bomb.cpp`.
+
+### Native collision return-code contract
+
+- `Player::CheckHitAreas(pos,size)` scans all 96 (`0x60`) slots in ascending index order. A slot is a rectangle when `width != 0`; otherwise it is a circle when `radius != 0`. Rectangles use AABB overlap against the incoming bullet box. Circles test the incoming box center against the circle radius (strict squared-distance < radius²; it does not compute circle-vs-AABB closest-point overlap). The first overlap copies that area's `itemType` into `areaItemType` and returns nonzero.
+- Both `Player::CheckHit` and `Player::CheckGraze` reset `areaItemType=6`, check hit areas first, and return result 2 on area overlap. Ordinary hitbox overlap returns result 1; no overlap returns 0.
+- `CheckGraze` expands the incoming bullet box by 20 pixels per side for the ordinary graze-box test, and does not graze in player states 1 (respawning) or 2 (dying). Hit-area interception is checked before this state gate, so the area result can still occur independently of ordinary graze eligibility.
+- The bullet manager calls `CheckGraze` only for an ungrazed bullet after its graze-delay timer reaches 16 frames. Result 1 marks it grazed and immediately jumps to `CheckHit` in the same update. Result 2 converts it to state 5 and spawns an item of `areaItemType`, unless bullet flag `0x1000` is set. When the graze check is not run, the manager calls `CheckHit`; any nonzero result consumes the bullet, while result 2 additionally spawns the area item unless `0x1000` is set.
+- Therefore result 2 is not a player death and not an ordinary graze. It is an area-interception / item-conversion result. The 0x1000 flag protects eligible bullets from that conversion; it does not make the bullet immune to every ordinary player collision path.
+- `Player::CheckLaserHit` is a separate path: it transforms the player's hitbox into the laser's rotated frame, tests direct hit, and only attempts graze when `canGraze` is true (the laser manager supplies this on its 12-frame cadence). Its graze padding is 48 pixels, not the bullet path's 20.
+
+### Area lifecycle and concrete bomb example
+
+- `UpdateHitAreas` clears the 0x70 bomb damage-box widths each player update, then scans all 96 area slots. Expired slots (framesLeft <= 0) have radius and width cleared; live slots decrement framesLeft and grow radius by radiusGrowth each update.
+- `AddHitArea` and `AddHitAreaCircle` search only indices 0..94 (`i < 0x5f`) for a free slot, then write without a capacity check. If those 95 are occupied, the write lands in slot 95 even if it is still occupied. Readers scan all 96. This is a concrete boundary asymmetry, not a safe full-capacity allocator.
+- Reimu A's unfocused bomb in `bomb.cpp` creates a 32-radius circle at the player with +8 radius/frame, 16 frames, item type 6. Each of eight orb bursts later creates a radius-64 circle with +4.2666669/frame for 30 frames, also item type 6; the active orb damage boxes and hit-area circles are updated in the same bomb routine. This demonstrates that hit-area item conversion is a bomb-side mechanic, not merely a generic hitbox.
+- Native `CalcDamage` is a different system from player collision: it checks active player shots and the 0x70 bomb damage boxes against enemy AABBs, tracks damageDealt, and marks whether a hit came from a running bomb. Do not conflate those offensive damage boxes with the 96 defensive/interception hit areas.
+
+### Primary-port comparison and implementation implication
+
+The pinned primary port's `stage-scene.ts::checkEnemyBulletCollision` models the ordinary player graze/hit boxes and invulnerability consumption, but it does not model the native 96 hit-area scan, area item type, result-2 conversion, or per-bullet `0x1000` conversion immunity. Its collision path is therefore an approximation for bomb-created hit-area interactions. The existing W1 audit already notes this gap; this follow-up supplies the native call-flow details and a concrete source example.
+
+Evidence classification: **independent v1.00b source reconstruction cross-check**, not a new canvas_ship execution against retail. Cirno-Labs reports byte-identical executable parity and replay trace comparison at this pin, but W1 has not independently rerun those tests. Godot implementation remains not started.
