@@ -17,6 +17,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Documented enemy-bullet hit/graze geometry and age gates, silent bullet removal during non-alive player states, enemy-body graze cadence, and graze reward/RNG ordering.
 - Cross-checked bullet graze age (16 frames), 20-pixel bullet graze padding, 48-pixel laser graze padding, slot scan order, and laser timer cadence against the independent `Cirno-Labs/th07` player/bullet decompilation.
 - Traced the native bullet manager's `CheckGraze`/`CheckHit` result-code flow and 96 player hit-area precedence; documented a concrete mismatch in the primary port, which currently models ordinary graze/hit rectangles but not native hit-area item conversion or flag `0x1000` behavior.
+- Traced native hit-area lifecycle: 96 AABB/circle slots, per-frame radius growth/expiry, and the bomb-created radius-32 circle that grows 16 pixels per frame for 50 frames and converts intercepted bullets into item type 8.
 - Documented SHT header/shooter-record layout, strict power-tier selection, movement priority/clamping, all six character/focus bomb timing tuples, Cherry drain parameters, and persistent deathbomb-meter lifecycle.
 - Mapped the primary ECL dispatcher: 158/162 opcode IDs in the 0–161 range have handlers; documented opcode families, known stubs, unresolved cases, parameter-mask/RNG requirements and VM state semantics.
 - Reconstructed the primary port's frame update sequence from `stage-scene.ts::update()` and documented freeze distinctions, scheduler phases and ordering consequences in the behavior inventory.
@@ -50,7 +51,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 ## Branch and PR
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
-- Latest W1 head at this handoff: `9299db39e61eb5bc267cfac29d66ca12d78dd23f`.
+- Latest W1 head at this handoff: `0f40a6b8411f357fa1fcdb0017aa1bf7021da780`.
 - Current base check: W1 branch is 14 commits ahead and 1 behind `main` after W0's latest coordination-doc update; the changed W1 worker file overlaps and needs reconciliation before PR readiness.
 - Exact-head CI: no workflow runs and no combined status checks were returned for the latest head. Documentation-only; do not mark PR ready or merge.
 - Base at branch creation: current `main` (2026-12-24).
