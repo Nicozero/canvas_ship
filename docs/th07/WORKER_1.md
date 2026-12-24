@@ -140,3 +140,15 @@ Added §4R to `runtime_prototype/th07/reference_notes/BEHAVIOR_INVENTORY.md` aft
 - Explicitly noted that this pass did not independently fetch the Cirno-Labs laser source; no unsupported claim of secondary-source confirmation is made.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## New completed audit — enemy-body and position-history collision
+
+Added §4S to the behavior inventory after tracing the primary reference's `collideEnemyBody`, `collideEnemyBodyAt` and enemy-manager slot pass:
+- Documented collision eligibility and manager ordering: ECL/callback/cull/ANM, then body collision, player-shot collision, damage settlement and aim-cache publication.
+- Recorded current-position-first collision and op138 history sampling at indices 1, 7, 13, ... with optional hitbox taper.
+- Separated the body-hit box from the timed body-graze region and recorded the per-enemy six-tick cadence/slow-motion duplicate suppression.
+- Recorded graze-before-hit ordering and the shared graze routine's bomb-active counter suppression versus score/rank/Cherry/effect behavior.
+- Explicitly classified this as primary-port source audit with native function/address annotations, not independently rerun retail replay validation or secondary-source confirmation.
+
+No gameplay code, runtime contract, or original game data was changed.
