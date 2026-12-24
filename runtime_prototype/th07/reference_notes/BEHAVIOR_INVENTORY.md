@@ -935,3 +935,30 @@ Sources:
 - https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/item.cpp
 - https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+
+## 4W. Independent v1.00b enemy-bullet spawn-state and pool-pass cross-check
+
+Cross-checked the primary port's `updateBullets` against pinned `Cirno-Labs/th07@a67fa3569ed179490c3385fe02b05deedaf83d7a`, specifically `src/bullet.cpp::BulletManager::OnUpdate` and bullet spawn initialization.
+
+### Spawn-animation states 2/3/4
+
+- Native states 2, 3 and 4 are distinct spawn-animation states. Each frame they decrement the graze-delay timer by one, move by velocity divided by 2.0, 2.5 or 3.0 respectively, then advance the corresponding spawn sprite script.
+- Until that sprite script finishes, the bullet does not execute normal bullet commands, full-speed movement, bounds culling, bomb/Border clearing, player collision or ordinary age/timer progression.
+- On the exact sprite-completion tick, control jumps to the shared `spawned` label, sets state 1 and resets the bullet timer to zero, then falls through the normal state-1 update in the same manager pass. It therefore performs the normal command/movement/cull/collision work on that completion tick, but the age counter remains at its reset value until the next normal-entry pass.
+- The primary port's `wasInSpawnState` capture and `updateBulletMotion` transition path preserve this completion-tick fallthrough and suppress the common age increment for that tick.
+
+### Clear-fade state 5 and slot accounting
+
+- Native state 5 is a removal animation: it moves at half velocity, advances the clear sprite, and frees the bullet only when that sprite completes. It does not run normal collision or culling.
+- The manager increments `bulletCount` when a nonzero slot is encountered, before processing that slot. A bullet freed later in the same pass remains included in that pass's count; the next manager pass recomputes it.
+- Native bullet processing visits slot 0 first, then slots 1023 down through 1. This fixed physical-slot order matters for same-frame allocations, clear waves, collision/effect RNG and later volley slot identity.
+- The primary port's fixed-slot scan, entry-count latch, state-5 removal animation and spawn-completion fallthrough match the inspected native control flow.
+
+### Confidence / validation
+
+Evidence classification: **independent v1.00b source cross-check** for spawn-state movement multipliers, completion-tick fallthrough, state-5 removal, entry-count semantics and fixed-slot processing order. No new mismatch was found. This is not a fresh retail executable/replay run by W1; Cirno-Labs' reported byte identity and replay suite remain externally reported evidence.
+
+Sources:
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/bullet.cpp
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
