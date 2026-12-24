@@ -163,3 +163,13 @@ Added §4T to the behavior inventory after resolving the Cirno-Labs source paths
 - Marked this as a source-level discrepancy needing focused native replay/executable validation before implementation; Cirno-Labs' reported replay parity has not been independently rerun by W1.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## Live branch status — 2026-12-24
+
+- Latest W1 branch head: `df508ab600149f061f00f7779f116d5bc56cd748`.
+- PR #128 remains open and draft: https://github.com/Nicozero/canvas_ship/pull/128.
+- Comparison against `main` at `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`: 60 commits ahead, 6 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`. Main advanced during this research pass. A rebase is still required before review; it was not attempted because W1 is maintaining a research-only branch and the branch has accumulated multiple commits.
+- Exact-head PR workflow lookup for `df508ab600149f061f00f7779f116d5bc56cd748` returned no workflow runs. This is not a passing CI result. Keep the PR draft and do not merge.
+- Current research added §4R (laser phase/collision), §4S (enemy-body/history collision), and §4T (independent enemy-body cross-check and likely contact-damage omission).
+- W0 review remains pending. Native retail replay validation remains open; the exact authorized retail v1.00b executable/data has not been independently run by canvas_ship.
