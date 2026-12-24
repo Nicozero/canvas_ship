@@ -8,6 +8,24 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Owns `runtime_prototype/th07/reference_notes/`.
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
+## Allowed work
+- Audit the primary reference `https://github.com/AgentMystia/th07_web` and secondary reference `https://github.com/Cirno-Labs/th07`.
+- Record source paths, function names, formulas, timing, coordinate spaces, edge cases, test evidence and known limitations.
+- Build a fidelity matrix separating reference evidence, original-game confirmation needed, Godot implementation status and validation status.
+- Identify contradictions or undocumented behavior and report them to W0.
+
+## Prohibited work
+- No production GDScript or generated game assets.
+- No committing original TH07 assets or extracted copyrighted data.
+- No editing W2 importer notes, W3 cleanup paths, W4 architecture notes or shared contracts.
+- Do not assume the web reference is perfectly faithful; mark items needing original-game confirmation.
+- Do not cross ownership boundaries without W0 approval.
+
+## Dependencies
+- W0 release granted on 2026-12-24 after PR #125 merged.
+- Primary/secondary reference availability.
+- Shared coordinate/tick conventions are not to be invented; record observed conventions and leave project contract decisions to W0.
+
 ## Current status
 **Source audit v1 documented for W0 review; retail validation remains blocked on authorized local TH07 v1.00b executable/data and controlled replay inputs.**
 
