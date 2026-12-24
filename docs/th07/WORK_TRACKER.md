@@ -25,7 +25,7 @@ Statuses: **Not started** = assigned but not released; **Released** = W0 authori
 | W1 | TH07 gameplay behavior research and fidelity matrix | In progress | research/th07-gameplay-fidelity-w1 / PR #128 | Head `567413fe` has no PR workflow run; base `acaedc...` is stale and PR is non-mergeable | Rebase onto current main, preserve Released status, rerun exact-head CI and continue sourced research. |
 | W2 | Local TH07 asset/data discovery and import research | Blocked | None | Local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
 | W3 | Complete DonPachi-specific removal | In progress — audit only | w3/donpachi-audit-20261224 / draft PR #130 | Final audit proposes five isolated deletions; audit baseline `0b504ee...` is behind current main; base `c2dae6a...` is stale. No deletion/CI approval granted. | Recheck the final audit against current main, update/rebase the PR, then request approval for the five paths; CI workflow remains separately gated. |
-| W4 | TH07 runtime architecture research and design | Blocked | None | Await W0 alignment merge and explicit release; no runtime implementation | Wait for alignment merge and W0 release; document boundaries under `docs/th07/runtime_architecture/`. |
+| W4 | TH07 runtime architecture research and design | Blocked — not released | None | Roadmap/architecture alignment is merged; explicit W0 release is still pending. No runtime implementation. | Await a bounded W0 research release; if released, document design notes under `docs/th07/runtime_architecture/` only. |
 
 ## 3. Ownership and dependency map
 
@@ -39,7 +39,7 @@ Statuses: **Not started** = assigned but not released; **Released** = W0 authori
 Dependency order:
 1. PR #125, PR #127, PR #129, PR #131 and PR #132 are merged; the roadmap alignment gate is satisfied, but M0 is not complete until the remaining prerequisites are met.
 2. W1 PR #128 must rebase onto current main before review/merge.
-3. W3 PR #130 is an interim report only; keep it draft until the complete audit and W0-approved deletion list are ready.
+3. W3 PR #130 contains the final five-path audit proposal; keep it draft until the audit is refreshed against current main and W0 explicitly approves the deletion list.
 4. Release W2 only after local source access and safe import constraints are confirmed.
 5. W4 remains blocked pending explicit W0 release; the roadmap alignment prerequisite is satisfied, but W0 has not released architecture research.
 6. W0 reconciles W1/W2/W4 findings and approves shared runtime/import contracts.
