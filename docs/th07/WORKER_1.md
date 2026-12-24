@@ -82,9 +82,9 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
 - Latest research commits include the bullet-clear/pool audit and secondary-source pin; the live branch head is tracked by PR #128.
-- Current comparison against `main` (`29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`): 46 commits ahead, 5 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`. W1 restored the W0-authored Allowed/Prohibited/Dependencies sections in its worker document, but a true rebase is still required before review.
-- Latest branch head: `bc43f9e28cf7781c789c17da7f68e4c97f924d8f`.
-- Exact-head CI lookup for that commit returned no pull-request workflow runs. This is not a passing CI result; documentation-only changes do not remove the repository CI gate. Keep PR #128 draft and do not merge.
+- Current comparison against `main` (`29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`): 49 commits ahead, 5 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`. W1 restored the W0-authored Allowed/Prohibited/Dependencies sections in its worker document, but a true rebase is still required before review.
+- Latest branch head before this metadata refresh: `f631412708eb6e06d2e5ba7a3a3a5dbc5208521b`.
+- Exact-head CI lookup for `f631412708eb6e06d2e5ba7a3a5dbc5208521b` returned no pull-request workflow runs. This is not a passing CI result; documentation-only changes do not remove the repository CI gate. Keep PR #128 draft and do not merge.
 - Base at branch creation: current `main` (2026-12-24).
 
 
