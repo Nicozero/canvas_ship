@@ -30,16 +30,16 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Dependencies and blockers
 
-- Roadmap reconciliation direction is owner-approved; implementation remains queued until PR #120 is resolved because it overlaps `docs/ARCHITECTURE.md`.
-- GitHub Actions run #1905 (ID `51386649423`) passed on the previous PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI against the current head before merge.
-- PR #125 has no independent review and is not merged.
+- Roadmap/architecture alignment is merged in PR #129; manual-export documentation is merged in PR #132. No outstanding PR #120 dependency remains.
+- PR #125, #127, #129, #131 and #132 are merged; their historical CI results are not current integration gates.
+- Current open work includes PR #118 (selection review changes requested), #128 (W1 research; stale base/no exact-head CI), #130 (W3 final audit report; stale audit baseline/base; no deletion approval), and #133 (coordination tracker refresh; must rerun CI after this documentation update).
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
 - Recheck open PRs #118, #120 and #122 for overlap before integration.
 
 ## Current status
 
-**Review — coordination PR only.** PR #125 is open and unmerged. No worker implementation has started or been released.
+**Active — coordinator.** Roadmap alignment and manual-export documentation are merged. W1 and W3 are released and working on separate branches; W2 is blocked on local source access; W4 remains unreleased pending an explicit W0 decision. No TH07 runtime implementation is authorized.
 
 ## Completed work
 
@@ -52,29 +52,31 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 
 ## Outstanding work
 
-- Obtain an independent review of PR #125; recheck CI if the head changes before merge.
-- Resolve PR #120 before editing the overlapping `docs/ARCHITECTURE.md`; then prepare the focused roadmap/architecture/known-issues reconciliation PR.
-- After #125 merges, release W1 research and W3 cleanup independently; release W2 after local source access is confirmed; release W4 after roadmap alignment.
+- Keep the tracker synchronized with live worker heads, base SHAs, CI and blockers; PR #133 needs exact-head CI after the current tracker correction.
+- Review W1's refreshed research and require a rebase plus exact-head CI before merge.
+- Review W3's five-path audit proposal only after it is refreshed against current main; keep CI workflow removal as a separate approval decision.
+- Release W4 only with a bounded architecture-research scope; do not authorize production GDScript or shared interfaces.
+- Keep W2 blocked until local source access and safe import constraints are confirmed.
 - Reconcile old W0–W8 technical workstream numbering with the permanent W0–W4 identities.
 - Approve shared runtime/import contracts before implementation.
 
 ## Decisions and findings
 
 - See `DECISIONS.md`; D-005 records owner-approved roadmap direction, D-006 records worker numbering, and D-007 separates research from implementation.
-- Main baseline at audit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`.
-- PR #124 is merged; current open PRs are #118, #120, #122 and #125.
-- PR #125 remains unreviewed and unmerged; exact-head CI run #1905 passed on `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
+- Main baseline at latest verification: `238bc204b69972c7ccc2e65550e10234ba2af050`.
+- PR #125, #127, #129, #131 and #132 are merged.
+- Latest observed worker heads: W1 PR #128 `567413fe3ffe54923d31bcce09a6b9a71417d3d2` (no PR workflow run); W3 PR #130 `fde21b0417a4ec39d455c0dd81b1df51082807ae` (CI passed, audit baseline stale).
+- PR #118 head `8c3a3be64c8e2fa1e64e8e5955189d17a157c985` has a successful CI run, but W0 review comments remain unresolved.
+- PR #133 head `bc1473668583e81b15b56a1015288a3a276ca70b` had successful CI before this update; a new exact-head run is required.
 
 ## Branch and PR
 
-- Branch: `docs/th07-multi-worker-coordination`
-- PR: [#125](https://github.com/Nicozero/canvas_ship/pull/125)
-- Base: `main`
-- Last verified base commit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`
+- Current coordination refresh: branch `docs/th07-tracker-after-manual-export-docs`, PR [#133](https://github.com/Nicozero/canvas_ship/pull/133).
+- Historical coordination setup: branch `docs/th07-multi-worker-coordination`, PR [#125](https://github.com/Nicozero/canvas_ship/pull/125) — merged.
 
 ## Exact next action
 
-Obtain independent review for PR #125. Before merging, confirm GitHub still reports it mergeable and all required checks passed for the exact current head SHA. Do not release workers until the coordination PR is merged. Resolve PR #120 before the roadmap/architecture reconciliation.
+Finish the live coordination-document refresh in PR #133. Recheck its exact-head CI after the update, then review and merge only if the PR is mergeable and all required checks pass. Continue to require W1 rebase/CI, W3 audit refresh and explicit approval before destructive cleanup.
 
 ## Handoff/update requirements
 
