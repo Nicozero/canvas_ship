@@ -184,3 +184,13 @@ Added §4U after inspecting the pinned Cirno-Labs `bullet.cpp::BulletManager::On
 - Marked the discrepancy as source-confirmed but still requiring a focused retail trace before implementation; Cirno-Labs' reported replay suite was not independently rerun by W1.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## Live branch status refresh — 2026-12-24
+
+- Latest W1 head: `f65eceb4ea918d3cadcba62785eff035cdc96241`.
+- PR #128 remains open and draft: https://github.com/Nicozero/canvas_ship/pull/128.
+- Current comparison against `main` `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`: 63 ahead, 6 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`.
+- Exact-head pull-request workflow lookup returned no runs. This is not a passing CI result; do not merge.
+- New §4U cross-check identifies a primary-port laser flag-1 render/collision discrepancy.
+- Rebase and W0 review remain outstanding. W1 has not attempted the rebase.
