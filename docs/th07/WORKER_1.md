@@ -15,6 +15,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
 - Traced primary-port player-shot, enemy-bullet and enemy-laser update/collision ordering, including fixed-slot scan order, collision clock gating, laser transition collision timing and 12-frame graze cadence.
 - Documented enemy-bullet hit/graze geometry and age gates, silent bullet removal during non-alive player states, enemy-body graze cadence, and graze reward/RNG ordering.
+- Cross-checked bullet graze age (16 frames), 20-pixel bullet graze padding, 48-pixel laser graze padding, hitbox tests and reward categories against the independent `Cirno-Labs/th07` player/bullet decompilation; documented remaining result-code and special-hit-area gaps.
 - Documented SHT header/shooter-record layout, strict power-tier selection, movement priority/clamping, all six character/focus bomb timing tuples, Cherry drain parameters, and persistent deathbomb-meter lifecycle.
 - Mapped the primary ECL dispatcher: 158/162 opcode IDs in the 0–161 range have handlers; documented opcode families, known stubs, unresolved cases, parameter-mask/RNG requirements and VM state semantics.
 - Reconstructed the primary port's frame update sequence from `stage-scene.ts::update()` and documented freeze distinctions, scheduler phases and ordering consequences in the behavior inventory.
@@ -39,6 +40,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
 - Validate the decoded twelve SHT tables against authorized local retail files and replay traces; current aggregate table counts and behavior-selector mapping are verified against the pinned web-port embedded data only.
 - Validate enemy-bullet hit/graze geometry and cadence, cancellation/Border interactions, and all enemy-laser phase transitions against retail replay traces.
+- Resolve the remaining native CheckGraze/CheckHit result-code and special hit-area precedence differences before treating the port's flattened collision path as canonical.
 - Confirm whether authorized local retail SHT/replay inputs are available; the upstream generated data alone cannot establish independent retail parity.
 - Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; current inventory is based on the primary port's dispatcher and comments.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
