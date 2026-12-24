@@ -35,7 +35,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - Current open work includes PR #118 (selection review changes requested), #128 (W1 research; stale base/no exact-head CI), #130 (W3 final audit report; stale audit baseline/base; no deletion approval), and #133 (coordination tracker refresh; must rerun CI after this documentation update).
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
-- Recheck open PRs #118, #120 and #122 for overlap before integration.
+- Recheck open PRs #118, #128, #130 and #133 for overlap and exact-head CI before integration.
 
 ## Current status
 
