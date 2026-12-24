@@ -229,3 +229,13 @@ Added §4W after inspecting pinned Cirno-Labs `bullet.cpp::BulletManager::OnUpda
 - Primary port matches the inspected native source on these points; no new mismatch found.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## Live branch status refresh — 2026-12-24
+
+- Latest W1 head: `6f77bf22da3f71f1ad9453ad140d33512566353c`.
+- PR #128 remains open and draft: https://github.com/Nicozero/canvas_ship/pull/128.
+- Current comparison against `main`: 69 commits ahead, 7 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`.
+- Exact-head pull-request workflow lookup returned no runs. This is not a passing CI result; do not merge.
+- New §4W independently cross-checks enemy-bullet spawn-state and pool processing semantics. §4V independently cross-checks item collection; §4U's native flag-1 alpha wording was corrected.
+- W0 review, branch rebase, and native retail replay validation remain outstanding. No rebase was attempted.
