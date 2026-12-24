@@ -9,7 +9,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
 ## Current status
-**In progress — source inventory, SHT aggregate audit, and collision/graze source tracing committed to the W1 branch.**
+**In progress — source inventory, SHT aggregate audit, collision/graze tracing, and independent source cross-check committed to the W1 branch.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
@@ -49,13 +49,13 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 ## Branch and PR
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
-- Latest W1 head at this handoff: `e310053c39ca0e9daf33cabd23a00da369b55f33`.
+- Latest W1 head at this handoff: `953d18ce1f8145dfb1544902deddfb4287daa237`.
 - Current base check: W1 branch is 14 commits ahead and 1 behind `main` after W0's latest coordination-doc update; the changed W1 worker file overlaps and needs reconciliation before PR readiness.
 - Exact-head CI: no workflow runs and no combined status checks were returned for the latest head. Documentation-only; do not mark PR ready or merge.
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue the ordered research passes in `BEHAVIOR_INVENTORY.md`, continue with full SHT shot-table extraction/verification, then trace bullet collision/graze and laser update ordering. Keep all changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Next obtain/confirm authorized local retail SHT files and replay traces to validate the extracted tables and collision edge cases. Until those are available, continue independent source cross-checks for ECL opcodes and pool behavior; keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
