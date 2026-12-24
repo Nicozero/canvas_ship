@@ -14,7 +14,7 @@ This is the single current coordination snapshot. Worker research and technical 
 | W0 | Dependencies, integration, shared contracts | Active | This coordination update | Keep P0/P1 moving; coordinate TH07 gates only when evidence is ready. |
 | W1 | TH07 gameplay behavior research | Active | `research/th07-gameplay-fidelity-w1` / [#128](https://github.com/Nicozero/canvas_ship/pull/128) | Rebase onto current main; continue research. PR head: `57ec32815063a7dae7558cd648fbabdd261c80a5`; exact-head CI passed, but base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307` is stale and PR is non-mergeable. W0 requested update onto `e715ab7`. |
 | W2 | Local TH07 source/data discovery | Blocked | None | Owner must confirm local source access and safe import boundary. |
-| W3 | Remove DonPachi placeholder | Done | Removal landed on main in `29b4db8` | No follow-up unless a remaining reference is found. |
+| W3 | P0 editor asset interchange validation (KI-006) | Active — Phase A audit only | To create `w3/asset-interchange-audit` from current main after PR #138 lands | Trace bundle/asset export-import and persistence paths; map existing regression coverage and gaps. Do not edit `tests/test_runner.gd` until PR #118 is resolved. No production-code or CI edits authorized. |
 | W4 | TH07 runtime architecture research | Active — preliminary research released | `research/th07-runtime-architecture-w4` (to be created by W4) | Map existing scene/runtime boundaries and Android constraints; no final contracts until W1/W2 evidence. |
 
 ## Ownership
@@ -22,7 +22,7 @@ This is the single current coordination snapshot. Worker research and technical 
 - W0: coordination and shared decisions.
 - W1: `runtime_prototype/th07/reference_notes/`.
 - W2: `runtime_prototype/th07_import/`; never commit original or extracted copyrighted files.
-- W3: no active assignment after the DonPachi removal.
+- W3: owns `docs/th07/WORKER_3.md` and the KI-006 audit. May edit `tests/test_runner.gd` only after PR #118 is resolved and W0 confirms the runner is free. No production serialization/import/export changes or CI workflow edits without separate W0 approval.
 - W4: `docs/th07/runtime_architecture/`; preliminary research only, no gameplay implementation or unilateral shared-interface decisions.
 
 Workers may make normal changes within their ownership without separate W0 approval. Ask W0 before crossing ownership, changing shared contracts/CI, or expanding agreed scope.
@@ -30,10 +30,12 @@ Workers may make normal changes within their ownership without separate W0 appro
 ## Current dependencies
 
 - P0/P1 editor work remains active and independent.
+- KI-006 is assigned to W3 as a validation task; no serialization redesign or production-code change is authorized.
+- PR #118 changes the shared test runner. W3 must finish the independent audit first and wait for PR #118 to resolve before editing that file.
 - TH07 runtime work remains gated by P2 and the M0 prerequisites.
 - W1 research is not yet merged; PR #128 must be rebased onto current main.
 - W2 is blocked on local source access and the safe import boundary.
-- W3 removal is present on main. Exact-head CI on `29b4db8` passed: Import, compile, smoke, and regression tests.
+- DonPachi removal is complete on main in `29b4db8`; exact-head Import, compile, smoke and regression CI passed. This is historical W3 work, not an active assignment.
 - W4 is released for preliminary architecture research only. Final interfaces/contracts remain blocked on W1/W2 evidence and W0 review.
 - Shared TH07 contracts must be based on W1/W2 evidence before runtime implementation.
 
