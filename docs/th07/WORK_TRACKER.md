@@ -11,7 +11,7 @@ This is the single current coordination snapshot. Worker research and technical 
 | Worker | Responsibility | Status | Current branch / PR | Next step |
 |---|---|---|---|---|
 | W0 | Dependencies, integration, shared contracts | Active | This coordination update | Keep P0/P1 moving; coordinate TH07 gates only when evidence is ready. |
-| W1 | TH07 gameplay behavior research | Active | `research/th07-gameplay-fidelity-w1` / [#128](https://github.com/Nicozero/canvas_ship/pull/128) | Rebase onto current main; continue research. PR head: `5500817b55abe5aaeba4bfbdcb4b6aac99aaa1f9`; base is stale and PR is not mergeable. |
+| W1 | TH07 gameplay behavior research | Active | `research/th07-gameplay-fidelity-w1` / [#128](https://github.com/Nicozero/canvas_ship/pull/128) | Rebase onto current main; continue research. PR head: `6c67c8ecb1dc5b1df5f22e2bef1009c6cd4872d3`; base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307` is stale and PR is not mergeable. |
 | W2 | Local TH07 source/data discovery | Blocked | None | Owner must confirm local source access and safe import boundary. |
 | W3 | Remove DonPachi placeholder | Done | Removal landed on main in `29b4db8` | No follow-up unless a remaining reference is found. |
 | W4 | TH07 runtime architecture research | Not released | None | Wait until W0 releases the research task; architecture notes only, no runtime implementation. |
