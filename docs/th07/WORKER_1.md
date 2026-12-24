@@ -1,65 +1,47 @@
 # W1 — TH07 Gameplay Research
 
 ## Identity and responsibility
-
 Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 behavior, mechanics, patterns, scoring and reference verification. Produce sourced behavioral documentation, not production gameplay code.
 
 ## Exclusive ownership boundaries
-
 - Owns this worker document.
-- Owns `runtime_prototype/th07/reference_notes/` once released by W0; this directory did not exist at initialization and must be created only when work starts.
+- Owns `runtime_prototype/th07/reference_notes/`.
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
-## Allowed work
-
-- Audit the primary reference `https://github.com/AgentMystia/th07_web` and secondary reference `https://github.com/Cirno-Labs/th07`.
-- Record source paths, function names, formulas, timing, coordinate spaces, edge cases, test evidence and known limitations.
-- Build a fidelity matrix separating reference evidence, original-game confirmation needed, Godot implementation status and validation status.
-- Identify contradictions or undocumented behavior and report them to W0.
-
-## Prohibited work
-
-- No production GDScript or generated game assets.
-- No committing original TH07 assets or extracted copyrighted data.
-- No editing W2 importer notes, W3 cleanup paths, W4 architecture notes or shared contracts.
-- Do not assume the web reference is perfectly faithful; mark items needing original-game confirmation.
-- Do not start before W0 releases this assignment.
-
-## Dependencies
-
-- W0 start authorization and separate branch.
-- Primary/secondary reference availability.
-- Shared coordinate/tick conventions are not to be invented; record observed conventions and leave project contract decisions to W0.
-
 ## Current status
-
-**Not started — assigned, awaiting W0 release.**
+**In progress — initial source inventory committed to the W1 branch.**
 
 ## Completed work
+- Reconstructed the primary port's frame update sequence from `stage-scene.ts::update()` and documented freeze distinctions, scheduler phases and ordering consequences in the behavior inventory.
+- Confirmed coordination PR #125 is merged before starting.
+- Created dedicated branch `research/th07-gameplay-fidelity-w1` from current `main`.
+- Audited primary `AgentMystia/th07_web` revision `3d92f7c2c61630958a7d8732608106b666873d32` and mapped its source tree.
+- Inspected primary loop, input, RNG, player, SHT, ECL parser/VM, Cherry/Border, bombs, stage, data and project-structure documentation.
+- Inspected secondary `Cirno-Labs/th07` player, bomb, bullet, enemy-script, item and game-manager sources plus replay methodology.
+- Added `runtime_prototype/th07/reference_notes/BEHAVIOR_INVENTORY.md` with source map, observed facts, initial fidelity matrix, limitations and ordered next passes.
 
-- Ownership and deliverable boundaries established.
-- No TH07 behavior research has been performed as part of this initialization.
+## Findings
+- Primary reference is a TypeScript browser implementation driven by original ECL/STD/ANM/MSG/SHT data; its own README reports playable Stages 1–8 but lower confidence for Extra/Phantasm and explicitly incomplete replay parity and several UI/persistence features.
+- The primary code uses a 60 Hz fixed-step loop with bounded catch-up, held/pressed-edge input, an executable-derived 16-bit RNG, SHT-driven player movement/shot tables, an ECL VM, and a separate Cherry/Border state machine.
+- Six character/shot combinations are represented; SHT records supply movement, hitbox/graze, item radii, deathbomb window and power-tiered shot records.
+- Primary ECL parser distinguishes timeline records from subroutine instruction streams. The ECL VM contains explicit TODO/approximation markers; opcode names alone are insufficient to implement semantics.
+- Secondary clean-room source provides independent cross-reference for player, bomb, bullet, enemy script, item and stage manager behavior. It reports byte-identity with retail TH07 v1.00b, but its claims and comments still require careful source/replay verification.
+- Important open gap: exact simulation update order, collision timing, coordinate-space conversion and RNG call order are not yet established. No shared runtime contracts have been proposed.
 
 ## Outstanding work
-
-- Audit player characters/shot types, movement/focus/hitbox, shots, bombs/deathbombs, bullets, enemies/ECL, graze, Cherry/Border, scoring/items, bosses/spellcards, stage progression, dialogue, presentation and audio.
-- Record formulas, timing and evidence for each subsystem.
-- Maintain an ordered fidelity checklist and identify source/reference limitations.
-
-## Decisions and findings
-
-- The primary/secondary references are recorded in `runtime_prototype/TH07_CONVERSION_TASK.md`.
-- W1 is the same research responsibility called W1 in the older TH07 plan.
+- Reconstruct exact frame/update ordering across player, ECL/enemies, bullets, collisions, graze, items, scoring, slow motion and stage transitions.
+- Build complete six-shot/SHT parameter and bomb/deathbomb tables with provenance.
+- Build opcode-by-opcode ECL semantics and approximation matrix.
+- Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
+- Distinguish web-reference behavior from original-game-confirmed behavior throughout.
 
 ## Branch and PR
-
-- Branch: none; must be created when W0 releases the task.
-- PR: none.
+- Branch: `research/th07-gameplay-fidelity-w1`
+- PR: not created yet.
+- Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-
-Wait for W0's written release. Once released, verify current main/PR/CI state, create a dedicated branch, then begin the sourced reference audit in `runtime_prototype/th07/reference_notes/`.
+Continue the ordered research passes in `BEHAVIOR_INVENTORY.md`, starting with the full stage update call order and ECL opcode semantics. Keep all changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
-
-Update this document and `WORK_TRACKER.md` with exact source URLs/paths, findings, confidence, open questions, branch, commit, PR, tests (if any), CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
+Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
