@@ -34,7 +34,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - PR #125, #127, #129, #131 and #132 are merged; their historical CI results are not current integration gates.
 - Current open work includes PR #118 (selection review changes requested), #128 (W1 research; stale base/no exact-head CI), #130 (W3 final audit report; stale audit baseline/base; no deletion approval), and #133 (coordination tracker refresh; must rerun CI after this documentation update).
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
-- W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
+- W3's proposed deletion set is limited to five isolated prototype/test paths; refresh its audit against current main and obtain explicit W0 path approval before deletion. CI workflow removal requires separate approval.
 - Recheck open PRs #118, #128, #130 and #133 for overlap and exact-head CI before integration.
 
 ## Current status
@@ -67,7 +67,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - PR #125, #127, #129, #131 and #132 are merged.
 - Latest observed worker heads: W1 PR #128 `567413fe3ffe54923d31bcce09a6b9a71417d3d2` (no PR workflow run); W3 PR #130 `fde21b0417a4ec39d455c0dd81b1df51082807ae` (CI passed, audit baseline stale).
 - PR #118 head `8c3a3be64c8e2fa1e64e8e5955189d17a157c985` has a successful CI run, but W0 review comments remain unresolved.
-- PR #133 head `bc1473668583e81b15b56a1015288a3a276ca70b` had successful CI before this update; a new exact-head run is required.
+- PR #133 current head `7b8ea0ee80a85ebb54c4fb1799d950d0c143f5ea` has no completed exact-head CI run yet; the preceding intermediate-head run was cancelled after a subsequent commit.
 
 ## Branch and PR
 
