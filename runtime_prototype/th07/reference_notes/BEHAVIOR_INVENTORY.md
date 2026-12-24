@@ -2,7 +2,7 @@
 
 **Status:** Initial source audit; not a completed fidelity specification  
 **Primary reference revision:** `AgentMystia/th07_web` main `3d92f7c2c61630958a7d8732608106b666873d32`  
-**Secondary reference:** `Cirno-Labs/th07` main (clean-room 1.00b decompilation; see its README and replay documentation)  
+**Secondary reference:** `Cirno-Labs/th07` revision `a67fa3569ed179490c3385fe02b05deedaf83d7a` (clean-room 1.00b decompilation; see its README and replay documentation)  
 **Target:** TH07 retail 1.00b unless a subsystem explicitly documents another version.
 
 ## 1. Evidence policy
@@ -279,7 +279,7 @@ The primary implementation calculates the cast-time Cherry percentage, difficult
 - Primary ECL VM: https://github.com/AgentMystia/th07_web/blob/main/src/game/eclvm.ts
 - Primary SHT parser: https://github.com/AgentMystia/th07_web/blob/main/src/formats/sht.ts
 - Secondary decompilation: https://github.com/Cirno-Labs/th07
-- Secondary replay methodology: https://github.com/Cirno-Labs/th07/blob/main/docs/replay.md
+- Secondary replay methodology: https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/docs/replay.md
 - Project task: https://github.com/Nicozero/canvas_ship/blob/main/runtime_prototype/TH07_CONVERSION_TASK.md
 
 
@@ -504,7 +504,7 @@ The AABB helper marks an area active by nonzero width; the circle helper marks i
 
 ### Confidence and unresolved validation
 
-Confidence is **high for the inspected secondary-source control flow and constants**, not for universal original-game parity. Replay checks should distinguish: clear modes 0, 1, 2, 3–8, 9 and 10; bullet flags `0x1000` and `0xDC0`; already-dying bullets during bonus clears; laser flag-4 exemption; full bullet/item pools; state-2 item RNG consumption; power-128 item conversion; and overlapping hit-area allocation/expiry. The secondary repository's moving `main` reference should be pinned to an exact commit before any later implementation contract relies on these details.
+Confidence is **high for the inspected secondary-source control flow and constants**, not for universal original-game parity. Replay checks should distinguish: clear modes 0, 1, 2, 3–8, 9 and 10; bullet flags `0x1000` and `0xDC0`; already-dying bullets during bonus clears; laser flag-4 exemption; full bullet/item pools; state-2 item RNG consumption; power-128 item conversion; and overlapping hit-area allocation/expiry. The inspected secondary source is now pinned to `a67fa3569ed179490c3385fe02b05deedaf83d7a`; this does not replace original replay validation.
 
 **Sources:**
 - https://github.com/Cirno-Labs/th07/blob/main/src/bullet.cpp
