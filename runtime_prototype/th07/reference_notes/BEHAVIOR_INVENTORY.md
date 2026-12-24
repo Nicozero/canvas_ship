@@ -166,6 +166,87 @@ Inspected the ECL instruction dispatcher in `src/game/eclvm.ts` at the pinned pr
 **Primary sources:**
 - ECL parser: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/ecl.ts
 - ECL VM: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts
+
+
+## 4C. Player movement, SHT schema and bomb/deathbomb lifecycle
+
+Inspected primary `src/formats/sht.ts` and `src/game/player.ts` at the pinned reference revision. This section records values and control flow from the port's source; executable/replay confirmation is still required before treating the full table as a final compatibility contract.
+
+### SHT binary schema
+
+The parser documents a 52-byte header:
+
+| Offset | Type | Meaning |
+|---:|---|---|
+| 0 | i16 | Unknown field |
+| 2 | i16 | Power-level record count |
+| 4 | f32 | Bomb stock per life |
+| 8 | i32 | Deathbomb window |
+| 12, 16 | f32 | Hitbox and graze-box full widths |
+| 20, 24 | f32 | Auto-collect speed and item radius |
+| 28, 32 | f32 | Cherry loss on death and point-of-collection Y |
+| 36, 40, 44, 48 | f32 | Normal, focused, diagonal and focused-diagonal movement speeds |
+
+The header is followed by `levelCount` pairs of {u32 shooter-table offset, u32 power threshold}. Each shooter entry is 52 bytes: interval/delay u16, six f32 values (offset X/Y, hitbox W/H, angle, speed), damage i16, orb/type/sprite/SFX metadata and a behavior-function index. The parser terminates shooter records using interval/delay sentinels.
+
+The threshold is a **strict upper bound**: the first table with `power < threshold` is selected. Exact threshold values advance to the next tier. The port reads SHT blobs from its embedded `TH07_DATA.sht`; this pass did not extract or reproduce those original binary blobs in the project.
+
+### Movement and geometry observations
+
+- Direction input is resolved by priority, not vector cancellation: up wins over down; right wins over left. Simultaneous left+right therefore resolves right, and up+down resolves up.
+- The selected SHT speed depends on focused/unfocused and diagonal/non-diagonal movement. The bomb's character/focus speed multiplier is applied afterward.
+- The primary source rounds velocity and accumulated player position through float32 and clamps the player center to x=8..376, y=16..432 in its 384×448 playfield.
+- SHT hitbox and graze values are full widths; the player collision helpers divide them by two at use sites.
+- The SHT deathbomb window is shared by both shot variants in a character family according to the source comment: Reimu 15 frames, Marisa 8, Sakuya 6. Exact per-file confirmation should still be made against each local retail SHT file.
+
+### Bomb parameter table observed in primary source
+
+Values are `[bomb duration frames, total bomb invulnerability frames, movement speed multiplier]`; focus state is latched when the bomb is cast.
+
+| Character | Unfocused | Focused |
+|---|---:|---:|
+| Reimu A | [140, 200, 1.0] | [300, 360, 0.6] |
+| Reimu B | [140, 200, 1.0] | [190, 250, 0.4] |
+| Marisa A | [200, 250, 1.0] | [260, 310, 0.4] |
+| Marisa B | [300, 300, 0.4] | [340, 390, 0.2] |
+| Sakuya A | [160, 210, 1.0] | [250, 290, 0.3] |
+| Sakuya B | [160, 260, 2.0] | [300, 420, 1.5] |
+
+The source notes that Sakuya B's speed multiplier can exceed 1.0 and must not be globally clamped. These are shared bomb timing/invulnerability values, not a description of each bomb's attack pattern or clear radius; those remain character-specific VM behavior.
+
+### Cherry drain parameters observed in primary source
+
+Each pair below is `[percentage of cast-time Cherry, minimum total Cherry loss]`, selected by character and focus state:
+
+| Character | Unfocused | Focused |
+|---|---:|---:|
+| Reimu A | [0.20, 4,000] | [0.22, 5,000] |
+| Reimu B | [0.17, 3,000] | [0.17, 3,000] |
+| Marisa A | [0.30, 8,000] | [0.33, 9,000] |
+| Marisa B | [0.35, 8,000] | [0.41, 10,000] |
+| Sakuya A | [0.28, 6,000] | [0.29, 6,500] |
+| Sakuya B | [0.26, 5,500] | [0.29, 6,000] |
+
+The primary implementation calculates the cast-time Cherry percentage, difficulty-scales it (difficulty 2 halves; 3 quarters; 4/5 thirds), divides both percentage-derived and minimum totals by bomb duration, floors each per-frame candidate to tens, then takes the larger value. Drain begins on the frame after activation (the stage callback snapshots whether a bomb was active at frame entry); it pauses with the full-dialogue gameplay freeze.
+
+### Deathbomb lifecycle observed in primary source
+
+1. A hit is ignored during normal invulnerability, bomb invulnerability or an already-active hit state.
+2. A valid hit enters the hit/deathbomb state without reloading the persistent deathbomb meter. A late successful deathbomb can therefore shorten the next available window.
+3. The meter decrements on each wall-clock call while hit-state is active, independent of the split simulation-rate counter. When it reaches zero, the miss commits and the death squish begins on the same state clock.
+4. The state-2 clock advances toward 30 frames. Because the deathbomb window consumed part of that same clock, the remaining squish duration is 31 minus the character's nominal window: Reimu 16, Marisa 23, Sakuya 25 frames.
+5. Bomb activation is accepted only while bombs remain, no bomb is active, cooldown is zero and the deathbomb meter is nonzero. It rescues the hit state, consumes one bomb and increases the meter by up to six frames, capped at the SHT maximum.
+6. The bomb's duration, invulnerability and speed multiplier are selected using focus state at cast time. Bomb input is read as held in the stage update, not only as a pressed edge.
+7. Once the deathbomb meter reaches zero, the squish/materialize states are not bomb-rescuable. Respawn materialization holds the meter at zero until the player returns to controllable state and the meter is re-seeded.
+
+**Important distinction:** the source describes the meter as persistent across hits and modified by successful deathbombs; it is not equivalent to a freshly reset fixed timer on every hit. A simplified implementation that starts a new N-frame timer at collision time will diverge after a late deathbomb.
+
+**Confidence:** High for the primary port's parsed SHT schema and its own implementation values/ordering. Medium for original-game equivalence because the source comments cite executable routines, but this pass did not independently parse the local retail SHT files or compare complete hit/bomb replay traces.
+
+**Primary sources:**
+- SHT parser: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/sht.ts
+- Player and bomb lifecycle: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/player.ts
+- Stage bomb ordering: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts#L2125-L2192
 ## 5. Important limitations / unresolved questions
 
 1. The primary README states replay-golden parity is still in progress; Extra/Phantasm have lower confidence than Stages 1–6. The project must not inherit its broad “playable” claim as proof of faithful conversion.
