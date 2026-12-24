@@ -138,14 +138,14 @@ Inspected the ECL instruction dispatcher in `src/game/eclvm.ts` at the pinned pr
 | 90–100 | Spellcard, child/helper spawns, ANM, boss registration and presentation | Ops90/91 toggle global spell state; 92/93 spawn helpers at absolute/parent-relative positions; op99 registers boss slots; op100 is implemented as a presentation effect. |
 | 101–120 | Collision/damage/death/timers, effects, drops and flags | Includes hitbox and collision gates, death callbacks/interrupts, HP and boss timers, particle/effect spawning, power drops and culling/sweep flags. |
 | 121–138 | Bullet effects, per-frame effects, timeline timing, items, ANM interrupts, rank and enemy state | Includes immediate/armed effects, item spawning, boss-life count, call-stack toggle, rank bullet parameters, visibility, laser-handle clearing, and position-trail configuration. |
-| 139–146 | Global ambience configuration, damage shield, bullet cancellation, periodic subroutines, interrupts | Ops139/140 currently pass configuration to an optional host callback; the source explicitly says renderer-side/global consumers remain incomplete. Op142 stores a damage-shield value, but its countdown/retirement path is unresolved. |
+| 139–146 | Global ambience configuration, damage shield, bullet cancellation, periodic subroutines, interrupts | Ops139/140 forward configuration through an optional host callback; renderer-side/global consumers remain incomplete. Op142 is implemented in the pinned reference as an N-frame damage shield with manager-tail split-clock countdown (see §4K). |
 | 148–161 | HP threshold callbacks, spell presentation, rotations, polar conversion, laser parameters, item/Cherry rewards, bomb/Border pause gate | Op149 is currently a no-op because the web port has no world-space spell-presentation entity. Op160 awards Cherry/CherryPlus. Op161 controls whether an enemy manager pauses during bomb/Border. |
 
 ### Coverage and confidence distinctions
 
 - **Broadly implemented families:** arithmetic/control flow, movement, bullet firing, enemy state, boss callbacks, item/effect dispatch, and most laser operations have explicit switch handlers.
 - **Partial host integration:** ops139/140 depend on an optional ambience callback; the dispatcher forwards decoded values but does not prove the global effect is rendered. Op149 intentionally has no effect in the current flat-overlay presentation model.
-- **Known unresolved semantics:** op142's stored damage shield is documented as probably a boss damage-reduction/grace timer, but its decrement/expiry mechanism has not been located. The port deliberately does not invent a countdown.
+- **Resolved at reference-source level:** op142 sets an enemy-local damage-shield duration; while active, boss damage is truncated after division by 9 and non-boss damage is zero. Its countdown advances in the enemy-manager tail using the global slow-motion split clock. See §4K. Retail v1.00b parity remains a separate replay-validation item.
 - **Confirmed no-op / vestigial:** op141 is documented as a dead v1.00b jump-table entry. Op88 is documented as a write-only/vestigial laser status field. Op127 is a no-op in this implementation but needs independent original-game confirmation before classifying it as permanently inert.
 - **Unimplemented numeric slots:** 53, 60, 61 and 147 have no explicit dispatcher case. Their absence must not be treated as proof that original-game code has no behavior; inspect the executable jump table and shipped ECL use before deciding whether they are reserved, invalid or unsupported.
 - **Parameter masks matter:** ECL instruction headers include rank and parameter masks. Operand readers such as `getInt`/`getFloat` may resolve special variables and consume RNG. Do not read raw arguments indiscriminately or reorder reads: the primary source documents FIRE operand evaluation order as load-bearing for deterministic RNG.
@@ -541,3 +541,66 @@ Compared the pinned primary `stage-scene.ts` implementation with the pinned seco
 **Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
 
 **Secondary sources:** pinned `Cirno-Labs/th07` `src/bullet.cpp`, `src/player.cpp`, `src/item.cpp` and `src/bomb.cpp` at revision `a67fa3569ed179490c3385fe02b05deedaf83d7a`.
+
+
+## 4K. ECL op142 and Cherry / Supernatural Border follow-up
+
+### op142 damage shield
+
+The earlier §4B statement that op142's expiry path was unresolved is stale relative to the pinned primary source. The reference's src/game/types.ts, src/game/eclvm.ts, src/game/stage-scene.ts, and tests/th07-slowmo.test.mjs implement and test the behavior:
+
+- Opcode 142 writes an enemy-local shield duration.
+- While the shield is positive, settled damage is trunc(damage / 9) for bosses and zero for non-bosses.
+- The countdown is advanced from the enemy-manager tail, not from the ECL instruction dispatcher/allocation core.
+- The native split timer is represented as integer and fractional fields at enemy offsets +0x4f40 and +0x4f3c, advanced through FUN_00436a06(1); this follows global slow motion and is not equivalent to a simple one-per-render-frame decrement.
+- The focused primary test is named op142 damage shield countdown retreats on the global split clock.
+
+The primary reference maps damage settlement to FUN_0041ed50 / all.c:14226 and manager-tail countdown to all.c:14440. Its pinned provenance notes distinguish a v1.00 executable analysis from v1.00b replay data. Therefore the reference-source question is resolved, but exact retail v1.00b parity and all overlapping damage-source cases remain unverified here.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/types.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/tests/th07-slowmo.test.mjs
+
+### Cherry economy and Border lifecycle
+
+A focused audit of the pinned primary src/game/cherry.ts corrects several easy-to-confuse counters and separates confirmed reference behavior from retail replay proof:
+
+- The system tracks current Cherry, CherryMax (the cap), and CherryPlus (progress toward Border). The 50,000 activation threshold belongs to CherryPlus, not CherryMax. Initial CherryMax is difficulty-dependent: 200,000 Easy/Normal, 250,000 Hard, 300,000 Lunatic, and 400,000 Extra/Phantasm. Extra starts with 200,000 current Cherry and Phantasm with 300,000.
+- Ordinary shot hits, selected Cherry item types and Border survival feed Cherry/CherryPlus through the shared gain path. Grazing outside an active Border does not award Cherry or CherryMax; while Border is active, focused/unfocused graze adds +30/+80 to CherryMax and current Cherry, but never CherryPlus.
+- Bomb drain and death penalties reduce current Cherry only; they do not directly reduce CherryPlus. Boss timeout removes 25% of current Cherry, floored to a multiple of 10. The per-character death-loss ratio comes from SHT (0.5 Reimu/Marisa, 0.33 Sakuya), with a cap of 100,000 or 60,000 for Sakuya.
+- Border lasts 540 simulation frames and gives invulnerability/full-value auto-collection. The counter uses an integer/fraction split clock under slow motion. The HUD exposes the current integer timer before the tick's decrement, so the activation value remains visible on the first active tick.
+- Surviving natural expiry adds 10,000 to CherryMax and current Cherry, resets CherryPlus, and awards a score bonus equal to the post-add current Cherry (not ten times that value). A hit breaks an active Border without the survival bonus; a pending Border is not a hit shield. Bomb handling can cancel active or pending Border state.
+- Border is not always allowed to begin immediately: the primary model has active and pending states, retries deferred activation during player updates, and can force survival during particular stage/message transitions. A filled CherryPlus value may carry across a stage boundary and request Border again on a later positive gain.
+- Small Cherry, large Cherry, Border-break Cherry, and case-9 Cherry are distinct item cases. Large Cherry gives 1000 + 100 * spellsCaptured through the shared Cherry/CherryPlus path; the Border-break item combines +30 to both counters with +70 Cherry-only; ordinary point/power items must not be assigned generic Cherry gains.
+- Point-item score depends on live item height relative to the point-of-collection line, current Cherry headroom, and the guaranteed-max flag. Large Cherry score has its own saturation gate and height formula. Do not replace these with a single flat item score.
+
+This is a source-level model documented by the primary reference's executable annotations and tests. It is not a substitute for validating each trigger, item case, timer boundary, carry transition and slow-motion edge against authorized retail data/replays.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/cherry.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/tests/th07-cherry.test.mjs  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+## 4L. MSG dialogue and audio scheduling follow-up
+
+The pinned primary src/game/dialogue.ts and src/game/eclvm.ts show that MSG is a timestamped instruction stream, not just a list of subtitle strings:
+
+- The documented instruction families include end, portrait enter/face/text/state, timed wait, ECL resume ticket, BGM change, boss-intro text, result snapshot, post-transition stop, stage transition, BGM fade, skippability and screen fade.
+- The message interpreter dispatches only instructions whose authored timestamp is at or before its own split-clock. A normal tick advances that clock at the interpreter tail. A held wait keeps the instruction pointer and suppresses that tail increment.
+- A confirm press can release a wait only after its age reaches 12 frames; the CTRL/skip path is gated by the current skippability flag and advances to the current instruction timestamp. These are distinct input paths and should not be collapsed into one generic “skip dialogue” action.
+- MSG op 6 sets a one-frame ECL resume ticket. Timeline op 9 checks/consumes that ticket before polling whether the dialogue manager is still active, preventing an authored transition from stalling on a message that has just resumed its ECL timeline.
+- The primary DialogueRunner.blocking getter is deliberately false based on its cited Stage 1/6 traces: an ordinary MSG wait holds the message interpreter but is not itself a global gameplay-freeze flag. The separate stage scheduler has other dialogue/freeze predicates. Thus “dialogue active”, “MSG waiting”, and “gameplay globally frozen” are separate states.
+- Result snapshot (op 9) arms clear-bonus processing which is credited on the next scheduler pass; stage transition (op 11) commits the score shadow and requests the next game state. They are not interchangeable with dialogue end.
+- BGM changes and fades are explicit MSG instructions. The primary audio module reads loop start/end sample positions from original thbgm.fmt metadata for gapless looping rather than looping the entire file.
+
+**Sources:**  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/dialogue.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/audio/audio.ts  
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/tests/th07-dialogue-scheduler.test.mjs
+
+### Remaining audio/replay boundary
+
+This pass confirms only the primary reference's BGM loop metadata path and MSG-triggered track/fade dispatch. It does not establish parity for every BGM/SFX event, mixer/volume behavior, sound concurrency, replay file compatibility, or recording/playback determinism. Those remain separate audit items; the primary README itself reports replay saving and some persistent UI/score features as incomplete.
