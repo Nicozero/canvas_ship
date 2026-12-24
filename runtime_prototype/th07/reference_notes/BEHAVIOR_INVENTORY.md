@@ -810,3 +810,39 @@ Inspected the pinned primary reference's `src/game/stage-scene.ts` laser updater
 - No Godot implementation or shared scheduler contract is proposed.
 
 Evidence classification: **primary-port source audit with native function/address annotations and replay-boundary claims**. Native retail parity remains unverified by W1. Source: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+
+## 4S. Enemy-body contact, sweep graze and position-history collision
+
+Inspected `src/game/stage-scene.ts` at the pinned primary revision `AgentMystia/th07_web@3d92f7c2c61630958a7d8732608106b666873d32`, including `collideEnemyBody`, `collideEnemyBodyAt` and the enemy-manager slot pass. The source annotates these paths against native `FUN_0041ebc0` (body collision/graze) and `FUN_0041ed50` (enemy manager), with ECL op138 trail-history fields and replay-derived timing notes. This is a primary-source audit; W1 did not independently execute a retail trace.
+
+### Eligibility and ordering
+
+- Body collision is skipped when game-over is active, the player is not ALIVE, the enemy's collision flag is disabled, the enemy is not interactable, the enemy is invisible, or the enemy is dead.
+- The enemy manager processes live enemy slots in slot order. After ECL execution/callback transitions, culling and enemy ANM update, it calls body collision first, then player-shot collision, then settles pending damage and publishes aim caches. This is before the enemy-manager tail.
+- The Extra/Phantasm boss bomb-collision suppression state skips the entire body/player-shot/attack collision and aim-cache block for that enemy tick; it is not merely a damage reduction.
+- At each tested position, body graze is evaluated before body hit. A graze and a body contact can therefore both be observed at one position in the same manager pass.
+
+### Current body and trail-history geometry
+
+- The live enemy position is always tested first using the current ECL hitbox.
+- When op138 position history is enabled and `trailStart > 1`, history entries are sampled at indices 1, 7, 13, ... up to but excluding `trailStart`. This is a six-entry stride, not every stored point.
+- When trail flag bit 1 is set, the sampled hitbox is tapered by `1 - index / trailStart`; otherwise the full authored hitbox is used at every sampled point.
+- The direct body-contact region uses `hitbox.x / 3 + player.hitboxHalf` and the equivalent Y test on each axis.
+- The body-graze region uses `hitbox / 1.4 + player.grazeboxHalf + 20` on each axis, but only when the ECL sweep/graze flag is armed and the per-enemy boss timer advanced on this manager pass to a multiple of six. Comparing the current timer with the previous timer prevents repeated graze awards when slow motion leaves the integer timer unchanged.
+- The history loop calls the same graze-then-hit test for each sampled point. Do not assume one graze maximum per enemy tick if several sampled positions independently satisfy the test.
+
+### Shared graze settlement consequences
+
+- Body graze calls the same graze-award routine as bullet and laser graze. The primary source documents a generic effect-8 spawn before the +6 rank adjustment.
+- While a bomb is active, the stage/total graze counters are suppressed, but the source says the +200 score, rank, spell graze bonus, Cherry changes and particle effects still occur. This distinction matters for stage-clear tallies and RNG draw order.
+- Effect-8 particle allocation consumes raw RNG draws, so changing body-graze detection count or order can alter later gameplay RNG even when the visible graze count is unchanged.
+
+### Fidelity implications / unresolved checks
+
+- Preserve fixed enemy-slot order, current-position-first ordering, six-entry trail sampling, taper semantics, graze-before-hit ordering and boss-timer cadence as separate rules.
+- The source's trail collision mapping is tied to op138 history fields; it should not be generalized to every enemy or to a visual-only ANM trail.
+- This audit did not independently cross-check the Cirno-Labs source or rerun retail v1.00b traces. The cited native function/address mapping and behavior are the primary port's documented interpretation.
+- No Godot implementation or shared runtime contract is proposed.
+
+Evidence classification: **primary-port source audit with native function/address annotations**. Retail replay confirmation remains outstanding. Source: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
