@@ -1,45 +1,43 @@
 # TH07 Worker Tracker
 
 **Coordinator:** W0  
-**Last verified main commit:** `0e12e6be69d83a3200574ad3c939a48e32f0b474`  
+**Last verified main commit:** `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`  
 **Coordination branch:** `docs/th07-multi-worker-coordination`  
-**Coordination PR:** [#125](https://github.com/Nicozero/canvas_ship/pull/125)  
+**Coordination PR:** [#125](https://github.com/Nicozero/canvas_ship/pull/125) — merged  
 **Last reconciled:** 2026-12-24
 
-Statuses: **Not started** = assigned but no work authorized/performed; **In progress** = active on an approved branch; **Blocked** = cannot proceed; **Review** = PR awaiting review/CI; **Done** = acceptance criteria verified and merged.
+Statuses: **Not started** = assigned but not released; **Released** = W0 authorized the assignment; **In progress** = active on a worker branch; **Blocked** = cannot proceed; **Review** = PR awaiting review/CI; **Done** = acceptance criteria verified and merged.
 
 ## 1. Live repository snapshot
 
-- Default branch `main` remains at `0e12e6be69d83a3200574ad3c939a48e32f0b474` (`docs: record TH07 conversion parallel work plan (#124)`).
-- Open PRs: #125 coordination; #122 README rebuild; #120 repository guidance alignment; #118 rectangular marquee selection.
-- PR #125 is open and reported mergeable, but has no independent review.
-- GitHub Actions run #1905 (ID `51386649423`) passed on the previous PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI against the current head before merge.
-- PR #120 is open and currently reported not mergeable; head `6351f9ab5be57fef78542bf02529f4e019d53f95`; its GitHub Actions run #1839 (ID `51338840994`) passed. It changes `docs/ARCHITECTURE.md`, overlapping the planned roadmap reconciliation.
-- PR #118 and #122 are open and were reported mergeable at the last check. Recheck their heads/CI before integration.
-- Main-head Godot CI baseline for the audited main SHA completed successfully. This is not a substitute for PR-specific checks.
+- Default branch `main` includes coordination merge commit `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`.
+- PR #125 (TH07 multi-worker coordination) is merged.
+- W1 and W3 were released by W0 on 2026-12-24 following the owner's confirmation that both worker chats had been started.
+- W1/W3 branch names and PRs are pending worker reports; do not assume their implementation has begun until a branch/commit is reported.
+- Recheck all open PR heads and exact-head CI before integration; prior snapshots in this tracker are stale after the coordination merge.
 
 ## 2. Worker assignments
 
 | Worker | Assignment | Status | Branch / PR | Dependencies / blockers | Next action |
 |---|---|---|---|---|---|
-| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | Review | `docs/th07-multi-worker-coordination` / #125 | Independent review required; exact-head CI passed; PR #120 overlaps architecture docs and is not mergeable | Obtain independent review; resolve #120 before architecture edits. |
-| W1 | TH07 gameplay behavior research and fidelity matrix | Not started | None | W0 release after #125 merges; use `th07_web` as evidence and distinguish original-game confirmation gaps | Await release; then record sourced findings under `runtime_prototype/th07/reference_notes/`. |
-| W2 | Local TH07 asset/data discovery and import research | Blocked | None | W0 release; local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
-| W3 | Complete DonPachi-specific removal | Not started | None | W0 release after #125 merges; full reference audit; explicit W0 approval for shared CI edits | Await release; audit all tracked references, report deletion list, then create a focused cleanup PR. |
-| W4 | TH07 runtime architecture research and design | Blocked | None | W0 release after coordination approval and roadmap alignment; no runtime implementation | Await M1 alignment and W0 release; document boundaries under `docs/th07/runtime_architecture/`. |
+| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | In progress | Main coordination; no active implementation PR | PR #120 overlaps architecture docs; roadmap/architecture/known-issues reconciliation remains a separate owner-approved change | Resolve #120; prepare the focused M1 reconciliation proposal without overlapping worker-owned paths. |
+| W1 | TH07 gameplay behavior research and fidelity matrix | Released | Pending worker report | Must distinguish web-reference evidence from original-game confirmation; no production code/assets | Establish a dedicated branch and begin sourced research under `runtime_prototype/th07/reference_notes/`. |
+| W2 | Local TH07 asset/data discovery and import research | Blocked | None | Local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
+| W3 | Complete DonPachi-specific removal | Released | Pending worker report | Full reference audit required; final deletion list needs W0 approval; shared CI edits need separate W0 approval | Establish a dedicated branch, audit all tracked references, and submit the deletion list before removing anything. |
+| W4 | TH07 runtime architecture research and design | Blocked | None | W0 release after M1 alignment; no runtime implementation | Await M1 alignment and W0 release; document boundaries under `docs/th07/runtime_architecture/`. |
 
 ## 3. Ownership and dependency map
 
 - W0 owns the coordination documents, project-level roadmap proposal, decision log and shared contracts.
 - W1 owns `runtime_prototype/th07/reference_notes/`.
 - W2 owns `runtime_prototype/th07_import/`; no original assets or extracted source data may be committed.
-- W3 owns the audited DonPanchi-only prototype and test paths. `.github/workflows/godot-ci.yml` is shared and requires W0 approval before modification.
+- W3 owns only audited DonPachi-specific prototype and test paths. `.github/workflows/godot-ci.yml` is shared and requires W0 approval before modification.
 - W4 owns `docs/th07/runtime_architecture/` design notes only. W4 does not own gameplay GDScript or shared interfaces.
 - The existing `runtime_prototype/TH07_CONVERSION_TASK.md` has older W0–W8 numbering. Its W3–W8 are future implementation workstreams and are not the same assignments as this five-worker W0–W4 coordination scheme.
 
 Dependency order:
-1. Merge coordination PR #125 after independent review and exact-head CI verification.
-2. Release W1 research and W3 cleanup independently. Release W2 only after local source access and safe import constraints are confirmed.
+1. PR #125 is merged; W1 research and W3 audit/removal may proceed independently under their release gates.
+2. Release W2 only after local source access and safe import constraints are confirmed.
 3. Resolve PR #120 before W0 edits the overlapping architecture document; then prepare the owner-approved roadmap/architecture/known-issues reconciliation PR.
 4. Release W4 architecture analysis after M1 alignment; it may use W1/W2 evidence as available.
 5. W0 reconciles findings and approves shared runtime/import contracts.
@@ -47,11 +45,10 @@ Dependency order:
 
 ## 4. Open coordination blockers
 
-- Roadmap reconciliation direction was approved by the owner on 2026-12-24. The focused implementation PR is queued behind PR #120 because it overlaps `docs/ARCHITECTURE.md`; PR #120 is currently reported not mergeable. Preserve P0/P1 and replace P2–P4 runtime scope only in the separate approved reconciliation PR.
-- PR #125 has no independent review. Exact-head CI run #1905 (ID `51386649423`) passed on `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
+- Roadmap reconciliation direction was approved by the owner on 2026-12-24. The focused implementation PR remains queued behind PR #120 because it overlaps `docs/ARCHITECTURE.md`; recheck #120's current state before planning integration.
 - W2 local asset access: exact local import location and access method are not verified.
-- W3 complete-removal scope: current known files are listed in `WORKER_3.md`; a full repository-wide reference audit is required before deletion.
-- Recheck PRs #118, #120 and #122 before assigning overlapping files or integrating changes.
+- W3 complete-removal scope: current known files are listed in `WORKER_3.md`; the complete tracked-file audit and W0-approved deletion list remain outstanding.
+- Recheck all open PRs and exact-head CI before assigning overlapping files or integrating changes.
 
 ## 5. Update rules
 
