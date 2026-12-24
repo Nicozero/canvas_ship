@@ -207,3 +207,13 @@ Added §4V to the behavior inventory after inspecting pinned Cirno-Labs `item.cp
 - No new mismatch was found in this item-manager pass. Corrected §4U's flag-1 SHRINK description: native alpha uses the same increasing timer/startFrames ramp as GROW; it is not a fade-out.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## Live branch status refresh — 2026-12-24
+
+- Latest W1 head: `7fe3741c0e23df0a3ba88d2ceadb58dc1e51c02e`.
+- PR #128 remains open and draft: https://github.com/Nicozero/canvas_ship/pull/128.
+- Current comparison against `main`: 66 commits ahead, 7 behind; merge base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307`. Main advanced during this pass; rebase is still outstanding.
+- Exact-head pull-request workflow lookup returned no runs. This is not a passing CI result; do not merge.
+- New §4V records independent item pickup/update-order cross-check. §4U was corrected to describe the native flag-1 shrink alpha ramp accurately.
+- W0 review and native retail replay validation remain outstanding. No rebase was attempted.
