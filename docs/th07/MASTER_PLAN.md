@@ -1,8 +1,8 @@
 # TH07 Multi-Worker Master Plan
 
 **Coordinator:** W0  
-**Baseline:** `main` at `0e12e6be69d83a3200574ad3c939a48e32f0b474` (2026-12-23)  
-**Status:** Coordination system initialized; worker execution not yet authorized.
+**Baseline:** `main` at `e715ab78dbf5f1b65af91fbab002a9ceb431d132` (2026-12-24)  
+**Status:** M0 coordination and M1 roadmap alignment complete; M2 evidence gathering in progress.
 
 ## 1. Product direction and constraints
 
@@ -18,14 +18,15 @@ The approved planning direction recorded in [TH07_CONVERSION_TASK.md](../../runt
 
 ## 2. Roadmap conflict and approval gate
 
-The current `ROADMAP.md` remains editor-first: active P0–P4, including a small editor-authored runtime proof and playable vertical slice. `docs/ARCHITECTURE.md` likewise describes the sandbox and P2/P4 direction. The TH07 task instead targets a near-complete conversion. These are materially different product plans.
+Roadmap/architecture alignment was implemented in merged PR #129 (`0b504ee`). `ROADMAP.md` now keeps P0 editor stabilization and P1 animation active, gates P2–P6 for the TH07 conversion, and leaves Story, Roguelite, online, co-op and mod scripting as separate future-vision decisions. `docs/ARCHITECTURE.md` keeps the editor and PlaytestOverlay sandbox separate from the planned TH07 runtime.
 
-This coordination PR does **not** silently rewrite the roadmap or architecture. The project owner approved W0's recommended reconciliation direction on 2026-12-24; implementation of that direction remains a separate, focused documentation PR after overlapping PR #120 is resolved. Until the reconciliation PR is merged:
-- Existing P0 editor stabilization and P1 animation workflow commitments remain active; neither is displaced.
-- No broad TH07 gameplay implementation begins.
-- Worker research/cleanup assignments remain not started until W0 releases them after coordination PR #125 is merged.
-- The existing PlaytestOverlay sandbox remains a separate boundary and is not converted into the TH07 runtime.
-- The roadmap reconciliation will replace the old P2–P4 runtime proof/vertical-slice direction with a separately gated TH07 conversion program, while retaining editor P0/P1 and separating editor validation issues from TH07 conversion gaps.
+Current gates:
+- W1 behavior research is active; PR #128 is awaiting rebase onto current main and review.
+- W2 local source/data discovery remains blocked until the owner confirms local TH07 source access and the safe import boundary.
+- W3 DonPachi removal is complete on main (`29b4db8`).
+- W4 is released for preliminary architecture mapping only. W4 must not finalize contracts or interfaces before W1/W2 evidence and W0 review.
+- No TH07 gameplay implementation or shared runtime contract is authorized by this research release.
+- The existing PlaytestOverlay sandbox remains separate and is not converted into the TH07 runtime.
 - Story, Roguelite, online, co-op and mod scripting remain future-vision/separate-decision topics.
 
 ## 3. Milestones and dependencies
@@ -33,8 +34,8 @@ This coordination PR does **not** silently rewrite the roadmap or architecture. 
 | Milestone | Scope | Depends on | Exit criteria |
 |---|---|---|---|
 | M0 — Coordination | Persistent worker docs, exclusive ownership, tracker, decision log | This PR | All eight coordination docs reviewed; workers know their boundaries and handoff rules |
-| M1 — Product/architecture alignment | Owner-approved reconciliation of ROADMAP, ARCHITECTURE, KNOWN_ISSUES; preserve P0 | Explicit owner approval; W0 proposal | Focused docs PR merged; TH07/editor/sandbox boundaries and sequencing unambiguous |
-| M2 — Evidence gathering | W1 reference behavior matrix; W2 local asset/data inventory and minimal import proof proposal; W3 DonPachi audit/removal | W0 releases each worker; W2 requires access to local source files; W3 performs the complete repository reference audit as its first task after release, then submits the deletion list to W0 for approval before removal. Shared CI edits require explicit W0 approval. M2 may proceed in parallel with M1 | Findings are sourced; local originals remain uncommitted; all DonPachi code/assets/tests/CI references removed with tests updated |
+| M1 — Product/architecture alignment | Owner-approved reconciliation of ROADMAP, ARCHITECTURE, KNOWN_ISSUES; preserve P0 | Explicit owner approval; W0 proposal | **Complete:** PR #129 merged; roadmap and architecture boundaries are aligned |
+| M2 — Evidence gathering | W1 reference behavior matrix; W2 local asset/data inventory and minimal import proof proposal; W3 DonPachi audit/removal; W4 preliminary architecture map | W0 releases each worker; W2 requires access to local source files; W4 final boundaries depend on W1/W2 evidence. Shared CI edits require W0 coordination. M2 may proceed in parallel with M1 | Findings are sourced; local originals remain uncommitted; DonPachi code/assets/tests/CI references removed; preliminary architecture constraints documented without premature contracts |
 | M3 — Runtime contracts | Tick/frame semantics, coordinate spaces, input edges, RNG, asset/resource identity, local import/cache contract | M1 and M2 findings | W0-approved, versioned contract notes; interface owners and tests agreed |
 | M4 — Runtime foundation and systems | Standalone deterministic runtime and dependent gameplay systems | M3; W0 explicitly authorizes implementation streams | Focused subsystem PRs, deterministic regression coverage, no editor coupling |
 | M5 — Representative encounter | One reference-backed encounter with gameplay, scoring, presentation and local imported assets | M4 subsystem readiness | Repeatable encounter test and documented fidelity gaps |
@@ -88,10 +89,10 @@ Every PR must be focused, use a separate branch, include relevant tests, and rec
 ## 8. Current verified baseline
 
 - Default branch: `main`.
-- Last verified main commit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`, message: `docs: record TH07 conversion parallel work plan (#124)`.
+- Current main commit at this reconciliation: `e715ab78dbf5f1b65af91fbab002a9ceb431d132`, message: `docs(w0): simplify worker coordination`. Main-head CI was still in progress when this snapshot was prepared.
 - PR #124 is merged and introduced `runtime_prototype/TH07_CONVERSION_TASK.md`.
-- Open PRs at audit: #122 README rebuild, #120 repository guidance alignment, #118 rectangular marquee selection.
-- The main-head Godot CI push run for the audited SHA completed successfully. This is a baseline, not a result for this coordination PR.
+- Open PRs at reconciliation: #118 rectangular marquee selection and #128 TH07 behavior research.
+- PR #136 W0 coordination simplification merged after both exact-head CI runs passed. Main-head CI for its merge commit was pending at this snapshot.
 - `AGENTS.md` is absent at repository root. Relevant work must still follow the TH07 task's skill rule and the repository's existing skill files.
 - Existing relevant skill directories include `.agents/skills/godot-gdscript/` and `.agents/skills/godot-gdscript-headless-testing/`. This documentation-only initialization does not change GDScript or run Godot tests.
 - The `docs/th07/` directory did not exist before this PR.
