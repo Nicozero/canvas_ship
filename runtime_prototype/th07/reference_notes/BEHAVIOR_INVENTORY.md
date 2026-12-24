@@ -259,14 +259,14 @@ The primary implementation calculates the cast-time Cherry percentage, difficult
 
 ## 6. Ordered next research passes
 
-1. Extract the exact update call order from `stage-scene.ts` and the original scheduler/decompilation; produce a tick-order diagram with before/after collision timing.
-2. Build a player parameter table for all six shot types and power tiers from SHT parser outputs/source comments, separating parsed original data from handwritten approximations.
-3. Trace bomb/deathbomb lifecycle, including input edge, hit frame, grace window, invulnerability end and Cherry drain.
-4. Build ECL opcode coverage table: opcode, argument schema, rank/param masks, timing/wait/interrupt semantics, side effects, primary implementation, explicit TODO.
-5. Trace bullet/laser allocation, update, culling, cancellation, graze and collision ordering, including pool exhaustion.
-6. Validate Cherry/Border/item formulas against secondary source and replay traces.
+1. Extract and verify all six character/shot SHT tables by power tier, including exact firing offsets, damage, shot type, behavior function and strict threshold boundaries. Keep original binary data out of the repository.
+2. Trace player-shot and enemy-bullet collision, graze, item pickup and laser update order, including slow-motion clocks and collision suppression gates.
+3. Independently validate ECL timing/control-flow and unresolved opcode behavior against the secondary source, local executable evidence and replay traces.
+4. Compare each character's bomb attack lifecycle and deathbomb meter against complete original replay traces, including held-bomb activation, cooldown, invulnerability and Cherry drain.
+5. Validate bullet/laser pool allocation, scan order, culling, cancellation and pool-exhaustion behavior.
+6. Validate Cherry/Border/item formulas and transitions against secondary source and replay traces.
 7. Audit stage/boss/dialogue/audio progression and identify missing menus/results/persistence.
-8. Mark every row with source links, confidence and an original-game confirmation requirement.
+8. Update the fidelity matrix with source links, confidence, original-game confirmation status and Godot status. Keep port-observed and executable-confirmed evidence distinct.
 
 ## 7. Source links
 
