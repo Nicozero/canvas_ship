@@ -23,7 +23,7 @@ Statuses: **Not started** = assigned but not released; **Released** = W0 authori
 | W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | In progress | Main coordination; no active implementation PR | PR #120 overlaps architecture docs; roadmap/architecture/known-issues reconciliation remains a separate owner-approved change | Resolve #120; prepare the focused M1 reconciliation proposal without overlapping worker-owned paths. |
 | W1 | TH07 gameplay behavior research and fidelity matrix | Released | Pending worker report | Must distinguish web-reference evidence from original-game confirmation; no production code/assets | Establish a dedicated branch and begin sourced research under `runtime_prototype/th07/reference_notes/`. |
 | W2 | Local TH07 asset/data discovery and import research | Blocked | None | Local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
-| W3 | Complete DonPanchi-specific removal | Released | Pending worker report | Full reference audit required; final deletion list needs W0 approval; shared CI edits need separate W0 approval | Establish a dedicated branch, audit all tracked references, and submit the deletion list before removing anything. |
+| W3 | Complete DonPachi-specific removal | Released | Pending worker report | Full reference audit required; final deletion list needs W0 approval; shared CI edits need separate W0 approval | Establish a dedicated branch, audit all tracked references, and submit the deletion list before removing anything. |
 | W4 | TH07 runtime architecture research and design | Blocked | None | W0 release after M1 alignment; no runtime implementation | Await M1 alignment and W0 release; document boundaries under `docs/th07/runtime_architecture/`. |
 
 ## 3. Ownership and dependency map
@@ -31,7 +31,7 @@ Statuses: **Not started** = assigned but not released; **Released** = W0 authori
 - W0 owns the coordination documents, project-level roadmap proposal, decision log and shared contracts.
 - W1 owns `runtime_prototype/th07/reference_notes/`.
 - W2 owns `runtime_prototype/th07_import/`; no original assets or extracted source data may be committed.
-- W3 owns only audited DonPanchi-specific prototype and test paths. `.github/workflows/godot-ci.yml` is shared and requires W0 approval before modification.
+- W3 owns only audited DonPachi-specific prototype and test paths. `.github/workflows/godot-ci.yml` is shared and requires W0 approval before modification.
 - W4 owns `docs/th07/runtime_architecture/` design notes only. W4 does not own gameplay GDScript or shared interfaces.
 - The existing `runtime_prototype/TH07_CONVERSION_TASK.md` has older W0–W8 numbering. Its W3–W8 are future implementation workstreams and are not the same assignments as this five-worker W0–W4 coordination scheme.
 
