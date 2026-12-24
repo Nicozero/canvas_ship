@@ -67,7 +67,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - PR #125, #127, #129, #131 and #132 are merged.
 - Latest observed worker heads: W1 PR #128 `567413fe3ffe54923d31bcce09a6b9a71417d3d2` (no PR workflow run); W3 PR #130 `fde21b0417a4ec39d455c0dd81b1df51082807ae` (CI passed, audit baseline stale).
 - PR #118 head `8c3a3be64c8e2fa1e64e8e5955189d17a157c985` has a successful CI run, but W0 review comments remain unresolved.
-- PR #133 current head `7b8ea0ee80a85ebb54c4fb1799d950d0c143f5ea` has no completed exact-head CI run yet; the preceding intermediate-head run was cancelled after a subsequent commit.
+- PR #133 must be validated on its final current head; ignore cancelled or superseded workflow runs from intermediate documentation commits.
 
 ## Branch and PR
 
