@@ -61,3 +61,12 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 - **Status:** Active
 - **Decision:** No worker implementation task starts during coordination initialization. W1/W2 research and W3 cleanup are released individually by W0; runtime implementation begins only after roadmap alignment, evidence review and shared contracts.
 - **Rationale:** Avoid parallel code being built against unresolved product and architecture assumptions.
+
+
+## D-008 — TH07 technical implementation streams use I1–I6 identifiers
+
+- **Date:** 2026-12-24
+- **Status:** Active
+- **Decision:** The older TH07 conversion plan's runtime implementation streams are identified as I1–I6 (runtime core, player, combat, ECL/stage, scoring, presentation/audio). W0–W4 remain reserved for the five-worker coordination system.
+- **Rationale:** Avoid confusing coordination W3 (DonPachi removal) or W4 (architecture research) with runtime implementation responsibilities.
+- **Next step:** Do not release I1–I6 until roadmap alignment, W1/W2 evidence and W0-approved shared contracts are complete.
