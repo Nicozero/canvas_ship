@@ -1,7 +1,7 @@
 # DANKYANZ Known Issues and Validation Gaps
 
 **Status:** Living list of verified outstanding work  
-**Last reconciled:** 2026-12-23
+**Last reconciled:** 2026-12-24
 
 This document separates known implementation gaps and uncompleted validation from future product ideas. A deferred roadmap feature is not automatically a defect. Items are based on the current repository documentation, source references, and test coverage; re-check the source before implementing a fix.
 
@@ -58,9 +58,6 @@ The test is UI-independent and uses the production state and persistence service
 - Do not retrofit the sandbox into the TH07 runtime or couple TH07 state to editor serialization.
 - Begin runtime implementation only after the P2 import/runtime gate and W0-approved contracts.
 - Track TH07 fidelity and implementation status in the W1 behavior inventory, not as editor milestone completion.
-
-
-
 
 
 ### KI-006 — Editor asset interchange needs representative end-to-end round-trip validation
