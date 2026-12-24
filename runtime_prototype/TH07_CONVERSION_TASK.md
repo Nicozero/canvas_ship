@@ -26,9 +26,9 @@ Use th07_web as the primary behavioral/data-format reference and the user's loca
 
 ## 3. Repository alignment gate — before implementation
 
-The roadmap/architecture alignment is being updated in a focused W0 documentation PR. The intended mapping is P2 = M1 import/runtime proof, P3 = M2 faithful combat proof, P4 = M3 representative stage slice, P5 = M4 full content coverage, and P6 = M5 Android/full-game validation. P0/P1 editor priorities remain active and the editor remains independent.
+Roadmap/architecture alignment is complete in PR #129 (merged at `0b504ee`). The mapping is P2 = M1 import/runtime proof, P3 = M2 faithful combat proof, P4 = M3 representative stage slice, P5 = M4 full content coverage, and P6 = M5 Android/full-game validation. P0/P1 editor priorities remain active and the editor remains independent.
 
-The alignment gate is satisfied only after the W0 documentation PR is merged. Until then, no gameplay implementation is authorized.
+**Alignment gate: satisfied.** This does not complete M0: DonPachi removal, W1/W2 evidence, and W0-approved shared contracts remain prerequisites. No gameplay implementation is authorized until those remaining gates are satisfied.
 
 ## 4. Parallel workstreams
 
@@ -208,7 +208,7 @@ Never merge while CI is pending, failing, or attached to an outdated commit.
 
 ## 9. Current baseline and open items
 
-- The roadmap alignment PR maps P2–P6 to the TH07 conversion gates while preserving active P0/P1 editor work. This task's M0–M5 remain the detailed TH07 acceptance sequence.
+- PR #129 has merged and the repository alignment gate is satisfied. M0 remains incomplete because DonPachi removal, W1/W2 evidence and shared contracts are still outstanding. This task's M0–M5 remain the detailed TH07 acceptance sequence.
 - The current architecture describes PlaytestOverlay as an isolated sandbox, not a production runtime. Preserve that boundary.
 - runtime_prototype/donpachi_placeholder/ and tests/donpachi_prototype_smoke.gd exist on the current main baseline, and CI contains a DonPachi-specific smoke step. They must be removed completely in a separate focused cleanup; this plan does not perform that deletion.
 - Existing editor known issues remain active unless resolved with evidence.
@@ -216,7 +216,7 @@ Never merge while CI is pending, failing, or attached to an outdated commit.
 
 ## 10. First actionable tasks
 
-1. W0: create the focused roadmap/architecture alignment PR.
+1. W0: complete the roadmap/architecture alignment (PR #129 merged).
 2. W1: produce the th07_web behavior/data inventory and fidelity matrix.
 3. W2: produce the local asset/data import inventory and minimal parser proof proposal.
 4. Cleanup owner: create a separate DonPachi complete-removal PR after auditing every repository reference, scene, asset, test, and CI entry.
