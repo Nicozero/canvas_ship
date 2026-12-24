@@ -26,20 +26,13 @@ Use th07_web as the primary behavioral/data-format reference and the user's loca
 
 ## 3. Repository alignment gate — before implementation
 
-The current ROADMAP.md and docs/ARCHITECTURE.md describe an editor-authored shmup vertical slice (P2–P4), not a near-complete TH07 conversion. This is a material product-direction change.
+The roadmap/architecture alignment is being updated in a focused W0 documentation PR. The intended mapping is P2 = M1 import/runtime proof, P3 = M2 faithful combat proof, P4 = M3 representative stage slice, P5 = M4 full content coverage, and P6 = M5 Android/full-game validation. P0/P1 editor priorities remain active and the editor remains independent.
 
-Before gameplay implementation:
-1. Reconcile ROADMAP.md product vision, milestone sequencing, and release checkpoints with the approved TH07 direction, while preserving editor stabilization priorities unless the owner changes them.
-2. Update docs/ARCHITECTURE.md with the TH07 runtime boundary, local source-data/import boundary, and its relationship (or deliberate lack of coupling) to the editor.
-3. Reconcile docs/KNOWN_ISSUES.md, keeping editor validation gaps distinct from TH07 conversion tasks.
-4. Confirm no P0 editor work is silently displaced.
-5. Keep these documentation changes focused and reviewable.
-
-Do not force this conversion into the old P2/P4 acceptance criteria without an explicit roadmap update.
+The alignment gate is satisfied only after the W0 documentation PR is merged. Until then, no gameplay implementation is authorized.
 
 ## 4. Parallel workstreams
 
-Research streams W1 and W2 can begin concurrently. Runtime implementation streams W3–W8 must wait for W0 to approve shared interfaces. Each contributor uses a separate branch/PR and stays within the owned paths. Shared contracts must be agreed before dependent implementation begins.
+Research streams W1 and W2 can begin concurrently. Implementation streams I1–I6 must wait for W0 to approve shared interfaces. Each contributor uses a separate branch/PR and stays within the owned paths. Shared contracts must be agreed before dependent implementation begins.
 
 ### W0 — Coordination, roadmap, integration (serial owner)
 **Owns:** this plan and project-level docs; interface decisions and integration.
@@ -77,7 +70,7 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 **Does not own:** gameplay simulation, editor serialization, or committed original assets.  
 **Deliverable:** local import contract and tested minimal import proof.
 
-### W3 — Runtime core and deterministic simulation (after W0 gate)
+### I1 — Runtime core and deterministic simulation (after W0 gate)
 **Owns:** runtime core under runtime_prototype/th07/core/.
 
 - Establish standalone runtime lifecycle independent of editor UI.
@@ -89,7 +82,7 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 **Does not own:** detailed player mechanics, ECL semantics, or stage content beyond core fixtures.  
 **Deliverable:** deterministic, headless-testable runtime foundation.
 
-### W4 — Player, shots, defensive mechanics (after W0 gate)
+### I2 — Player, shots, defensive mechanics (after W0 gate)
 **Owns:** runtime_prototype/th07/player/ and focused tests.
 
 - Implement character selection and character/shot-specific parameters.
@@ -97,10 +90,10 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 - Validate keyboard and Android touch input.
 - Compare reference traces/fixtures and document unresolved gaps.
 
-**Depends on:** W3 input/simulation contracts and W1 behavior specification.  
+**Depends on:** I1 input/simulation contracts and W1 behavior specification.  
 **Deliverable:** player subsystem with deterministic coverage.
 
-### W5 — Bullets, collision, graze (after W0 gate)
+### I3 — Bullets, collision, graze (after W0 gate)
 **Owns:** runtime_prototype/th07/combat/ and focused tests.
 
 - Implement bullet state/movement, update semantics, culling, and high-volume performance.
@@ -108,10 +101,10 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 - Implement bullet cancellation/clear behavior required by bombs, boss phases, and transitions.
 - Add deterministic fixtures for edge cases, boundaries, and dense patterns.
 
-**Depends on:** W3 simulation/coordinate contracts and W1 specification.  
+**Depends on:** I1 simulation/coordinate contracts and W1 specification.  
 **Deliverable:** bullet/collision subsystem with regression tests.
 
-### W6 — Enemy, ECL, stage, boss behavior
+### I4 — Enemy, ECL, stage, boss behavior
 **Owns:** runtime_prototype/th07/ecl/ and runtime_prototype/th07/stage/.
 
 - Map and implement ECL execution semantics needed by TH07.
@@ -119,20 +112,20 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 - Separate stage content data from interpreter behavior.
 - Start with one representative encounter before expanding coverage.
 
-**Depends on:** W1 behavior map, W2 import contract, W3 simulation, W5 bullet API.  
+**Depends on:** W1 behavior map, W2 import contract, I1 simulation, I3 bullet API.  
 **Deliverable:** data-driven stage/boss execution with replayable encounter tests.
 
-### W7 — Scoring, Cherry/Border, items, progression
+### I5 — Scoring, Cherry/Border, items, progression
 **Owns:** runtime_prototype/th07/scoring/ and focused tests.
 
 - Recreate Cherry and Supernatural Border.
 - Implement item pickup/collection, power, score, extends, lives/continues, and bonuses.
 - Verify thresholds, rounding, timing, and interactions with bombs, graze, and boss/spellcard outcomes.
 
-**Depends on:** W1 specification, W3 game-state contract, W5 collision/graze events, W6 stage/boss events.  
+**Depends on:** W1 specification, I1 game-state contract, I3 collision/graze events, I4 stage/boss events.  
 **Deliverable:** scoring/progression subsystem with table-driven tests.
 
-### W8 — Rendering, presentation, audio
+### I6 — Rendering, presentation, audio
 **Owns:** runtime_prototype/th07/presentation/ and runtime_prototype/th07/audio/.
 
 - Inventory/map sprites, animations, backgrounds, effects, UI, dialogue, and audio assets to runtime needs.
@@ -141,17 +134,17 @@ Research streams W1 and W2 can begin concurrently. Runtime implementation stream
 - Integrate local music/SFX without committing original files.
 - Profile draw calls, texture memory, and audio on Android.
 
-**Depends on:** W2 import contract and W3 runtime/render lifecycle.  
+**Depends on:** W2 import contract and I1 runtime/render lifecycle.  
 **Deliverable:** presentation pipeline and representative scene using local imports.
 
 ## 5. Dependency order
 
 1. W0 roadmap/architecture alignment and interface contracts.
 2. W1 behavior map and W2 import proof in parallel.
-3. W3 deterministic runtime foundation.
-4. W4 player and W5 bullets/combat in parallel.
-5. W6 ECL/stages/bosses and W7 scoring/progression as interfaces stabilize.
-6. W8 presentation/audio after import and runtime lifecycle contracts are stable; research can start earlier.
+3. I1 deterministic runtime foundation.
+4. I2 player and I3 bullets/combat in parallel.
+5. I4 ECL/stages/bosses and I5 scoring/progression as interfaces stabilize.
+6. I6 presentation/audio after import and runtime lifecycle contracts are stable; research can start earlier.
 7. Integrate one representative playable encounter before expanding to all stages.
 8. Expand/validate Stage 1–6, Extra, and Phantasm according to verified source coverage and agreed scope.
 9. Full-game comparison, Android optimization, end-to-end regression.
@@ -215,7 +208,7 @@ Never merge while CI is pending, failing, or attached to an outdated commit.
 
 ## 9. Current baseline and open items
 
-- The current roadmap baseline is editor-first P0–P4 and describes a small editor-authored shmup runtime. It must be deliberately reconciled with this TH07 direction before implementation.
+- The roadmap alignment PR maps P2–P6 to the TH07 conversion gates while preserving active P0/P1 editor work. This task's M0–M5 remain the detailed TH07 acceptance sequence.
 - The current architecture describes PlaytestOverlay as an isolated sandbox, not a production runtime. Preserve that boundary.
 - runtime_prototype/donpachi_placeholder/ and tests/donpachi_prototype_smoke.gd exist on the current main baseline, and CI contains a DonPachi-specific smoke step. They must be removed completely in a separate focused cleanup; this plan does not perform that deletion.
 - Existing editor known issues remain active unless resolved with evidence.
@@ -227,6 +220,6 @@ Never merge while CI is pending, failing, or attached to an outdated commit.
 2. W1: produce the th07_web behavior/data inventory and fidelity matrix.
 3. W2: produce the local asset/data import inventory and minimal parser proof proposal.
 4. Cleanup owner: create a separate DonPachi complete-removal PR after auditing every repository reference, scene, asset, test, and CI entry.
-5. W0: review W1/W2 findings, approve shared contracts, and authorize W3–W8 implementation branches.
+5. W0: review W1/W2 findings, approve shared contracts, and authorize I1–I6 implementation branches.
 
 Do not start broad gameplay implementation until tasks 1–3 produce enough evidence to avoid designing against assumptions.

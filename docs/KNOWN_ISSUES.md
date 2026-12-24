@@ -1,7 +1,7 @@
 # DANKYANZ Known Issues and Validation Gaps
 
 **Status:** Living list of verified outstanding work  
-**Last reconciled:** 2026-12-23
+**Last reconciled:** 2026-12-24
 
 This document separates known implementation gaps and uncompleted validation from future product ideas. A deferred roadmap feature is not automatically a defect. Items are based on the current repository documentation, source references, and test coverage; re-check the source before implementing a fix.
 
@@ -48,38 +48,31 @@ The test is UI-independent and uses the production state and persistence service
 - Test asymmetric attachments, preview/canvas playback separation, save/reload, and export.
 - Define independent component clocks only if a real workflow requires them.
 
-### KI-004 — Play mode is still a sandbox, not the production game runtime
+### KI-004 — TH07 production runtime is not implemented
 
 **Status:** Open  
-**Evidence:** `scripts/play_mode.gd` opens `PlaytestOverlay`; `docs/CODEBASE.md` and `docs/WORKFLOW_REDESIGN.md` explicitly describe Stage 01 as a deterministic sandbox scenario rather than a general stage-data system or full runtime.
+**Evidence:** scripts/play_mode.gd opens PlaytestOverlay, which is an editor validation sandbox. The approved TH07 conversion plan defines a separate local-import and Godot-native runtime program; no production TH07 runtime exists on this baseline.
 
 **Needed**
-- Keep the sandbox as a fast editor validation tool.
-- Complete the P2 saved-asset runtime proof separately.
-- Do not count Stage 01 sandbox coverage as completion of P2 or P4.
-- Move validated gameplay behavior into a runtime that does not depend on editor UI or sandbox-only code.
+- Keep PlaytestOverlay isolated as an editor validation tool.
+- Do not retrofit the sandbox into the TH07 runtime or couple TH07 state to editor serialization.
+- Begin runtime implementation only after the P2 import/runtime gate and W0-approved contracts.
+- Track TH07 fidelity and implementation status in the W1 behavior inventory, not as editor milestone completion.
 
-### KI-005 — Pivot and muzzle/hardpoint metadata are not yet a formal asset contract
+
+### KI-006 — Editor asset interchange needs representative end-to-end round-trip validation
 
 **Status:** Open  
-**Evidence:** `AssetRenderer.get_gun_muzzles()` currently derives muzzle positions from mounted gun placement with a fixed local offset. There is no documented, versioned gameplay metadata contract for ship pivots and authorable hardpoint positions.
+**Evidence:** Editor JSON project/asset import/export, PNG/spritesheet export and animation metadata export exist. Selected round-trip tests do not yet prove the complete editor Create → Save → Export → Import → Load → Compare workflow.
 
 **Needed**
-- Add only the minimum pivot and muzzle/hardpoint fields required for P2.
-- Define coordinate origin, local/parent coordinate space, and mirrored/rotated transform behavior.
-- Formalize and version the schema in P3.
-- Add tests for runtime use and serialization round-trip.
+- Exercise the complete workflow on representative editor projects and assets.
+- Compare editable pixels, layers, frames, cel sharing, timing, mounted transforms and stable IDs.
+- Document which information belongs to editable editor data versus rendered PNG/spritesheet output.
+- Verify malformed and unsupported editor input fails safely.
+- Keep this editor interchange task separate from the TH07 local-source importer.
 
-### KI-006 — Asset interchange needs representative end-to-end round-trip validation
 
-**Status:** Open  
-**Evidence:** JSON asset/project import/export, PNG/spritesheet export, animation metadata export, and selected JSON round-trip tests exist. The editor workflow still lists representative import/export compatibility and complete save/reload/export validation as outstanding.
-
-**Needed**
-- Exercise Create → Save → Export → Import → Load → Compare on representative assets and a project.
-- Compare editable pixels, layers, frames, cel sharing, timing, mounted transforms, stable IDs, and P2 gameplay metadata.
-- Document which information is in editable JSON/metadata versus rendered PNG/spritesheet output.
-- Verify malformed and unsupported imports fail safely.
 
 ## Device and performance validation gaps
 
@@ -110,14 +103,22 @@ These are not current defects. Resolve them when the dependent milestone becomes
 
 | Decision | Resolve by | Constraint |
 |---|---|---|
-| Exact pivot and hardpoint field names/coordinate convention | P2, formalized in P3 | Start with only fields the runtime proof consumes |
-| Editable JSON/metadata versus PNG/spritesheet package contract | P3 | Rendered images alone do not preserve editable project structure |
+| Editor JSON/metadata versus PNG/spritesheet interchange contract | Editor asset workflow | Rendered images alone do not preserve editable editor project structure |
 | Independent component animation clock semantics | Before implementing that capability in P1 | Define relation to ship frame exposures and playback speed |
-| Shared editor capability boundaries | P5 | Use Ship and Bullet as real cases before extracting abstractions |
-| Enemy/stage data format and runtime ownership | P4–P6 | Do not turn the sandbox schedule into a premature stage framework |
-| Mod manifest, dependency, and compatibility contract | P7 | Data-driven content first; executable code deferred |
-| Online service architecture | P9 | Offline editing and local gameplay must remain usable |
+| Shared editor capability boundaries | P7 | Require multiple real editor use cases before extraction |
+| TH07 source-format and local import contract | P2 | Establish from W1/W2 source audits; never commit original files |
+| TH07 simulation tick, coordinate and RNG contracts | Before P2/P3 implementation | Derive from reference evidence and original-game validation; W0 approves shared interfaces |
+| ECL/stage data ownership and runtime semantics | P4 | Keep stage content separate from interpreter/runtime mechanics |
+| Mod manifest, dependency, and compatibility contract | P8 | Data-driven content only if separately approved; executable code deferred |
+| Online service architecture | P9 | Offline editor and local TH07 use must remain usable |
 | Collaborative editing and co-op networking model | P10 | Treat collaboration and real-time co-op as separate feasibility problems |
+
+## TH07 conversion prerequisites (separate from editor defects)
+
+- W1 gameplay research is in progress; reference-port observations must remain distinct from original-game-confirmed behavior.
+- W2 local source/data discovery is blocked until the owner confirms the local TH07 installation path and safe import boundary.
+- W3 DonPachi removal is released for audit only; deletion requires W0 approval of the complete tracked-reference list, and CI edits require separate approval.
+- TH07 runtime implementation remains gated by P2–P6 and W0-approved contracts.
 
 ## Explicitly not current issues
 

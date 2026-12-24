@@ -1,11 +1,11 @@
 # DANKYANZ Architecture
 
 **Status:** Current architecture reference and forward-looking constraints  
-**Last reconciled:** 2026-12-23  
+**Last reconciled:** 2026-12-24  
 **Engine:** Godot 4.8, GDScript, GL Compatibility  
 **Primary targets:** Android portrait and desktop/landscape
 
-This document describes the architecture present in the repository and the boundaries the roadmap intends to establish. Proposed future systems are explicitly labeled; they are not claims of implemented functionality.
+This document describes the architecture present in the repository and the boundaries future work must respect. The pixel editor and planned TH07 runtime are separate products with separate data models. Proposed systems are explicitly labeled; they are not claims of implemented functionality.
 
 ## 1. Runtime and scene entry points
 
@@ -36,8 +36,16 @@ The main menu preloads the editor scene in the background. The editor is staged 
 - `scenes/play_mode.tscn` hosts a standalone Play destination without constructing the editor UI.
 - `scripts/play_mode.gd` creates `StudioState`, which loads the saved project state, then opens `PlaytestOverlay`.
 - `scripts/ui/playtest_overlay.gd` implements a self-contained sandbox for ship movement, animation, guns, bullets, enemies, waves, collisions, and HUD behavior.
-- Stage 01 is a deterministic schedule inside the sandbox. It is not a general stage-data format, production game runtime, or Stage Editor.
-- The sandbox is useful for iteration and regression, but must not be treated as proof that P2/P4 are complete.
+- Stage 01 is a deterministic schedule inside the sandbox. It is not a general stage-data format or the TH07 runtime.
+- The sandbox remains an editor validation tool and is not a dependency or foundation for the TH07 conversion.
+
+### Planned TH07 runtime boundary
+
+- The TH07 conversion is a separate Godot-native runtime under the planned runtime_prototype/th07/ tree; it does not consume editor StudioState, editor asset dictionaries, or editor UI nodes.
+- Local original-game files are selected/discovered outside Git and passed through a separately validated import boundary. Original files and extracted copyrighted assets must never enter repository history or distributed exports.
+- Importer outputs are generated local data/cache, not editor project assets. Their exact format and lifetime remain design decisions until W2's source inventory and import proof are reviewed.
+- Gameplay simulation, stage data, rendering and audio are implemented natively in Godot. The TypeScript web reference is behavioral/source-format evidence, not an engine to embed or blindly port.
+- Runtime implementation is gated by the roadmap's P2–P6 sequence and W0-approved shared contracts.
 
 ## 2. Editor ownership and data flow
 
@@ -151,39 +159,48 @@ Directional ship states and mirrored/independent left-right authoring remain pla
 
 Do not introduce a competing animation framework without a demonstrated requirement.
 
-## 7. Runtime integration and gameplay metadata
+## 7. TH07 runtime and local source-data integration
 
 ### Current state
 
-The playtest sandbox consumes the current authored ship and linked gun/bullet visuals. `AssetRenderer.get_gun_muzzles()` currently derives muzzle positions from mounted gun placement using a fixed local offset (the current implementation uses the gun's placement position and a vertical offset). This is a sandbox convenience, not a formal authorable gameplay-metadata contract.
+- The existing PlaytestOverlay is an editor-oriented sandbox that consumes the current authored ship and linked gun/bullet visuals.
+- AssetRenderer.get_gun_muzzles() derives muzzle positions from mounted gun placement for that sandbox. This is not a TH07 gameplay contract.
+- No production TH07 importer, simulation runtime, stage interpreter or TH07 gameplay implementation exists on this baseline.
 
-The sandbox also owns local movement, hitbox, enemy, projectile, and encounter logic. Those systems are not yet a reusable production runtime.
+### Planned boundary
 
-### P2/P3 direction
+- The TH07 runtime is independent of the editor and its save format. Do not reuse StudioState, editor asset dictionaries, editor serialization or PlaytestOverlay as runtime foundations.
+- Original TH07 installation files are local-only inputs. Import discovery, validation, parsing and generated-cache behavior belong to the TH07 import boundary, not the editor.
+- Candidate source formats include ANM, ECL, STD, MSG and SHT, but the complete required set must be established from W1/W2 source audits rather than assumed.
+- Imported/generated data must retain provenance and be reproducible without storing proprietary source files or extracted copyrighted assets in Git.
+- Use Godot-native typed structures and resources for runtime state. Do not translate the TypeScript reference architecture literally.
+- Define coordinate spaces, fixed-step timing, input edges, deterministic RNG and resource identity only after W1/W2 evidence is reviewed and W0 approves the shared contracts.
 
-- P2 adds only the minimum runtime metadata needed to prove one ship/weapon path: a ship pivot and weapon muzzle/hardpoint positions.
-- The initial schema should be simple and limited to actual test requirements.
-- Define coordinate origin, local versus parent space, mirrored placement behavior, and transform order before relying on the fields.
-- P3 formalizes, versions, validates, and round-trip tests the metadata.
-- P4 moves the validated behavior into a runtime independent of editor UI and sandbox-only implementation.
+### Implementation gates
 
-Do not prebuild generalized enemy behavior, stage resources, or gameplay component frameworks to support the P2 proof.
+- P2 proves local import and deterministic runtime initialization/stepping.
+- P3 proves one faithful player/combat path.
+- P4 proves one representative stage section.
+- P5 expands content coverage; P6 validates the full conversion on Android and desktop.
+- These milestones do not make the editor's own asset interchange format a TH07 source format.
 
-## 8. Planned architecture evolution
 
-### P5 — capability-based asset editing
 
-After P2/P3 prove the runtime requirements, use Ship and Bullet as the first two real use cases to identify common editing capabilities. Gradually separate generic canvas/timeline/undo/serialization infrastructure from asset-specific properties and tools.
+## 8. Future architecture evolution
 
-Do not create a general-purpose plugin API just to achieve this. A new capability boundary must be justified by a second use case and tested in both editors.
+### P7 — Modular editor architecture
 
-### P6/P7 — specialized editors and content packages
+Only begin if multiple real editor asset workflows demonstrate a shared capability boundary. Keep the TH07 runtime independent; do not create a general-purpose plugin API by default.
 
-Specialized editors should author data the runtime actually consumes. Data-driven packages should declare manifests, stable IDs, dependencies, versions, and validation requirements. Custom executable code is not part of the initial mod model.
+### P8 — Creator ecosystem and additional experiences
 
-### P9/P10 — online and multiplayer
+Offline sharing, data-driven content packages and additional modes such as Story or Roguelite remain future product decisions. Executable mods and arbitrary gameplay scripting require a separate security review.
 
-Online profiles, cloud saves, sharing, and leaderboards are future vision. Collaborative editing and co-op gameplay are separate systems. Any multiplayer work requires a feasibility prototype and explicit authority, synchronization, latency, reconnect, and mobile constraints before choosing an implementation.
+### P9/P10 — Online and multiplayer
+
+Online profiles, cloud saves, sharing and leaderboards remain future vision. Collaborative editing and co-op gameplay are separate systems. Any multiplayer work requires a feasibility prototype and explicit authority, synchronization, latency, reconnect and mobile constraints before choosing an implementation.
+
+
 
 ## 9. Validation strategy
 
@@ -216,6 +233,7 @@ The three GitHub Actions check runs attached to main commit `85c4b240f84147afd55
 - `docs/ARCHITECTURE.md`: current system ownership, data boundaries, and architecture evolution constraints.
 - `docs/KNOWN_ISSUES.md`: verified gaps, validation debt, and unresolved decisions.
 - `docs/WORKFLOW_REDESIGN.md`: active editor workflow and detailed acceptance criteria.
-- `docs/CODEBASE.md`, `docs/DATA_MODEL.md`, and `docs/STATE_API.md`: code navigation, serialized structures, and public state APIs.
+- `docs/CODEBASE.md`, `docs/DATA_MODEL.md`, and `docs/STATE_API.md`: code navigation, editor serialized structures, and public state APIs.
+- `runtime_prototype/TH07_CONVERSION_TASK.md` and `docs/th07/`: TH07 conversion plan, worker ownership, decisions and sourced research.
 
 Update documentation when implementation changes make its claims inaccurate. Do not duplicate the detailed editor workflow in the roadmap.

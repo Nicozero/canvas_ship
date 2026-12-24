@@ -1,21 +1,21 @@
 # DANKYANZ Roadmap
 
 **Status:** Living product roadmap  
-**Planning baseline:** Vertical-slice development with gradual modularization  
-**Last reconciled:** 2026-12-23
+**Planning baseline:** Independent editor + gated TH07 conversion  
+**Last reconciled:** 2026-12-24
 
 This roadmap records the current implementation baseline, the next active commitments, and longer-term product vision. A milestone's presence does not imply that it is implemented. Status and evidence are recorded separately.
 
 ## Product vision
 
-DANKYANZ combines two connected products:
+DANKYANZ maintains two deliberately separate products:
 
-1. **Creation studio:** an Android-first, desktop-capable pixel-art editor for authoring and managing animated shmup assets.
-2. **Playable game:** a shmup runtime that consumes assets created by the studio.
+1. **Creation studio:** an Android-first, desktop-capable pixel-art editor. Its P0/P1 workflows remain independently useful and are not coupled to TH07 runtime internals.
+2. **TH07 conversion:** a native Godot 4.8 recreation of Touhou 7: Perfect Cherry Blossom, using local original-game files as reference/import inputs and independently researched gameplay behavior.
 
-The editor and runtime must be developed in small feedback loops. A small runtime prototype should validate asset requirements before the project commits to a generalized asset architecture. Do not wait for a complete editor before testing assets in-game, and do not let the runtime prototype become a second large product before the editor's core workflows are dependable.
+The TH07 runtime does not consume the editor's serialized ship/bullet asset format. The editor and TH07 conversion have separate data models, source boundaries, validation, and release gates. Preserve the editor while the TH07 program proceeds through explicit research, import, runtime, fidelity, and device-validation gates.
 
-Longer-term directions include reusable specialized editors, offline content exchange, data-driven mods, online community features, and multiplayer. Those ideas are retained as vision, not immediate delivery commitments.
+Reusable specialized editors, creator sharing, data-driven mods, Story/Roguelite modes, online services, collaboration, and co-op remain future directions requiring separate scope decisions.
 
 ## Commitment levels
 
@@ -27,20 +27,20 @@ Longer-term directions include reusable specialized editors, offline content exc
 
 ### Current baseline
 
-- **Active:** P0 Editor stabilization, P1 Animation workflow, P2 Runtime proof, P3 Asset workflow, P4 Playable vertical slice.
-- **Planned:** P5 Modular asset architecture, P6 Specialized editors, P7 Creator ecosystem, P8 Game expansion.
-- **Future vision:** P9 Online expansion, P10 Multiplayer and additional game experiences.
+- **Active:** P0 Editor stabilization and P1 Animation workflow.
+- **Planned, gated:** P2 TH07 import/runtime foundation, P3 faithful combat proof, P4 representative stage slice, P5 full content coverage, P6 Android/full-game validation.
+- **Future vision:** P7/P8 editor and creator expansion, P9 online expansion, P10 separately evaluated collaboration/co-op and additional game experiences.
 
 Milestone implementation status is described below. Active does not mean complete.
 
 ## Development principles
 
-1. **Build editor and runtime together:** validate real assets in a deliberately small runtime prototype.
-2. **Stabilize workflows before abstractions:** extract shared modules when a second real use case proves the boundary.
-3. **Formalize after learning:** introduce the smallest gameplay metadata needed by P2, then formalize and version it in P3.
-4. **Preserve user work:** migration, save/load, undo/redo, and export/import must be tested as complete workflows.
-5. **Offline first:** file-based project and asset exchange precedes accounts, servers, and cloud services.
-6. **Data-driven mods first:** custom content is the initial mod scope; executable extensions require a later security review.
+1. **Keep products independent:** editor workflows and TH07 runtime/import workflows have separate data models and ownership boundaries.
+2. **Stabilize editor workflows before abstractions:** extract shared editor modules only when a second real editor use case proves the boundary.
+3. **Research before simulation:** TH07 behavior and local source formats must be evidenced before shared runtime contracts or gameplay implementation.
+4. **Preserve user work:** editor migration, save/load, undo/redo, and editor asset import/export must be tested as complete workflows.
+5. **Keep original data local:** original TH07 files and extracted copyrighted assets stay out of Git and distributed exports; importer code and reproducible tests remain in the repository.
+6. **If modding is separately approved:** prefer data-driven content; executable extensions require a later security review.
 7. **One production editor:** the current production editor remains authoritative. Do not revive the retired Editor V2 as a parallel implementation.
 8. **No speculative framework:** do not build a general plugin, networking, or mod-scripting framework before its prerequisites and real use cases exist.
 9. **Evidence-based completion:** code alone does not complete a milestone. Required tests, device checks, and documentation must also be satisfied.
@@ -89,145 +89,116 @@ The current editor already supports frame-by-frame animation, FPS, Loop/Once/Pin
 - Directional modes behave consistently across the assembled ship and mounted components, including explicit opt-outs for asymmetric artwork.
 - Animation timing and exported metadata agree.
 
-## P2 — Runtime proof
+## P2 — TH07 import and deterministic runtime foundation
 
-**Commitment:** Active  
-**Current status:** Partially prototyped by the playtest sandbox; not yet a validated production runtime
+**Commitment:** Planned, gated by M0 alignment and W1/W2 evidence  
+**Current status:** Research underway; no production TH07 runtime or importer is implemented
 
-The existing PlaytestOverlay can display an authored ship, animate it, and fire linked bullet visuals. The standalone Play destination also uses this sandbox without constructing the editor. This is useful evidence, but the overlay remains a sandbox with locally implemented movement, collisions, enemies, and a deterministic Stage 01 schedule. It is not the general game runtime.
-
-**Scope**
-- Build a deliberately small runtime test scene that loads a saved editor-created ship.
-- Prove ship animation and one gun-to-bullet firing path using saved asset data.
-- Introduce only the minimum gameplay metadata needed for this proof: a pivot position and weapon muzzle/hardpoint positions.
-- Keep the initial metadata simple and local to the relevant asset data. Do not design a generalized gameplay component framework yet.
-- Define and test coordinate-space and transform behavior for mirrored/rotated attachments.
-
-**Metadata sequencing**
-- P2 introduces the minimal pivot and hardpoint fields as a simple working schema.
-- P3 formalizes, versions, validates, and round-trip tests those fields as part of the asset format.
-
-**Definition of Done**
-- A ship created and saved in the editor loads into the runtime test scene without manual data correction.
-- Its pivot is used consistently by the runtime.
-- A weapon fires a linked bullet from its configured muzzle/hardpoint position, including supported mirrored placements.
-- Ship animation plays correctly from the saved asset.
-- An automated runtime smoke test verifies load, animation, and firing behavior.
-
-## P3 — Asset workflow and interchange
-
-**Commitment:** Active  
-**Current status:** Partially implemented
-
-The project already has project/asset JSON import and export, PNG and spritesheet export, animation metadata export, stable IDs, schema migration, and JSON round-trip regression tests. The remaining goal is a reliable, documented interchange workflow rather than simply adding more export buttons.
+Establish a local-only source-data boundary and a standalone deterministic Godot runtime. This corresponds to M1 in the TH07 conversion plan.
 
 **Scope**
-- Formalize and version the P2 gameplay metadata.
-- Define the relationship between editable asset JSON/metadata and rendered PNG/spritesheet output.
-- Validate import/export of representative projects and assets.
-- Preserve stable asset references, layers, frames, cel exposures, animation timing, mounted component transforms, and gameplay metadata.
-- Document supported formats and compatibility behavior.
+- Define how a user selects or discovers a local TH07 installation on Android and desktop without committing original files.
+- Inventory and validate required source formats from reference evidence; ANM, ECL, STD, MSG, SHT and related data are candidates, not an assumed complete list.
+- Parse and inspect one representative source file as a minimal import proof.
+- Establish a standalone runtime lifecycle, fixed-step simulation, pause/slow-motion behavior, input-edge tracking and deterministic RNG.
+- Keep simulation headless-testable and separate from presentation where practical.
+- Do not embed or blindly port the TypeScript reference engine.
 
 **Definition of Done**
-- The full workflow succeeds: Create → Save → Export → Import → Load → Compare.
-- Editable data and rendered output remain consistent after round-trip.
-- Stable IDs, references, animation timing, cel sharing, pivots, and hardpoints survive the supported round-trip.
-- Invalid or unsupported input is rejected with a useful error rather than silently corrupting a project.
-- Offline file exchange is usable without an account or server.
+- Local source discovery/configuration and validation work without adding original or extracted copyrighted files to Git or distributed exports.
+- One representative local source file can be parsed and inspected/rendered through a reproducible Godot-native path.
+- The runtime starts independently of editor UI and advances deterministic fixed steps.
+- Headless tests cover initialization, stepping, reset and deterministic repeatability.
 
-## P4 — Playable vertical slice
+## P3 — TH07 faithful combat proof
 
-**Commitment:** Active  
-**Current status:** Not started as a production runtime; existing sandbox is not completion evidence
-
-Build one small but complete playable shmup slice using assets authored in DANKYANZ.
-
-**Scope**
-- Player ship movement and animation.
-- One weapon and projectile path.
-- At least one enemy type with movement and attacks.
-- Collision, health, damage, and basic defeat behavior.
-- One short authored encounter/stage and a clear/fail result.
-- Runtime asset loading from the supported asset format.
-
-**Definition of Done**
-- A player can start, play, and finish or fail one complete short stage.
-- The stage uses editor-created assets loaded through the supported runtime pipeline.
-- Core gameplay behavior is deterministic enough for repeatable regression tests.
-- The runtime does not depend on editor UI nodes or the PlaytestOverlay implementation.
-- Android and desktop playability are checked before calling the slice releasable.
-
-## P5 — Modular asset architecture
-
-**Commitment:** Planned  
-**Current status:** Not started as a capability-based multi-editor architecture
-
-Only begin after P2 has demonstrated real runtime needs and the Ship + Bullet use cases clarify which editor capabilities are genuinely shared.
-
-**Scope**
-- Identify shared editing capabilities from the production Ship editor and a real Bullet workflow.
-- Separate generic editing infrastructure from asset-specific properties and tools.
-- Keep stable asset IDs, references, versioned serialization, and dependency validation.
-- Extract modules gradually; do not introduce a general-purpose plugin framework by default.
-
-**Definition of Done**
-- Ship and Bullet workflows share proven infrastructure without leaking ship-only controls into generic UI.
-- A second asset workflow can be added without duplicating the core canvas, timeline, undo/redo, and persistence behavior.
-- Architecture boundaries are documented and covered by regression tests.
-
-## P6 — Specialized editor expansion
-
-**Commitment:** Planned  
+**Commitment:** Planned, gated by P2 and W1 behavior evidence  
 **Current status:** Not started
 
-Add specialized editors only when their corresponding runtime/content requirements are understood.
-
-Potential editors:
-- Gun and weapon configuration.
-- Enemy artwork, animation, and behavior data.
-- Stage and encounter authoring.
-- Effects and other reusable asset types.
-
-**Definition of Done**
-- Each editor authors data consumed by the runtime.
-- Each asset type has validation, save/load, and export/import coverage.
-- Shared editor infrastructure remains reusable without forcing every asset type into identical controls.
-
-## P7 — Creator ecosystem and data-driven mods
-
-**Commitment:** Planned  
-**Current status:** Not started
+Prove one reference-backed player/combat path before building stage breadth. This corresponds to M2.
 
 **Scope**
-- Offline file-based sharing of ships, bullets, enemies, and stages.
-- Reusable templates and asset packages.
-- Package manifests, stable IDs, dependency declarations, version compatibility, and validation.
-- Data-driven content mods first.
-
-Custom editor panels, arbitrary executable code, and mod scripting are not part of this milestone.
+- Implement one character/shot type with movement, focus, hitbox, firing cadence and shot pattern.
+- Implement required bullet state/movement, player/enemy collision, graze and bullet-clear behavior.
+- Implement the selected character's bomb/deathbomb, invulnerability and damage/respawn behavior as supported by verified evidence.
+- Preserve deterministic update ordering and RNG call order.
+- Compare behavior against sourced reference observations and controlled original-game traces where available.
 
 **Definition of Done**
-- A content package can be exported, inspected, imported, validated, and used offline.
-- Missing or incompatible dependencies are reported clearly.
-- Imported content cannot silently overwrite unrelated user assets.
-- Package format and compatibility rules are documented.
+- A representative encounter can exercise movement, focus, firing, collision, graze, bomb and damage.
+- Deterministic fixtures cover key timing, boundary and state-transition cases.
+- Unverified approximations are explicit in the fidelity matrix; visual similarity alone is not a fidelity claim.
 
-## P8 — Game expansion
+## P4 — TH07 representative stage vertical slice
 
-**Commitment:** Planned  
+**Commitment:** Planned, gated by P2/P3 and W2 import evidence  
 **Current status:** Not started
 
-**Scope**
-- Ship progression and saved-design transformations with a tested attachment-cost/balance model.
-- Arcade mode with a complete stage sequence, score, lives/continues, difficulty, and final encounter.
-- Expand enemy, wave, boss, and stage content only as the runtime and creation tools mature.
+Run one representative stage section end-to-end. This corresponds to M3.
 
-Story and Roguelite are not commitments in this milestone; they remain future vision.
+**Scope**
+- Execute a representative enemy sequence and ECL behavior.
+- Include a boss/spellcard event, scoring, items and required stage transitions.
+- Integrate dialogue, effects, HUD and audio incrementally where local source data is available.
+- Keep stage content separate from interpreter/runtime mechanics.
+- Use local imported art/audio without committing original files.
 
 **Definition of Done**
-- Progression is repeatable and does not corrupt saved ship designs.
-- Arcade mode can be completed from start to finish using the production runtime and supported content pipeline.
-- Balancing and save/load behavior are covered by playtests and regression checks.
+- One representative stage section runs from entry through its encounter/result transition.
+- Enemy/ECL, combat, scoring and presentation communicate through explicit tested interfaces.
+- Encounter behavior is deterministic and replayable for regression comparison.
+- Differences and unavailable source evidence are recorded in the fidelity matrix.
+
+## P5 — TH07 full content coverage
+
+**Commitment:** Planned, gated by P4 and a reviewed fidelity matrix  
+**Current status:** Not started
+
+Expand from the representative slice toward the agreed near-complete TH07 scope. This corresponds to M4.
+
+**Scope**
+- Cover Stage 1–6 and Extra/Phantasm according to verified source availability and agreed fidelity target.
+- Cover all playable characters and shot types, bombs, bosses, spellcards, scoring, items, dialogue and transitions.
+- Track subsystem parity and known upstream-reference approximations explicitly.
+- Add deterministic fixtures and regression coverage as each subsystem is integrated.
+
+**Definition of Done**
+- Required stages and character/shot combinations are represented and exercised.
+- Fidelity gaps are itemized by subsystem and not hidden by a generic completion claim.
+- Regression coverage includes stage progression, boss phases, scoring and major gameplay state transitions.
+
+## P6 — TH07 Android and full-game validation
+
+**Commitment:** Planned, gated by P5  
+**Current status:** Not started
+
+Validate the integrated conversion on target devices and desktop before making a full-game release claim. This corresponds to M5.
+
+**Scope**
+- Validate Android touch behavior, performance, memory, audio and sustained play on physical hardware.
+- Validate desktop controls and presentation.
+- Run the complete automated regression suite on the exact release candidate.
+- Record unsupported behavior, performance constraints and remaining fidelity differences.
+
+**Definition of Done**
+- Android and desktop acceptance reports identify device, viewport, engine version and exact commit.
+- Performance and memory are measured on target Android hardware rather than inferred from headless CI.
+- Full required CI passes on the exact release candidate.
+- Remaining fidelity gaps are documented and release claims match the evidence.
+
+## P7 — Modular editor architecture
+
+**Commitment:** Future vision  
+**Current status:** Deferred
+
+Potentially separate shared editor capabilities from asset-specific workflows only when multiple real editor use cases justify the boundary. This is independent of the TH07 runtime architecture. Do not create a general-purpose plugin framework by default.
+
+## P8 — Creator ecosystem and additional game experiences
+
+**Commitment:** Future vision  
+**Current status:** Deferred
+
+Potential directions include offline content sharing, reusable templates, data-driven content packages, and additional modes such as Story or Roguelite. Each requires a separate product and compatibility decision. Executable mods and arbitrary gameplay scripting remain out of scope absent a dedicated security review.
 
 ## P9 — Online expansion
 
@@ -257,33 +228,32 @@ Executable mods and custom gameplay scripting also remain deferred until a dedic
 
 Build these incrementally when a milestone needs them:
 
-- **Stable IDs and references:** preserve identity across rename, save/load, migration, and packages.
-- **Versioned serialization:** explicit schema versions and tested migrations.
-- **Dependency tracking:** resolve required reusable assets during import and package validation.
-- **Undo/redo:** one user-visible operation per history entry; pixel gestures use sparse changes where appropriate.
-- **Shared animation model:** retain the existing frame/cel model unless a demonstrated need justifies a change.
-- **Gameplay metadata:** start minimally in P2 and formalize in P3.
-- **Runtime/editor separation:** game runtime must not depend on editor UI or sandbox-only behavior.
-- **Operation-based editing:** keep edit operations explicit where it benefits undo/redo; collaboration is not an immediate implementation requirement.
-- **Content trust boundary:** data-driven content by default; executable extensions require deliberate security design.
-- **Validation:** headless regression plus real workflows on target Android and desktop devices.
+- **Editor identity and serialization:** preserve stable asset IDs, schema migration, cel sharing and project persistence within the editor's own data model.
+- **Editor undo/redo:** one user-visible operation per history entry; pixel gestures use sparse changes where appropriate.
+- **TH07 source boundary:** local original files are inputs to a validated importer and are never committed or bundled.
+- **Native runtime state:** use typed Godot-native structures; do not couple runtime state to editor dictionaries or UI nodes.
+- **Determinism:** define fixed-step timing, input edges and RNG semantics from evidence before dependent gameplay systems are implemented.
+- **Evidence:** distinguish web-port observations, secondary decompilation evidence and original-game-confirmed behavior.
+- **Validation:** headless deterministic regression plus physical Android and desktop acceptance where required.
 
 ## Release checkpoints
 
 | Release | Target outcome | Required milestones |
 |---|---|---|
-| **R1 — Creation Studio + Test Ship** | Dependable editor, animation workflow, usable asset interchange, and a small playable test arena | P0–P3 |
-| **R2 — Playable DANKYANZ** | A complete short shmup experience built from editor-created assets | P4 |
-| **R3 — Creator ecosystem** | Specialized editors, reusable asset architecture, offline packages, and data-driven content mods | P5–P7 |
-| **R4 — Connected platform** | Online services plus only the multiplayer/collaboration scope from P10, and only if feasibility and product value are established | P9 and the separately approved multiplayer/collaboration portion of P10 |
+| **R1 — Creation Studio** | Dependable editor and animation workflows with editor-specific persistence/export validation | P0–P1 |
+| **R2 — TH07 proof** | Local import/runtime foundation, faithful combat proof and one representative stage slice | P2–P4 |
+| **R3 — TH07 conversion** | Agreed full content coverage and Android/desktop validation | P5–P6 |
+| **R4 — Connected platform** | Only separately approved online or collaboration scope, if feasibility and product value are established | P9 and the separately approved collaboration portion of P10 |
 
-R4 does not make every P10 experience part of the connected-platform release. Story and Roguelite remain separate Future vision decisions and are not R4 prerequisites; collaborative editing and co-op gameplay also require independent feasibility and scope approval.
+R4 does not make every P10 experience part of the connected-platform release. Story and Roguelite remain separate Future vision decisions and are not R4 prerequisites; collaborative editing and co-op gameplay also require independent feasibility and scope approval. P7/P8 are future editor/creator directions and are not prerequisites for the TH07 conversion.
 
 A release checkpoint is not complete merely because its code exists. Required tests, representative asset round-trips, target-device validation, and documentation must pass.
 
 ## Supporting documents
 
 - [Architecture and system boundaries](docs/ARCHITECTURE.md)
+- [TH07 conversion plan](runtime_prototype/TH07_CONVERSION_TASK.md)
+- [TH07 worker tracker](docs/th07/WORK_TRACKER.md)
 - [Known issues and outstanding validation](docs/KNOWN_ISSUES.md)
 - [Active editor workflow and acceptance criteria](docs/WORKFLOW_REDESIGN.md)
 - [Codebase navigation and validation commands](docs/CODEBASE.md)
