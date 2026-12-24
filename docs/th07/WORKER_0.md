@@ -31,7 +31,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 ## Dependencies and blockers
 
 - Roadmap reconciliation direction is owner-approved; implementation remains queued until PR #120 is resolved because it overlaps `docs/ARCHITECTURE.md`.
-- GitHub Actions run #1905 (ID `51386649423`) passed on the exact PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI if the head changes.
+- GitHub Actions run #1905 (ID `51386649423`) passed on the previous PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI against the current head before merge.
 - PR #125 has no independent review and is not merged.
 - W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
 - W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
@@ -48,7 +48,7 @@ Permanent identity: **W0 — Project Coordinator**. Owns master planning, assign
 - Read `ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, and `runtime_prototype/TH07_CONVERSION_TASK.md`.
 - Confirmed `docs/th07/` did not exist and established this coordination document set on a dedicated branch.
 - Recorded the owner-approved roadmap reconciliation direction in D-005.
-- Verified PR #125 CI run #1905 (ID `51386649423`) succeeded on exact head `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
+- Verified PR #125 CI run #1905 (ID `51386649423`) succeeded on previous head `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
 
 ## Outstanding work
 
