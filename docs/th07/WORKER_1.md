@@ -152,3 +152,14 @@ Added §4S to the behavior inventory after tracing the primary reference's `coll
 - Explicitly classified this as primary-port source audit with native function/address annotations, not independently rerun retail replay validation or secondary-source confirmation.
 
 No gameplay code, runtime contract, or original game data was changed.
+
+
+## New completed audit — independent enemy-body collision cross-check
+
+Added §4T to the behavior inventory after resolving the Cirno-Labs source paths through its pinned repository tree and inspecting `enemy.cpp` / `player.cpp`:
+- Independently confirmed body-hit and graze geometry conversions, six-slot trail-history sampling, and taper math against the primary port.
+- Confirmed secondary contact eligibility uses hidden/hiddenByBomb plus shootable/contactDamage flags; primary ECL collision/interactable/invisible predicates are consistent in intent but are not assumed to be one-to-one field aliases.
+- Found a likely primary-port omission: native `Enemy::CheckPlayerContact` subtracts 10 HP from shootable, non-boss, non-grazeable enemies when `Player::CheckHit` returns result 1. The inspected primary collision path does not apply this side effect, especially for invulnerable/bomb-invulnerable player contact.
+- Marked this as a source-level discrepancy needing focused native replay/executable validation before implementation; Cirno-Labs' reported replay parity has not been independently rerun by W1.
+
+No gameplay code, runtime contract, or original game data was changed.
