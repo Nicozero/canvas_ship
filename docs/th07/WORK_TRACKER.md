@@ -1,58 +1,47 @@
 # TH07 Worker Tracker
 
 **Coordinator:** W0  
-**Last verified main commit:** `0b504ee3dc05d2221ffd122d735a790b4b287c1b`  
-**Coordination branch:** `docs/th07-multi-worker-coordination`  
-**Coordination PR:** [#125](https://github.com/Nicozero/canvas_ship/pull/125) — merged  
+**Last verified main:** `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`  
 **Last reconciled:** 2026-12-24
 
-Statuses: **Not started** = assigned but not released; **Released** = W0 authorized the assignment; **In progress** = active on a worker branch; **Blocked** = cannot proceed; **Review** = PR awaiting review/CI; **Done** = acceptance criteria verified and merged.
+This is the single current coordination snapshot. Worker research and technical detail belong in their own documents.
 
-## 1. Live repository snapshot
+## Worker status
 
-- Default branch main includes PR #125 coordination merge, PR #127 worker-release merge and PR #129 TH07 roadmap/architecture alignment merge (0b504ee).
-- PR #127 and PR #129 are merged. P0/P1 remain active; P2–P6 now define the gated TH07 conversion sequence. The editor and TH07 runtime have separate data models and source boundaries.
-- W1 opened PR #128 (research/th07-gameplay-fidelity-w1). Current head bdac3cab82cc70b9881fec2e28f4c883d76cf723 has passing exact-head CI, but the PR still targets pre-#127 base acaedc... and is non-mergeable. W1 must rebase onto current main and preserve the Released worker status.
-- W3 opened draft PR #130 (w3/donpachi-audit-20261224). It records an interim scoped audit only; the full tracked-tree scan and final deletion list are still outstanding. Exact-head CI passed. No deletion or shared CI edit is authorized.
-- PRs #120 and #122 were closed as stale/obsolete; any useful cleanup will be re-evaluated against current main.
-- Recheck all open PR heads and exact-head CI before integration.
+| Worker | Responsibility | Status | Current branch / PR | Next step |
+|---|---|---|---|---|
+| W0 | Dependencies, integration, shared contracts | Active | This coordination update | Keep P0/P1 moving; coordinate TH07 gates only when evidence is ready. |
+| W1 | TH07 gameplay behavior research | Active | `research/th07-gameplay-fidelity-w1` / [#128](https://github.com/Nicozero/canvas_ship/pull/128) | Rebase onto current main; continue research. PR head: `6c67c8ecb1dc5b1df5f22e2bef1009c6cd4872d3`; base `acaedcdbc515bc2d0cc619707ba16c5e1f2ab307` is stale and PR is not mergeable. |
+| W2 | Local TH07 source/data discovery | Blocked | None | Owner must confirm local source access and safe import boundary. |
+| W3 | Remove DonPachi placeholder | Done | Removal landed on main in `29b4db8` | No follow-up unless a remaining reference is found. |
+| W4 | TH07 runtime architecture research | Not released | None | Wait until W0 releases the research task; architecture notes only, no runtime implementation. |
 
-## 2. Worker assignments
+## Ownership
 
-| Worker | Assignment | Status | Branch / PR | Dependencies / blockers | Next action |
-|---|---|---|---|---|---|
-| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | In progress | PR #129 merged; tracker refresh branch | Roadmap/architecture alignment is complete; M0 still awaits W1/W2 evidence, DonPachi removal and approved shared contracts | Review worker reports, keep ownership boundaries clear and coordinate next gates. |
-| W1 | TH07 gameplay behavior research and fidelity matrix | In progress | research/th07-gameplay-fidelity-w1 / PR #128 | Current head bdac3cab has passing CI; PR base acaedc... is stale and mergeability is false | Rebase onto current main, preserve Released status, refresh handoff SHA/CI details and continue sourced research. |
-| W2 | Local TH07 asset/data discovery and import research | Blocked | None | Local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
-| W3 | Complete DonPachi-specific removal | In progress — audit only | w3/donpachi-audit-20261224 / draft PR #130 | Interim sweep only; complete tracked-tree scan and final deletion list are outstanding. No deletion/CI approval granted. | Finish the full tracked scan and submit exact deletion/reference-cleanup list for W0 approval. |
-| W4 | TH07 runtime architecture research and design | Blocked | None | Await W0 alignment merge and explicit release; no runtime implementation | Wait for alignment merge and W0 release; document boundaries under `docs/th07/runtime_architecture/`. |
+- W0: coordination and shared decisions.
+- W1: `runtime_prototype/th07/reference_notes/`.
+- W2: `runtime_prototype/th07_import/`; never commit original or extracted copyrighted files.
+- W3: no active assignment after the DonPachi removal.
+- W4: `docs/th07/runtime_architecture/` when released; no gameplay implementation or unilateral shared-interface decisions.
 
-## 3. Ownership and dependency map
+Workers may make normal changes within their ownership without separate W0 approval. Ask W0 before crossing ownership, changing shared contracts/CI, or expanding agreed scope.
 
-- W0 owns the coordination documents, project-level roadmap proposal, decision log and shared contracts.
-- W1 owns `runtime_prototype/th07/reference_notes/`.
-- W2 owns `runtime_prototype/th07_import/`; no original assets or extracted source data may be committed.
-- W3 owns only audited DonPachi-specific prototype and test paths. `.github/workflows/godot-ci.yml` is shared and requires W0 approval before modification.
-- W4 owns `docs/th07/runtime_architecture/` design notes only. W4 does not own gameplay GDScript or shared interfaces.
-- The older TH07 plan's implementation streams are now identified as I1–I6; W0–W4 remain reserved for the five-worker coordination system.
+## Current dependencies
 
-Dependency order:
-1. PR #125, PR #127 and PR #129 are merged; the roadmap alignment gate is satisfied, but M0 is not complete until the remaining prerequisites are met.
-2. W1 PR #128 must rebase onto current main before review/merge.
-3. W3 PR #130 is an interim report only; keep it draft until the complete audit and W0-approved deletion list are ready.
-4. Release W2 only after local source access and safe import constraints are confirmed.
-5. W4 remains blocked pending explicit W0 release; the roadmap alignment prerequisite is now satisfied.
-5. W0 reconciles findings and approves shared runtime/import contracts.
-6. Only then may W0 define and authorize runtime implementation streams.
+- P0/P1 editor work remains active and independent.
+- TH07 runtime work remains gated by P2 and the M0 prerequisites.
+- W1 research is not yet merged; PR #128 must be rebased onto current main.
+- W2 is blocked on local source access and the safe import boundary.
+- W3 removal is present on main. Exact-head CI on `29b4db8` passed: Import, compile, smoke, and regression tests.
+- W4 has no release yet. The roadmap alignment prerequisite is satisfied, but research release is still a W0 scheduling decision.
+- Shared TH07 contracts must be based on W1/W2 evidence before runtime implementation.
 
-## 4. Open coordination blockers
+## Other open work
 
-- Roadmap reconciliation PR #129 merged at 0b504ee. P0/P1 are preserved; TH07 work is gated at P2–P6. M0 remains incomplete pending DonPachi removal, W1/W2 evidence and W0-approved shared contracts.
-- W1 PR #128 remains based on acaedc... and needs a rebase; current head CI passes.
-- W2 local asset access: exact local import location and access method are not verified.
-- W3 PR #130 records an interim audit; full tracked-tree scan and W0-approved deletion list remain outstanding.
-- Recheck all open PRs and exact-head CI before assigning overlapping files or integrating changes.
+- [PR #118](https://github.com/Nicozero/canvas_ship/pull/118): editor marquee selection; latest head `8c3a3be64c8e2fa1e64e8e5955189d17a157c985`. Existing review feedback asks for the input-routing issue to be fixed and the branch updated to current main before another exact-head CI check.
+- [PR #128](https://github.com/Nicozero/canvas_ship/pull/128): W1 research; stale base, rebase required.
+- [PR #133](https://github.com/Nicozero/canvas_ship/pull/133): superseded by this simplified tracker update.
 
-## 5. Update rules
+## Update rule
 
-Workers update their own status, findings, branch/PR, exact verified commit, tests/CI, blockers and next action after meaningful progress. W0 reconciles this file after each handoff. Do not mark work Done on code presence alone; acceptance evidence and merge state are required.
+Update this file only when worker ownership, status, dependency, branch/PR, blocker, or completion materially changes. Do not require repeated status reports after every small commit. Before integration, verify the PR diff and required CI against its exact head.

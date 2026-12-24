@@ -1,81 +1,42 @@
 # W0 — Project Coordinator
 
-## Identity and responsibility
+W0 coordinates work across the editor and TH07 conversion. The goal is to keep work moving with the least process necessary.
 
-Permanent identity: **W0 — Project Coordinator**. Owns master planning, assignment, dependencies, integration, conflict resolution, roadmap proposals, shared contracts, PR review and overall progress.
+## Operating rules
 
-## Exclusive ownership boundaries
+1. Workers own their assigned files and make ordinary implementation and documentation decisions without asking W0 for each step.
+2. Use a branch and pull request for changes that need review or integration. Keep each change focused.
+3. Run the relevant tests and CI. Do not add approval steps that duplicate an existing check.
+4. W0 helps resolve dependencies, conflicting ownership, integration problems, and project-level scope decisions.
+5. Ask the project owner before irreversible/destructive actions or changes that materially alter product direction.
 
-- Owns `docs/th07/MASTER_PLAN.md`, `WORK_TRACKER.md`, `DECISIONS.md`, and this document.
-- Coordinates all worker documents and approves changes crossing ownership boundaries.
-- Owns project-level roadmap/architecture/known-issues proposals; the project owner approved the reconciliation direction on 2026-12-24.
-- Owns shared TH07 contracts and integration decisions.
-- Does not take over worker research or implementation deliverables without recording a reassignment.
+## W0 approval is needed only for
 
-## Allowed work
+- Changes to shared architecture, serialized formats, or cross-worker interfaces.
+- Changes to shared CI infrastructure or repository-wide development rules.
+- Work that crosses another worker's ownership or changes an agreed milestone/scope.
+- Destructive actions with broad impact, or changes that may include original copyrighted TH07 data.
 
-- Audit repository/PR/branch/CI state.
-- Assign and release work after dependency checks.
-- Reconcile project documents in the owner-approved direction.
-- Review diffs, tests, CI and integration behavior.
-- Record durable decisions and resolve conflicting proposals.
+Routine edits inside a worker's assigned scope do not need separate W0 approval. A normal PR review and the repository's required CI are sufficient.
 
-## Prohibited work
+## Quality and integration
 
-- Do not silently replace the existing roadmap or exceed the approved direction.
-- Do not authorize broad gameplay implementation before alignment and contracts.
-- Do not commit local copyrighted TH07 assets.
-- Do not merge failing, pending or outdated CI.
-- Do not self-approve a PR authored by W0.
+- Keep the roadmap and known-issues list authoritative for product scope and verified gaps.
+- Use `WORK_TRACKER.md` as the single current coordination snapshot. Worker documents should preserve research, technical findings, and handoff details—not duplicate the whole tracker.
+- Update the tracker only when an assignment, dependency, branch/PR, blocker, or completion status materially changes.
+- Never merge failing, pending, or outdated required CI. Check the exact PR head before merge.
+- Do not mark a milestone complete from code presence alone; use its stated tests and device-validation criteria.
+- Keep original TH07 files and extracted copyrighted assets out of Git.
 
-## Dependencies and blockers
+## Current coordinator focus
 
-- Roadmap reconciliation direction is owner-approved; implementation remains queued until PR #120 is resolved because it overlaps `docs/ARCHITECTURE.md`.
-- GitHub Actions run #1905 (ID `51386649423`) passed on the previous PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI against the current head before merge.
-- PR #125 has no independent review and is not merged.
-- W1/W2 findings and W4 architecture analysis are inputs to shared contracts.
-- W3 cleanup must audit all code, scenes, tests, assets and CI references before deletion.
-- Recheck open PRs #118, #120 and #122 for overlap before integration.
+- Keep P0/P1 editor work moving independently of TH07 research.
+- Keep TH07 runtime implementation gated by the roadmap and required W1/W2 evidence.
+- Resolve ownership/dependency conflicts; avoid creating process for work that fits an existing owner and check.
 
-## Current status
+## References
 
-**Review — coordination PR only.** PR #125 is open and unmerged. No worker implementation has started or been released.
-
-## Completed work
-
-- Audited repository main HEAD, current PRs, branches, recent commits and main-head CI.
-- Confirmed root `AGENTS.md` is absent.
-- Read `ROADMAP.md`, `docs/KNOWN_ISSUES.md`, `docs/ARCHITECTURE.md`, and `runtime_prototype/TH07_CONVERSION_TASK.md`.
-- Confirmed `docs/th07/` did not exist and established this coordination document set on a dedicated branch.
-- Recorded the owner-approved roadmap reconciliation direction in D-005.
-- Verified PR #125 CI run #1905 (ID `51386649423`) succeeded on previous head `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
-
-## Outstanding work
-
-- Obtain an independent review of PR #125; recheck CI if the head changes before merge.
-- Resolve PR #120 before editing the overlapping `docs/ARCHITECTURE.md`; then prepare the focused roadmap/architecture/known-issues reconciliation PR.
-- After #125 merges, release W1 research and W3 cleanup independently; release W2 after local source access is confirmed; release W4 after roadmap alignment.
-- Reconcile old W0–W8 technical workstream numbering with the permanent W0–W4 identities.
-- Approve shared runtime/import contracts before implementation.
-
-## Decisions and findings
-
-- See `DECISIONS.md`; D-005 records owner-approved roadmap direction, D-006 records worker numbering, and D-007 separates research from implementation.
-- Main baseline at audit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`.
-- PR #124 is merged; current open PRs are #118, #120, #122 and #125.
-- PR #125 remains unreviewed and unmerged; exact-head CI run #1905 passed on `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
-
-## Branch and PR
-
-- Branch: `docs/th07-multi-worker-coordination`
-- PR: [#125](https://github.com/Nicozero/canvas_ship/pull/125)
-- Base: `main`
-- Last verified base commit: `0e12e6be69d83a3200574ad3c939a48e32f0b474`
-
-## Exact next action
-
-Obtain independent review for PR #125. Before merging, confirm GitHub still reports it mergeable and all required checks passed for the exact current head SHA. Do not release workers until the coordination PR is merged. Resolve PR #120 before the roadmap/architecture reconciliation.
-
-## Handoff/update requirements
-
-Update this document and `WORK_TRACKER.md` after every assignment, approval, merge, blocker or integration decision. Provide workers with their exact branch, owned paths, dependencies, acceptance criteria and next action. Leave a handoff with verified SHA, open PRs, CI state and unresolved decisions before context exhaustion.
+- `ROADMAP.md` — product commitments and milestone gates.
+- `docs/KNOWN_ISSUES.md` — verified gaps and validation still required.
+- `docs/th07/WORK_TRACKER.md` — current worker assignments and blockers.
+- `docs/th07/DECISIONS.md` — durable project decisions only.
