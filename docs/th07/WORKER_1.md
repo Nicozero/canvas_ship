@@ -12,6 +12,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 **In progress — initial source inventory committed to the W1 branch.**
 
 ## Completed work
+- Documented SHT header/shooter-record layout, strict power-tier selection, movement priority/clamping, all six character/focus bomb timing tuples, Cherry drain parameters, and persistent deathbomb-meter lifecycle.
 - Mapped the primary ECL dispatcher: 158/162 opcode IDs in the 0–161 range have handlers; documented opcode families, known stubs, unresolved cases, parameter-mask/RNG requirements and VM state semantics.
 - Reconstructed the primary port's frame update sequence from `stage-scene.ts::update()` and documented freeze distinctions, scheduler phases and ordering consequences in the behavior inventory.
 - Confirmed coordination PR #125 is merged before starting.
@@ -22,6 +23,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Added `runtime_prototype/th07/reference_notes/BEHAVIOR_INVENTORY.md` with source map, observed facts, initial fidelity matrix, limitations and ordered next passes.
 
 ## Findings
+- Player movement uses priority resolution rather than cancelling opposing directions; the source documents right-over-left and up-over-down. The deathbomb meter persists across hits and is not reset on each collision; successful late deathbombs can shorten later windows.
 - The primary ECL VM is broad but not uniformly complete: ambience ops 139/140 have incomplete host/render integration, op142's shield expiry is unresolved, op149 is a presentation no-op in the current port, and numeric IDs 53/60/61/147 have no handler. Op141 is documented as a confirmed dead jump-table entry; op127 still needs independent confirmation.
 - Primary reference is a TypeScript browser implementation driven by original ECL/STD/ANM/MSG/SHT data; its own README reports playable Stages 1–8 but lower confidence for Extra/Phantasm and explicitly incomplete replay parity and several UI/persistence features.
 - The primary code uses a 60 Hz fixed-step loop with bounded catch-up, held/pressed-edge input, an executable-derived 16-bit RNG, SHT-driven player movement/shot tables, an ECL VM, and a separate Cherry/Border state machine.
@@ -32,7 +34,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
-- Build complete six-shot/SHT parameter and bomb/deathbomb tables with provenance.
+- Complete the six-shot/power-tier SHT table from original local files and validate against replay evidence; current source audit documents the record schema and global bomb/deathbomb behavior but not every shot-table row.
 - Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; current inventory is based on the primary port's dispatcher and comments.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
 - Distinguish web-reference behavior from original-game-confirmed behavior throughout.
@@ -43,7 +45,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue the ordered research passes in `BEHAVIOR_INVENTORY.md`, continue with six-shot/SHT parameter tables and bomb/deathbomb lifecycle, then independently validate ECL edge cases against original-game evidence. Keep all changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Continue the ordered research passes in `BEHAVIOR_INVENTORY.md`, continue with full SHT shot-table extraction/verification, then trace bullet collision/graze and laser update ordering. Keep all changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
