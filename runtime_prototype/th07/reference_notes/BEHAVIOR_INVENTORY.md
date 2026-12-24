@@ -1,6 +1,6 @@
 # TH07 Reference Behavior Inventory — W1
 
-**Status:** Initial source audit; not a completed fidelity specification  
+**Status:** Expanded source audit v1; not retail-validated and not a completed implementation specification  
 **Primary reference revision:** `AgentMystia/th07_web` main `3d92f7c2c61630958a7d8732608106b666873d32`  
 **Secondary reference:** `Cirno-Labs/th07` revision `a67fa3569ed179490c3385fe02b05deedaf83d7a` (clean-room 1.00b decompilation; see its README and replay documentation)  
 **Target:** TH07 retail 1.00b unless a subsystem explicitly documents another version.
@@ -693,3 +693,39 @@ The exact result-screen formula is now recorded from the primary stage host's an
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts  
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/rpy.ts  
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/AGENTS.md
+
+
+## 4O. Consolidated W1 source-audit handoff matrix
+
+This matrix summarizes the source work in §§1–4N. “Audited” means the pinned source paths and relevant control flow were inspected; it does not mean retail parity is proven. The Godot implementation column remains intentionally “not started” because W1 does not own runtime implementation and the project has not approved shared contracts.
+
+| Subsystem | W1 source-audit status | Main evidence / remaining issue | Godot status |
+|---|---|---|---|
+| Fixed-step pacing and input | Partial source audit | 60 Hz loop, catch-up, held/pressed edges documented; exact native scheduler and input edge parity still needs controlled traces. | Not started |
+| RNG | Partial source audit | 16-bit generator and multiple load-bearing draw sites documented; full seed/call-order proof across all systems remains open. | Not started |
+| SHT/player movement | Source audit of embedded data | Twelve embedded SHT tables, thresholds, movement priority/clamp and hit/graze/item fields documented; retail SHT file comparison unavailable. | Not started |
+| Six shot types | Partial source audit | SHT shooter records and shot-type families identified; per-shot firing/option behavior and SFX routing are not fully replay-validated. | Not started |
+| Bomb/deathbomb | Source audit | Six character/focus bomb timing tuples, Cherry drain and deathbomb meter lifecycle documented; full retail bomb traces and every hit-area/clear registration remain open. | Not started |
+| Player collision/graze | Source audit across two references | Native 96 hit-area slots, result-code precedence, bullet/laser graze geometry and known primary-port simplification documented; replay edge cases remain open. | Not started |
+| Enemy bullets/lasers | Source audit across two references | Pool capacities, scan order, age gates, laser phase timing, clear immunity and item conversion paths documented; retail replay confirmation remains open. | Not started |
+| ECL parser/VM | Dispatcher/source audit | 158/162 IDs handled in primary; op142 reference behavior resolved; 139/140 and 149 partial; 53/60/61/147 unhandled; op127 explicit primary no-op but retail semantics unknown; op141 reported dead jump-table entry. | Not started |
+| Items/pools/clear modes | Source audit | 1,100 item pool, 1,024 bullet pool, cursor allocation, state remapping, power-128 conversion, RNG side effects and distinct clear modes documented. | Not started |
+| Cherry/Border/scoring | Source audit | Three counters, gain/drain cases, 50,000 trigger, 540-frame split timer, survival/break, item scoring and clear-bonus formula documented from primary annotations. | Not started |
+| Boss/spellcards | Partial source audit | Global spell state, timeout/hit capture voiding, sweep distinction, helper sweep and op148 HP callbacks identified; full boss phase table and replay timing remain open. | Not started |
+| Stage progression/carry | Partial source audit | Exact RunCarry declaration and route/stage-end behavior documented; Stage 6 practice/replay gate and every carry exception need replay comparison. | Not started |
+| Dialogue/MSG | Source audit | Instruction families, wait/skip timing, resume ticket, result snapshot and stage transition handoff documented. | Not started |
+| Presentation/ANM/STD | Partial source audit | Format paths and selected scheduler/presentation behavior mapped; full visual/script opcode and camera/coordinate audit not complete. | Not started |
+| Audio | Partial source audit | MSG BGM dispatch, thbgm.fmt loop points, 38 SFX slots and one-voice-per-slot model documented; full priority arbitration and BGM transition/replay parity open. | Not started |
+| Replay | Format/source audit | T7RP decrypt/checksum/LZSS, stage metadata, per-frame input/AUX records and alignment inference documented; no project-controlled retail replay validation performed. | Not started |
+
+### W1 source-audit completion criteria
+
+The source-audit pass is sufficiently documented for W0 to review the evidence and decide which shared contracts can be proposed, provided every contract preserves the confidence labels above. It is **not** a claim that all original-game behavior is verified.
+
+The following are hard external validation dependencies, not tasks that can be honestly closed by further reading of the same upstream implementation:
+
+1. Authorized local retail TH07 v1.00b executable/data access for SHT and executable cross-checks.
+2. Controlled retail replay files covering all six character/shot combinations, difficulty tiers, stages 1–6, Extra and Phantasm, including misses, bombs, Border starts/breaks/survival, boss timeouts/captures, dense bullet/laser patterns and stage transitions.
+3. A repeatable trace/probe method that records per-frame input, RNG state/draws, player/enemy/bullet/item state and replay AUX events without committing the replay or extracted assets to Git.
+
+If these inputs are not available, W1 should hand off the source-audit matrix with the gaps explicit; it must not relabel the unverified rows as complete.
