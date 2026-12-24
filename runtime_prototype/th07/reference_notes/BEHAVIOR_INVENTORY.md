@@ -729,3 +729,23 @@ The following are hard external validation dependencies, not tasks that can be h
 3. A repeatable trace/probe method that records per-frame input, RNG state/draws, player/enemy/bullet/item state and replay AUX events without committing the replay or extracted assets to Git.
 
 If these inputs are not available, W1 should hand off the source-audit matrix with the gaps explicit; it must not relabel the unverified rows as complete.
+
+
+## 4P. External source provenance and public replay corpus
+
+A current upstream authority note changes how the primary reference's executable evidence must be labeled:
+
+- `AgentMystia/th07_web` states its local `reference/Th07.exe` is v1.00 (607,744 bytes, build tag `0100_`, SHA-256 prefix `1251458d…)), while its replay files were recorded on v1.00b (650,752 bytes, tag `0100b`, checksum `0xAEC5445C)). The upstream replay loader rejects those v1.00b files against the v1.00 binary. Static addresses are reported to resolve, but no v1.00b native trace can be claimed from that binary. Keep all W1 observations from the primary TypeScript implementation labeled as primary-port/source observations; executable annotations must name the build actually inspected.
+- The independently developed `Cirno-Labs/th07` clean-room reconstruction at pin `a67fa3569ed179490c3385fe02b05deedaf83d7a` reports whole-file identity with the retail v1.00b target (650,752 bytes) and documents 36 replay trace comparisons. Its report distinguishes 36 byte-identical trace comparisons from 26 full-route passes; ten recordings fail original-game route/input/score validation too. The same pinned repository includes a replay manifest and public `.rpy` corpus, plus detailed parser/tracer methodology in `docs/replay.md`. This is the best newly found independent source for follow-up comparison, but canvas_ship has not independently reproduced its results.
+- The Gensokyo Replay Archive preserves the former replays.gensokyo.org corpus and exposes game version, character/shot type, difficulty, route type and downloadable replay metadata. Search-indexed examples include TH07 v1.00b Normal, Extra and Phantasm.
+- `N0zoM1z0/th07` reports 686/686 reviewed authored functions and 380,493/380,493 authored bytes exact against v1.00b, but explicitly leaves whole-executable identity and runtime playability unverified. It is a useful source cross-check, not a full executable oracle.
+
+External references:
+- https://github.com/AgentMystia/th07_web/blob/main/AGENTS.md
+- https://github.com/AgentMystia/th07_web/blob/main/docs/REPLAY_ALIGNMENT_HANDOFF.md
+- https://github.com/Cirno-Labs/th07/tree/a67fa3569ed179490c3385fe02b05deedaf83d7a
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/docs/replay.md
+- https://maribelhearn.com/gensokyo
+- https://github.com/N0zoM1z0/th07
+
+This does not close the original-game validation gates by itself. The replay files are available online, but the retail executable is still required for native execution/trace validation; do not replace it with the v1.00 binary or a reconstructed executable whose runtime playability is not established.
