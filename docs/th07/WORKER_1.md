@@ -9,7 +9,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
 ## Current status
-**In progress — source inventory, SHT aggregate audit, collision/graze and native hit-area audit, bullet-clear/pool/item-conversion audit, ECL op142 correction, Cherry/Border economy, and MSG/audio scheduling audit committed to the W1 branch.**
+**In progress — source inventory, SHT aggregate audit, collision/graze and native hit-area audit, bullet-clear/pool/item-conversion audit, ECL op142 correction, Cherry/Border economy, MSG/audio scheduling, boss/spell lifecycle, stage carry and RPY replay-format audits committed to the W1 branch.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
@@ -44,7 +44,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Important open gap: exact simulation update order, collision timing, coordinate-space conversion and RNG call order are not yet established. No shared runtime contracts have been proposed.
 
 - Added `runtime_prototype/th07/reference_notes/ECL_OP142_FOLLOWUP.md`: corrected the initial op142 uncertainty using the pinned primary reference's implementation, manager-tail split-clock countdown, damage settlement path and focused slow-motion regression test. Retail v1.00b replay confirmation remains open.
-- Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle) and §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata). These are source-level audits, not blanket retail-parity claims.
+- Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle), §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata), and §4M (boss/spell endings, score sweep, stage carry and T7RP replay evidence). These are source-level audits, not blanket retail-parity claims.
 
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
@@ -53,8 +53,9 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Validate native hit-area item conversion, `0x1000` bullet-flag behavior, and result-code edge cases against retail replay traces; the primary port does not currently model the native 96 hit-area array.
 - Validate clear modes, laser flag-4 exemption, `0x1000` clear immunity, pool exhaustion and item RNG effects against retail replay traces; the source-level dying-state inclusion mapping is now documented.
 - Confirm whether authorized local retail SHT/replay inputs are available; the upstream generated data alone cannot establish independent retail parity.
-- Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; 53/60/61/147 remain unhandled in the primary dispatcher, and op127 remains unclassified.
-- Complete boss/spellcard phase, score/bonus, stage-transition carry, and audio/replay source audits; distinguish source behavior from the primary reference's own known Extra/Phantasm and replay gaps.
+- Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; 53/60/61/147 remain unhandled in the primary dispatcher, op127 is an explicit primary-port no-op but not yet classified for retail, and op141 is reported as a dead jump-table entry.
+- Complete the exact RunCarry field/exception audit, stage-specific boss/spell transitions and the full score/clear-bonus formula audit; current §4M is an initial source-level pass.
+- Complete SFX slot/concurrency, music transition and replay playback/recording parity audit; §4L/M establish only the documented primary paths.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
 - Distinguish web-reference behavior from original-game-confirmed behavior throughout.
 
@@ -67,7 +68,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue the boss/spellcard, scoring, stage-transition and audio/replay source audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+Continue the remaining detailed score/clear-bonus, stage-carry, SFX and replay parity audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
