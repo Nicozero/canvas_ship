@@ -875,3 +875,34 @@ Sources:
 - https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/enemy.cpp
 - https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+
+## 4U. Independent v1.00b laser flag-1 behavior — primary-port discrepancy
+
+Cross-checked enemy-laser phase handling against `Cirno-Labs/th07@a67fa3569ed179490c3385fe02b05deedaf83d7a`, specifically `src/bullet.cpp::BulletManager::OnUpdate`, `SpawnLaser` and `src/player.cpp::Player::CheckLaserHit`. This is an independent source cross-check against the primary laser audit in §4R.
+
+### Native flag-1 behavior
+
+- At the top of each active-laser update, native code initializes the collision box's along-beam extent to the full current beam length and its perpendicular extent to half the authored width.
+- In GROW, when flag bit 0 is clear, native code switches to the 1.2-pixel telegraph until the final `min(startFrames, 30)` ticks, then ramps width and updates the collision box's along-beam extent to half that width. When flag bit 0 is set, it instead ramps sprite alpha and leaves the full-length collision extent and authored width intact.
+- In HOLD, the collision extent remains the full beam length.
+- In SHRINK, when flag bit 0 is clear, native code tapers width and sets the collision extent to half the current width, producing the midpoint nub. When flag bit 0 is set, it instead changes alpha and leaves the collision extent at the full beam length and the width untapered.
+- The native laser collision call is gated by `timer >= hitStartFrame` in GROW, is unconditional in HOLD, and is gated by `timer < endHitFrames` in SHRINK. The graze cadence argument is `timer % 12 == 0`.
+- Native `Player::CheckLaserHit` rotates the player's hitbox into the laser frame, performs direct AABB collision first, and only then checks a 48-pixel padded graze box when the cadence flag is true. Direct contact records the replay contact bit; state 4 stops the bomb, other nonzero player states suppress death, and only state 0 commits death. Graze is suppressed for player states 1 and 2.
+
+### Primary-port mismatch
+
+- The primary port stores the raw ECL flags on the laser, but its collision helper selects full-length geometry only for HOLD. GROW and SHRINK always use a midpoint width-sized region, including when flag bit 0 is set. That disagrees with the native full-length collision box in flag-1 GROW and SHRINK.
+- The primary renderer uses a fixed phase alpha and `displayWidth`; it does not reproduce the native flag-1 alpha ramp. During flag-1 GROW, the primary leaves the initial 1.2-pixel width rather than drawing the authored full width with an alpha ramp. During flag-1 SHRINK, it leaves the full width and fixed phase alpha rather than fading the beam's alpha over the authored shrink duration.
+- Therefore flag bit 0 is not a cosmetic-only alternate ramp: it changes both render behavior and collision extent in GROW/SHRINK. This should be treated as a concrete primary-port fidelity gap, not as an unverified visual preference.
+- The primary's ordinary (flag-0-clear) phase geometry and transition fallthrough in §4R are independently supported by the secondary implementation. The flag-1 path is the important exception that §4R's general phase summary did not spell out.
+
+### Confidence / validation
+
+Evidence classification: **independent v1.00b source cross-check** for native flag-1 alpha-vs-width behavior and full-length collision extents; **confirmed source-level mismatch** against the inspected primary port. Cirno-Labs reports executable byte identity and replay trace parity, but W1 has not independently rerun the build or replay suite. Before changing the primary port, a focused native trace should exercise flag-1 grow, hold and shrink separately, including hit and graze boundaries. No Godot implementation is proposed.
+
+Sources:
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/bullet.cpp
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts
