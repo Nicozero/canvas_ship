@@ -64,6 +64,19 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Added `runtime_prototype/th07/reference_notes/ECL_OP142_FOLLOWUP.md`: corrected the initial op142 uncertainty using the pinned primary reference's implementation, manager-tail split-clock countdown, damage settlement path and focused slow-motion regression test. Retail v1.00b replay confirmation remains open.
 - Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle), §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata), §4M (boss/spell endings, score sweep, stage carry and T7RP replay evidence), §4N (SFX slots and per-stage result counters), and §4O (consolidated source-audit handoff matrix and external validation dependencies). The matrix distinguishes inspected source behavior from retail-confirmed behavior and leaves Godot implementation explicitly not started.
 
+
+## New completed audit — native hit-area conversion call flow
+
+Cross-checked the native v1.00b hit-area system against the pinned Cirno-Labs source. Added §4Q to the behavior inventory with:
+- Exact 96-slot scan order and rectangle-versus-circle test semantics.
+- `CheckHit` / `CheckGraze` result codes and their shared area-first ordering.
+- The 16-frame bullet graze delay, same-frame graze-to-hit branch, result-2 item conversion and `0x1000` exemption.
+- Separate 48-pixel laser graze path and 12-frame cadence.
+- Hit-area expiry/growth, the 95-slot allocator boundary asymmetry, and concrete Reimu A bomb circles.
+- A precise primary-port omission statement: its ordinary bullet collision path lacks native hit-area item conversion.
+
+This is independent source cross-check evidence, not a canvas_ship native replay run. Godot implementation remains not started.
+
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
 - Validate the decoded twelve SHT tables against authorized local retail files and replay traces; current aggregate table counts and behavior-selector mapping are verified against the pinned web-port embedded data only.
