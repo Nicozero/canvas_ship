@@ -886,14 +886,14 @@ Cross-checked enemy-laser phase handling against `Cirno-Labs/th07@a67fa3569ed179
 - At the top of each active-laser update, native code initializes the collision box's along-beam extent to the full current beam length and its perpendicular extent to half the authored width.
 - In GROW, when flag bit 0 is clear, native code switches to the 1.2-pixel telegraph until the final `min(startFrames, 30)` ticks, then ramps width and updates the collision box's along-beam extent to half that width. When flag bit 0 is set, it instead ramps sprite alpha and leaves the full-length collision extent and authored width intact.
 - In HOLD, the collision extent remains the full beam length.
-- In SHRINK, when flag bit 0 is clear, native code tapers width and sets the collision extent to half the current width, producing the midpoint nub. When flag bit 0 is set, it instead changes alpha and leaves the collision extent at the full beam length and the width untapered.
+- In SHRINK, when flag bit 0 is clear, native code tapers width and sets the collision extent to half the current width, producing the midpoint nub. When flag bit 0 is set, it instead ramps alpha from zero using `timer * 255 / startFrames` and leaves the collision extent at the full beam length and the width untapered.
 - The native laser collision call is gated by `timer >= hitStartFrame` in GROW, is unconditional in HOLD, and is gated by `timer < endHitFrames` in SHRINK. The graze cadence argument is `timer % 12 == 0`.
 - Native `Player::CheckLaserHit` rotates the player's hitbox into the laser frame, performs direct AABB collision first, and only then checks a 48-pixel padded graze box when the cadence flag is true. Direct contact records the replay contact bit; state 4 stops the bomb, other nonzero player states suppress death, and only state 0 commits death. Graze is suppressed for player states 1 and 2.
 
 ### Primary-port mismatch
 
 - The primary port stores the raw ECL flags on the laser, but its collision helper selects full-length geometry only for HOLD. GROW and SHRINK always use a midpoint width-sized region, including when flag bit 0 is set. That disagrees with the native full-length collision box in flag-1 GROW and SHRINK.
-- The primary renderer uses a fixed phase alpha and `displayWidth`; it does not reproduce the native flag-1 alpha ramp. During flag-1 GROW, the primary leaves the initial 1.2-pixel width rather than drawing the authored full width with an alpha ramp. During flag-1 SHRINK, it leaves the full width and fixed phase alpha rather than fading the beam's alpha over the authored shrink duration.
+- The primary renderer uses a fixed phase alpha and `displayWidth`; it does not reproduce the native flag-1 alpha ramp. During flag-1 GROW, the primary leaves the initial 1.2-pixel width rather than drawing the authored full width with an alpha ramp. During flag-1 SHRINK, it leaves the full width and fixed phase alpha rather than reproducing the native alpha ramp. Notably, the native shrink branch uses the same `timer * 255 / startFrames` increasing-alpha formula as GROW even though the phase is named SHRINK; it does not fade alpha down.
 - Therefore flag bit 0 is not a cosmetic-only alternate ramp: it changes both render behavior and collision extent in GROW/SHRINK. This should be treated as a concrete primary-port fidelity gap, not as an unverified visual preference.
 - The primary's ordinary (flag-0-clear) phase geometry and transition fallthrough in §4R are independently supported by the secondary implementation. The flag-1 path is the important exception that §4R's general phase summary did not spell out.
 
@@ -906,3 +906,32 @@ Sources:
 - https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
 - https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts
+
+
+## 4V. Independent v1.00b item pickup collision and update-order cross-check
+
+Cross-checked the primary port's item manager against `Cirno-Labs/th07@a67fa3569ed179490c3385fe02b05deedaf83d7a`, specifically `src/item.cpp::ItemManager::UpdateItems` and `src/player.cpp::Player::TouchesGrazeBox`.
+
+### Pickup collision geometry and player-state gate
+
+- Native `TouchesGrazeBox` compares the item's AABB (`pos ± size/2`) against the player's item-test AABB (`position ± grazeTestHalfSize`). Player item-test half-size is fixed at 12×12 pixels, independent of the ordinary bullet graze box.
+- The item half-size is shot-type-specific: `ItemManager::UpdateItems` constructs `catchSize` from `shotType->itemCatchSize`, then passes that full size to `TouchesGrazeBox`. The primary's `itemRadius / 2` plus player ±12 test is algebraically equivalent when its `itemRadius` stores the native full item size.
+- Native collection is permitted only in player states 0 (ALIVE), 3 (invulnerable), and 4 (Border). States 1 (materialize) and 2 (death squish) cannot collect. The primary's `p.alive` gate is intended to represent the same 0/3/4 set; this should remain explicit in its state mapping rather than be inferred from ordinary damage invulnerability.
+- Contact comparisons are inclusive at the rectangle boundaries: only strict separation rejects the pickup.
+
+### Fixed-pool scan, item state and movement
+
+- Native item manager scans all 0x44c (1100) physical item slots in ascending index order. It does not walk a compacted active-item list. A slot freed by collection can be reused by a later same-frame spawn; a newly spawned item in a later slot can still be visited in the same pass, while a newly spawned item in an already-passed slot waits until next frame.
+- State 2 death-drop tween uses `timer / 60` interpolation from the stored origin to a random target for timer values 0..59, then at timer 60 zeros velocity, changes to falling state and falls through the shared movement/gravity tail. The timer-60 frame therefore arms the first 0.03 gravity increment. During tween frames the code jumps directly to collection testing, skipping ordinary movement and culling.
+- Ordinary falling items latch into homing state when already state 1, when full power or Extra/Phantasm difficulty and player is strictly above the character's POC line, or while a bomb/Border condition applies. Player materialize state cancels homing and writes vertical velocity -0.5; collection remains state-gated separately.
+- Ordinary movement integrates velocity by game speed, culls when item Y reaches arena-bottom +16 (the standard 464 boundary), applies downward acceleration 0.03 up to a 3.0 cap, then performs the item pickup test.
+- The primary's fixed-slot ascending scan, same-pass live POC predicate, timer-60 gravity step and explicit player-state collection gate are consistent with the inspected native implementation. This pass found no new item-manager mismatch requiring a separate defect entry.
+
+### Fidelity implications / confidence
+
+Evidence classification: **independent v1.00b source cross-check** for pickup rectangle, allowed player states, fixed-slot iteration, death-drop tween boundary and movement order. This is not a fresh native executable/replay run by W1; Cirno-Labs' reported executable and replay parity remains external repository evidence. No Godot implementation is proposed.
+
+Sources:
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/item.cpp
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
