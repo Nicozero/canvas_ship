@@ -511,3 +511,33 @@ Confidence is **high for the inspected secondary-source control flow and constan
 - https://github.com/Cirno-Labs/th07/blob/main/src/item.cpp
 - https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
 - https://github.com/Cirno-Labs/th07/blob/main/src/bomb.cpp
+
+
+## 4J. Primary-port clear-path comparison and remaining edge questions
+
+Compared the pinned primary `stage-scene.ts` implementation with the pinned secondary native reconstruction. The primary port has already separated several clear mechanisms; these should not be flattened into one generic bullet-clear API.
+
+### Field conversion and scored sweep
+
+- Primary `cancelBulletsToItems()` converts each live dense-list bullet to the current `cancelItemType`, then calls `clearEnemyBullets(true)` to clear fixed-slot storage and reset slot-local off-screen counters. It then calls `cancelLaserField(false, true, false)`: laser flag 4 remains immune, eligible beams enter graceful shrink, and items are sampled along the beam without an explicit origin item. This corresponds to the native `ClearAll(1)` path and its laser immunity/item sampling behavior.
+- Primary `sweepBulletsToItems()` converts each live bullet to the current clear item type and creates a per-bullet score popup starting at 2,000, increasing by 20 and capped at 8,000. It then calls `clearEnemyBullets()` without hard-resetting the fixed slot storage and calls `cancelLaserField(true, true, true)`: this includes flag-4 lasers and emits an explicit origin item plus beam samples. This corresponds to the native `ClearAllWithBonus(8000, 1)` behavior; laser drops are not included in the bullet score total.
+- The primary port's spell-timeout path clears bullets without item conversion and calls unconditional laser cancellation, corresponding to native clear mode 10.
+- The primary port changes `cancelItemType` for Stage 6/Extra/Phantasm pre-boss dialogue, so field conversion item type is stage/dialogue-context-sensitive rather than a universal constant.
+
+### Bomb-region interception is a distinct path
+
+- Primary `cancelBulletWithBombSlots` rejects already-dead, already-fading and `0x1000`-immune bullets before scanning active clear regions. Region tests use squared center distance and happen before ordinary graze/hit geometry; the 16-frame graze age gate does not protect a bullet from a clear region.
+- A successful region interception calls `beginBombClearFade`, which spawns a Cherry item and holds the bullet's fixed slot for 12 following manager ticks while its removal animation runs. This is distinct from the immediate hard reset used by field conversion and from the generic state-5 clear paths.
+- The source comments identify separate authored clear-region call sites for Reimu A and Sakuya B; damage hitboxes alone must not be inferred to clear bullets. The Reimu A landmine damage area has no corresponding clear-region registration, while Sakuya B's focused cast registers a one-pass region and its unfocused cast is freeze-only.
+- The primary port's border-break path also creates a radius-32, 50-tick clear wave and consumes a decorative effect burst with 192 raw RNG draws. The RNG side effect is documented as necessary for replay alignment, not just presentation.
+
+### Unresolved source-parity checks
+
+- Native `ClearAllWithBonus` skips only state 0, so it processes state-5 dying bullets too. The primary `sweepBulletsToItems()` iterates its dense list and skips `b.dead`. Before calling this equivalent for every edge case, establish whether every native state-5 bullet is still represented as a non-dead dense-list entry at sweep time, or whether the primary port excludes a class of dying bullets.
+- Native `ClearAll` modes 1–8 zero bullet records immediately after item creation; the primary `cancelBulletsToItems()` likewise requests a hard fixed-slot reset. Its explicit off-screen-counter reset matches the native record reset comment. The scored sweep intentionally does not hard-reset slot storage, matching the native state-5 animation path.
+- The 12-tick bomb-removal animation is a separate native path (`FUN_004241c0`), not a duration to apply to every clear mode.
+- The source comments cite executable routine addresses and replay slot witnesses, but this pass did not independently reproduce those retail traces. Retain the source/replay confidence distinction.
+
+**Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+**Secondary sources:** pinned `Cirno-Labs/th07` `src/bullet.cpp`, `src/player.cpp`, `src/item.cpp` and `src/bomb.cpp` at revision `a67fa3569ed179490c3385fe02b05deedaf83d7a`.
