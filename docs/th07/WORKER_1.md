@@ -12,6 +12,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 **In progress — initial source inventory committed to the W1 branch.**
 
 ## Completed work
+- Reconstructed the primary port's frame update sequence from `stage-scene.ts::update()` and documented freeze distinctions, scheduler phases and ordering consequences in the behavior inventory.
 - Confirmed coordination PR #125 is merged before starting.
 - Created dedicated branch `research/th07-gameplay-fidelity-w1` from current `main`.
 - Audited primary `AgentMystia/th07_web` revision `3d92f7c2c61630958a7d8732608106b666873d32` and mapped its source tree.
