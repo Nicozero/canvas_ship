@@ -119,6 +119,53 @@ Inspected `src/game/stage-scene.ts::update(input)` at primary revision `3d92f7c2
 
 **Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts#L2064-L2356
 
+
+
+## 4B. ECL instruction coverage — source audit
+
+Inspected the ECL instruction dispatcher in `src/game/eclvm.ts` at the pinned primary revision. The implementation has explicit handlers for 158 of the 162 numeric opcode slots in the 0–161 range; the only numeric IDs with no dispatcher case are **53, 60, 61 and 147**. This is a dispatcher-coverage count, not proof that every handler is complete or faithful.
+
+### Opcode family map
+
+| IDs | Observed family | Important semantic requirements / caveats |
+|---|---|---|
+| 0–3 | Control flow: NOP, delete, jump, loop | Jump offsets are relative to the subroutine; loop decrements its referenced variable before deciding whether to jump. |
+| 4–11 | Integer/float assignment and random assignment | Random integer and float operations use different RNG paths/widths; random-sign uses one raw u16 draw. |
+| 12–27 | Integer/float arithmetic, trig, interpolation | Divide/modulo by zero return 0 in the port. Op27 uses a fixed interpolation-slot table, with same-target replacement and silent drop when all slots are occupied. |
+| 28–44 | Compare/jump, normalize, call/return, cross-enemy variable read | Compare pairs cover ==, !=, <, <=, >, >= for integer and float. CALL copies four integer + four float run-globals into callee parameter slots; return restores variable/interpolation state. |
+| 45–63 | Wait, position/velocity, movement modes, random heading, movement bounds | Op47 is Cartesian velocity, not polar. Ops54/55 are timed movement/interpolation; op56 starts orbit mode 3. Op52 contains an explicitly preserved native edge-case/bug around the right movement bound. |
+| 64–89 | Bullet firing, auto-fire, shot templates, bullet/laser operations | Ops64–72 select firing/aim modes; op73/74 set auto-fire cadence. Ops82/83 fire lasers; 84–89 configure/select/reposition/cancel laser handles. Op88 is documented as write-only/vestigial and treated as no-op. |
+| 90–100 | Spellcard, child/helper spawns, ANM, boss registration and presentation | Ops90/91 toggle global spell state; 92/93 spawn helpers at absolute/parent-relative positions; op99 registers boss slots; op100 is implemented as a presentation effect. |
+| 101–120 | Collision/damage/death/timers, effects, drops and flags | Includes hitbox and collision gates, death callbacks/interrupts, HP and boss timers, particle/effect spawning, power drops and culling/sweep flags. |
+| 121–138 | Bullet effects, per-frame effects, timeline timing, items, ANM interrupts, rank and enemy state | Includes immediate/armed effects, item spawning, boss-life count, call-stack toggle, rank bullet parameters, visibility, laser-handle clearing, and position-trail configuration. |
+| 139–146 | Global ambience configuration, damage shield, bullet cancellation, periodic subroutines, interrupts | Ops139/140 currently pass configuration to an optional host callback; the source explicitly says renderer-side/global consumers remain incomplete. Op142 stores a damage-shield value, but its countdown/retirement path is unresolved. |
+| 148–161 | HP threshold callbacks, spell presentation, rotations, polar conversion, laser parameters, item/Cherry rewards, bomb/Border pause gate | Op149 is currently a no-op because the web port has no world-space spell-presentation entity. Op160 awards Cherry/CherryPlus. Op161 controls whether an enemy manager pauses during bomb/Border. |
+
+### Coverage and confidence distinctions
+
+- **Broadly implemented families:** arithmetic/control flow, movement, bullet firing, enemy state, boss callbacks, item/effect dispatch, and most laser operations have explicit switch handlers.
+- **Partial host integration:** ops139/140 depend on an optional ambience callback; the dispatcher forwards decoded values but does not prove the global effect is rendered. Op149 intentionally has no effect in the current flat-overlay presentation model.
+- **Known unresolved semantics:** op142's stored damage shield is documented as probably a boss damage-reduction/grace timer, but its decrement/expiry mechanism has not been located. The port deliberately does not invent a countdown.
+- **Confirmed no-op / vestigial:** op141 is documented as a dead v1.00b jump-table entry. Op88 is documented as a write-only/vestigial laser status field. Op127 is a no-op in this implementation but needs independent original-game confirmation before classifying it as permanently inert.
+- **Unimplemented numeric slots:** 53, 60, 61 and 147 have no explicit dispatcher case. Their absence must not be treated as proof that original-game code has no behavior; inspect the executable jump table and shipped ECL use before deciding whether they are reserved, invalid or unsupported.
+- **Parameter masks matter:** ECL instruction headers include rank and parameter masks. Operand readers such as `getInt`/`getFloat` may resolve special variables and consume RNG. Do not read raw arguments indiscriminately or reorder reads: the primary source documents FIRE operand evaluation order as load-bearing for deterministic RNG.
+- **Subroutine state matters:** the VM uses enemy-local variable slots, run-global slots, parameter slots, call frames, interpolation slots, wait timers, interrupts, periodic subroutines and tracked boss slots. A flat instruction loop with a single program counter would not preserve these semantics.
+
+### High-value implementation traps observed in source
+
+1. **Instruction stream vs timeline stream:** the binary parser has separate record layouts and sentinels. Timeline records use signed 16-bit time/op fields; subroutine records use 32-bit time and include rank/parameter masks.
+2. **Same-timestamp execution:** jump/call/return/wait instructions alter dispatch flow; positive waits yield through the VM's loop-top timing gate. Timeline op9 is a local dialogue wait, not a global gameplay freeze.
+3. **RNG determinism:** op6/7 use u32 range generation, op8/9 float range generation, op10/11 use u16 sign selection, and special variable reads can themselves consume RNG. FIRE resolves count/angle/speed operands in a specific non-source-order sequence.
+4. **Movement precision:** timed interpolation and movement use native single-precision staging in multiple paths. Replacing with unqualified double-precision calculations can alter long-running paths.
+5. **Global vs per-enemy state:** spell-active state and run-global variables are shared across enemies; many other variables and flags are enemy-local. Cross-enemy reads explicitly target tracked boss slots.
+6. **Spawn-time execution:** newly allocated enemies synchronously run an initial ECL core before the normal enemy-manager integration/collision pass. This affects same-frame instruction timing and must be modeled deliberately.
+7. **Incomplete opcode does not mean harmless:** a stubbed renderer callback, missing host feature, no-op presentation operation and unknown opcode are distinct statuses and should be tracked separately.
+
+**Confidence:** High for the primary implementation's handler inventory and the source-described parameter/state distinctions. Medium for original-game semantics where comments cite executable addresses but no independent disassembly/replay validation was performed in this pass. No Godot contract or implementation is proposed.
+
+**Primary sources:**
+- ECL parser: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/ecl.ts
+- ECL VM: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/eclvm.ts
 ## 5. Important limitations / unresolved questions
 
 1. The primary README states replay-golden parity is still in progress; Extra/Phantasm have lower confidence than Stages 1–6. The project must not inherit its broad “playable” claim as proof of faithful conversion.
