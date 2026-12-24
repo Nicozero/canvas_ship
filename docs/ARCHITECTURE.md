@@ -1,7 +1,7 @@
 # DANKYANZ Architecture
 
 **Status:** Current architecture reference and forward-looking constraints  
-**Last reconciled:** 2026-12-23  
+**Last reconciled:** 2026-12-24  
 **Engine:** Godot 4.8, GDScript, GL Compatibility  
 **Primary targets:** Android portrait and desktop/landscape
 
