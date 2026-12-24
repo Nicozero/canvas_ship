@@ -63,7 +63,7 @@ This is a scoped audit sweep, not yet a proven exhaustive scan of every tracked 
 
 ## Branch and PR
 - Branch: `w3/donpachi-audit-20261224` (created from `main` at `c2dae6a3336c356432752d6e603cedf7be5da5b8`).
-- PR: pending; audit report is being prepared for W0 review.
+- PR: [#130](https://github.com/Nicozero/canvas_ship/pull/130) — open draft; requests W0 review of the interim audit.
 
 ## Exact next action
 Finish the tracked-tree scan and submit the final deletion/reference-cleanup list to W0. Do not delete any files or edit shared CI until the required approvals are explicit.
