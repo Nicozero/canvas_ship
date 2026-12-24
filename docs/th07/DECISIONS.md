@@ -53,7 +53,7 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 - **Status:** Active
 - **Decision:** W0–W4 in `docs/th07/WORKER_0.md` through `WORKER_4.md` are the permanent coordination identities. They do not renumber the older W0–W8 technical workstreams in `runtime_prototype/TH07_CONVERSION_TASK.md`. In particular, coordination W3 is DonPachi removal and coordination W4 is architecture research; neither is the old runtime-core/player W3/W4.
 - **Rationale:** Avoid assigning two different responsibilities to the same worker number across chats.
-- **Next step:** W0 must reconcile the older task document's workstream numbering before future runtime implementation assignments.
+- **Next step:** The older implementation streams have been renamed I1–I6 by D-008; retain W0–W4 for coordination only.
 
 ## D-007 — Research and implementation are separately gated
 
@@ -61,7 +61,6 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 - **Status:** Active
 - **Decision:** No worker implementation task starts during coordination initialization. W1/W2 research and W3 cleanup are released individually by W0; runtime implementation begins only after roadmap alignment, evidence review and shared contracts.
 - **Rationale:** Avoid parallel code being built against unresolved product and architecture assumptions.
-
 
 ## D-008 — TH07 technical implementation streams use I1–I6 identifiers
 
