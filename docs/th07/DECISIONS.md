@@ -41,7 +41,7 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 
 - **Date:** 2026-12-24
 - **Status:** Implemented
-- **Decision:** The project owner approved W0's recommended roadmap reconciliation direction on 2026-12-24. The current roadmap and architecture remain unchanged until a focused reconciliation PR is reviewed and merged.
+- **Decision:** The project owner approved W0's recommended roadmap reconciliation direction on 2026-12-24; it was implemented in PR #129.
 - **Resolution:** The roadmap and architecture conflict was resolved by merged PR #129 (`0b504ee3dc05d2221ffd122d735a790b4b287c1b`).
 - **Approved direction:** Preserve P0 editor stabilization and P1 animation workflow; keep the pixel editor independent; replace the old P2–P4 DonPachi-feel/vertical-slice runtime direction with a separately gated TH07 conversion program; keep TH07 local source/import boundaries explicit; do not promote Story, Roguelite, online, co-op or mod scripting into commitments without separate approval.
 - **Rationale:** Keep P0/P1 editor commitments active while gating the separate TH07 conversion behind research, import evidence and reviewed contracts.
