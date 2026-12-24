@@ -194,3 +194,16 @@ No gameplay code, runtime contract, or original game data was changed.
 - Exact-head pull-request workflow lookup returned no runs. This is not a passing CI result; do not merge.
 - New §4U cross-check identifies a primary-port laser flag-1 render/collision discrepancy.
 - Rebase and W0 review remain outstanding. W1 has not attempted the rebase.
+
+
+## New completed audit — independent item pickup/update cross-check
+
+Added §4V to the behavior inventory after inspecting pinned Cirno-Labs `item.cpp::ItemManager::UpdateItems` and `player.cpp::Player::TouchesGrazeBox`:
+- Confirmed the pickup test is an inclusive AABB overlap between the shot-type-specific item rectangle and a fixed 12×12 player item-test half-box.
+- Confirmed only native player states 0, 3 and 4 collect; this is distinct from ordinary hit invulnerability and is represented by the primary port's alive-state gate.
+- Confirmed ascending scan of 1100 fixed item slots and same-frame allocation visibility semantics.
+- Confirmed state-2 death-drop interpolation for timer 0..59, timer-60 transition to falling state, and gravity's first 0.03 step on that boundary frame.
+- Confirmed live POC/bomb homing predicate, materialize homing cancellation and movement/cull/gravity/collection order.
+- No new mismatch was found in this item-manager pass. Corrected §4U's flag-1 SHRINK description: native alpha uses the same increasing timer/startFrames ramp as GROW; it is not a fade-out.
+
+No gameplay code, runtime contract, or original game data was changed.
