@@ -87,8 +87,30 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Exact-head CI lookup for that commit returned no pull-request workflow runs. This is not a passing CI result; documentation-only changes do not remove the repository CI gate. Keep PR #128 draft and do not merge.
 - Base at branch creation: current `main` (2026-12-24).
 
+
+## Internet research follow-up — version provenance and replay corpus
+
+A public-source check found a material provenance caveat in the pinned primary reference. Its current `AGENTS.md` says the local `reference/Th07.exe` is **v1.00**, 607,744 bytes, build tag `0100_`, SHA-256 prefix `1251458d…`; the replay corpus bundled with that project was recorded on **v1.00b**, with build tag `0100b`, size 650,752 and checksum `0xAEC5445C`. Its replay loader rejects the bundled recordings against that v1.00 executable. Static addresses may still resolve, but this is not a v1.00b native trace source. The pinned W1 source audit therefore remains a port/source observation, and any claims based on executable annotations must be labeled with the actual inspected build.
+
+New public references found:
+
+- The independently maintained `Cirno-Labs/th07` clean-room reconstruction at W1's existing pin `a67fa3569ed179490c3385fe02b05deedaf83d7a` reports a byte-identical 650,752-byte retail v1.00b executable and a replay audit over 36 recordings. Its README says all 36 original/rebuild traces match, while only 26 pass full-route validation because 10 recordings also fail the original game's input/score checks. Its `replays/` directory contains a manifest and public `.rpy` recordings; `docs/replay.md` describes the format, parser, tracer and validation limits. This is a substantially stronger independent v1.00b source than the primary web port, though the reported results remain that repository's evidence and have not been independently rerun in canvas_ship.
+- The Gensokyo Replay Archive describes itself as a preservation archive of the former replays.gensokyo.org corpus and exposes per-replay game version, shot type, difficulty, route and download metadata. Search results include TH07 v1.00b examples across Normal, Extra and Phantasm. It can supplement the Cirno-Labs corpus when selecting cases.
+- Leon's replay page has directly listed TH07 ReimuB Normal and Extra files. The Touhou Achievement Tracker also exposes individual TH07 replay downloads.
+- `N0zoM1z0/th07` is another public v1.00b source reconstruction, based on `some100/th07`. Its README reports 686/686 reviewed authored functions and 380,493/380,493 authored bytes exact, but explicitly says whole-executable identity and runtime playability remain unverified. Treat it as corroboration for source mapping, not as a complete native runtime oracle.
+
+Useful links:
+- Primary reference version caveat: https://github.com/AgentMystia/th07_web/blob/main/AGENTS.md
+- Primary replay alignment handoff: https://github.com/AgentMystia/th07_web/blob/main/docs/REPLAY_ALIGNMENT_HANDOFF.md
+- Independent v1.00b reconstruction and corpus: https://github.com/Cirno-Labs/th07/tree/a67fa3569ed179490c3385fe02b05deedaf83d7a
+- Independent replay validation notes: https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/docs/replay.md
+- Preserved public replay archive: https://maribelhearn.com/gensokyo
+- Additional replay listings: https://fairysvoice.net/replays/ and https://www.touhouachievements.com/
+
+Next W1 action: use the pinned Cirno-Labs source and its manifest as the next independent source-audit pass, prioritizing places where the current primary port has TODOs, simplifications or uncertain semantics. If local binary replay analysis is needed, retrieve replay bytes from the public corpus into temporary local storage; do not commit recordings or original game data. The original retail executable itself was not found as an authorized free download; public update patches and reconstructed source are not substitutes for it.
+
 ## Exact next action
-W0 review the source-audit v1 matrix and decide which evidence-backed contracts may be proposed. Before claiming original-game fidelity completion, obtain authorized local retail v1.00b executable/data and controlled replay inputs, then validate the listed SHT, collision, bomb, ECL, boss, stage, score, audio and RNG gaps. Do not infer retail parity from agreement between two source implementations. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+W0 review the source-audit v1 matrix. W1 next cross-checks primary-port TODOs and uncertain semantics against the pinned independent Cirno-Labs v1.00b reconstruction and its 36-recording replay corpus. For native trace validation, obtain the exact retail v1.00b executable/data; public replay files alone do not replace it. Do not infer retail parity from agreement between two source implementations. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
