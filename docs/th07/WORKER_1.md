@@ -19,6 +19,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Traced the native bullet manager's `CheckGraze`/`CheckHit` result-code flow and 96 player hit-area precedence; documented a concrete mismatch in the primary port, which currently models ordinary graze/hit rectangles but not native hit-area item conversion or flag `0x1000` behavior.
 - Audited native bullet clear variants (`ClearAll`, `ClearAllWithBonus`, `ConvertBulletsToItems`), including their different item types/states, dying-state handling, laser exemptions, 10-frame spawn suppression and clear bonus progression.
 - Audited the 1,024-slot cursor-based bullet pool, 1,100-slot item pool and full-pool sentinel behavior, power-128 item conversion, item spawn-state remapping and state-2 RNG consumption.
+- Compared primary-port field conversion, scored sweep, spell-timeout clear and bomb-region interception with native clear routines; recorded laser immunity differences, stage-sensitive clear-item types, 12-tick bomb removal, and the unresolved dying-state-5 inclusion question.
 - Found a hit-area allocator boundary asymmetry: allocation helpers scan 95 entries (`i < 0x5f`), while collision/expiry loops scan all 96 (`i < 0x60`).
 - Traced native hit-area lifecycle: 96 AABB/circle slots, per-frame radius growth/expiry, and multiple bomb-created hit-area call sites that convert intercepted bullets into items; one documented circle uses radius 32, growth 16 per frame, and a 50-frame lifetime.
 - Documented SHT header/shooter-record layout, strict power-tier selection, movement priority/clamping, all six character/focus bomb timing tuples, Cherry drain parameters, and persistent deathbomb-meter lifecycle.
@@ -46,7 +47,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Validate the decoded twelve SHT tables against authorized local retail files and replay traces; current aggregate table counts and behavior-selector mapping are verified against the pinned web-port embedded data only.
 - Validate enemy-bullet hit/graze geometry and cadence, cancellation/Border interactions, and all enemy-laser phase transitions against retail replay traces.
 - Validate native hit-area item conversion, `0x1000` bullet-flag behavior, and result-code edge cases against retail replay traces; the primary port does not currently model the native 96 hit-area array.
-- Validate clear modes, laser flag-4 exemption, `0x1000` clear immunity, dying-bullet bonus-clear inclusion, pool exhaustion and item RNG effects against retail replay traces.
+- Resolve whether primary scored sweeps include all native state-5 dying bullets, then validate clear modes, laser flag-4 exemption, `0x1000` clear immunity, pool exhaustion and item RNG effects against retail replay traces.
 - Confirm whether authorized local retail SHT/replay inputs are available; the upstream generated data alone cannot establish independent retail parity.
 - Independently verify ECL opcode semantics and unresolved slots against original executable/disassembly and controlled replay traces; current inventory is based on the primary port's dispatcher and comments.
 - Cross-check bullets, lasers, items, Cherry/Border, bosses, stages, dialogue and audio against secondary source and original replay evidence.
