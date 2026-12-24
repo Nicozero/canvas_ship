@@ -37,18 +37,24 @@ Permanent identity: **W3 — DonPachi removal**. Remove all DonPachi-specific pr
 - Relevant headless smoke/regression tests and exact-head CI.
 
 ## Current status
-**Released — audit may proceed.** Worker has been started by the project owner; branch/PR details are to be recorded by W3 when established.
+**Released — non-destructive audit in progress.** Dedicated branch: `w3/donpachi-audit-20261224`. No prototype files or CI configuration have been changed.
 
 ## Completed work
-Repository tree audit on main `0e12e6be69d83a3200574ad3c939a48e32f0b474` confirmed the five paths listed above and the DonPachi smoke step in `.github/workflows/godot-ci.yml`. This is an initial inventory, not a complete reference audit; GitHub code search returned no indexed matches and must not be treated as proof of absence. W0 has now released the assignment; no deletions are authorized by this release alone.
+- Audited the current `main` tree at `c2dae6a3336c356432752d6e603cedf7be5da5b8` (2026-12-24), not the older baseline SHA previously recorded here.
+- Confirmed the five DonPachi-only candidate paths listed under Exclusive ownership boundaries and the dedicated test step in `.github/workflows/godot-ci.yml`.
+- Checked integration surfaces `scenes/main.tscn`, `scenes/main_menu.tscn`, `scenes/play_mode.tscn`, `scripts/main_menu.gd`, `scripts/play_mode.gd`, `scripts/ui/playtest_overlay.gd`, `tests/main_menu_smoke.gd`, and `tests/playtest_smoke.gd`; no direct DonPachi prototype references were found in those files.
+- Searched the broader editor/runtime scripts, test harness and general project documentation; no additional direct prototype dependencies were found in the inspected files. GitHub code search returned no indexed matches and is not treated as proof of absence.
+- Identified documentation references that must be retained or updated only where appropriate: `runtime_prototype/TH07_CONVERSION_TASK.md` (4 references), `docs/th07/MASTER_PLAN.md` (3), `docs/th07/WORKER_1.md`, `docs/th07/WORKER_2.md`, `docs/th07/WORKER_4.md` (ownership-boundary mentions), plus `docs/th07/DECISIONS.md` (D-002), `docs/th07/WORK_TRACKER.md`, and this worker document. These are planning/coordination references, not prototype runtime dependencies.
+- Confirmed `docs/th07/WORKER_0.md` and the inspected main-menu/PlaytestOverlay integration surfaces do not contain direct DonPachi references.
+
+This is a scoped audit sweep, not yet a proven exhaustive scan of every tracked blob, generated/imported asset, or historical reference. No deletion is authorized by worker release alone.
 
 ## Outstanding work
-- Perform a repository-wide tracked-file audit, including scenes/resources, project config, docs, CI and tests.
-- Identify every dependency and confirm the prototype is isolated.
-- Submit the complete reference/deletion list to W0 for approval before deleting.
-- Obtain separate W0 approval for CI modification.
-- Remove all DonPachi-only files/references in one focused PR.
-- Run relevant tests and full CI; review the diff for accidental deletion of shared functionality.
+- Finish the tracked-tree scan for remaining resources, project metadata, docs, test fixtures and assets; record any additional matches.
+- Confirm no scene/resource UID, preload, project setting, script path or test harness dependency points to the five candidate files.
+- Submit the exact deletion and documentation-cleanup list to W0 for approval before deleting.
+- Obtain separate W0 approval for the shared `.github/workflows/godot-ci.yml` change.
+- After approvals, remove only DonPachi-specific files/references in one focused PR, preserve all generic runtime/editor behavior, then run relevant tests and full exact-head CI.
 
 ## Decisions and findings
 - D-002 in `DECISIONS.md`: DonPachi is removed, not retained.
@@ -56,11 +62,11 @@ Repository tree audit on main `0e12e6be69d83a3200574ad3c939a48e32f0b474` confirm
 - The original prototype was introduced by main commit `9541853ef6dfb3ee2ad25a77cdda599299912a92`.
 
 ## Branch and PR
-- Branch: pending worker report.
-- PR: none.
+- Branch: `w3/donpachi-audit-20261224` (created from `main` at `c2dae6a3336c356432752d6e603cedf7be5da5b8`).
+- PR: pending; audit report is being prepared for W0 review.
 
 ## Exact next action
-Create a dedicated branch, audit every tracked reference, and report the complete deletion list to W0. Do not delete any files or edit shared CI until the required approvals are explicit.
+Finish the tracked-tree scan and submit the final deletion/reference-cleanup list to W0. Do not delete any files or edit shared CI until the required approvals are explicit.
 
 ## Handoff/update requirements
 Record search methods and exact audited paths, dependencies, removed files/references, tests, full diff review, exact PR head SHA and CI result. Do not claim complete removal until the tracked-tree search is clean and all required CI checks pass. Hand off unresolved references and exact next action before context exhaustion.
