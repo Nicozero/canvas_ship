@@ -59,7 +59,6 @@ The PlaytestOverlay is an editor validation sandbox, not the production TH07 run
 - [Known issues](docs/KNOWN_ISSUES.md) — verified implementation and validation gaps.
 - [Codebase guide](docs/CODEBASE.md) — module ownership, runtime flow and test commands.
 - [Data model](docs/DATA_MODEL.md) — assets, layers, frames, cels, sharing and persistence.
-- [Workflow redesign](docs/WORKFLOW_REDESIGN.md) — editor workflow specification.
 - [TH07 conversion plan](runtime_prototype/TH07_CONVERSION_TASK.md) — research, import and runtime gates.
 - [TH07 worker tracker](docs/th07/WORK_TRACKER.md) — parallel worker assignments and blockers.
 - [Android device QA](docs/development/ANDROID_DEVICE_QA.md) — physical-device acceptance matrix.

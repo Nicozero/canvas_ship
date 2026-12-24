@@ -10,7 +10,7 @@ This document separates known implementation gaps and uncompleted validation fro
 ### KI-001 — Physical Android and desktop acceptance is incomplete
 
 **Status:** Open  
-**Evidence:** `docs/WORKFLOW_REDESIGN.md` Batch A records physical Android/desktop workflows as outstanding. Headless CI and exported builds do not prove real touch, scroll, orientation, or desktop interaction quality.
+**Evidence:** Automated headless checks and exported builds do not prove real touch, scroll, orientation, or desktop interaction quality. No completed physical Android/desktop acceptance record is present in the current device QA documentation.
 
 **Needed**
 - Run the complete editor workflow on a physical Android device.
@@ -21,7 +21,7 @@ This document separates known implementation gaps and uncompleted validation fro
 ### KI-002 — End-to-end timeline workflows and independent scrolling need more validation
 
 **Status:** Open  
-**Evidence:** `docs/WORKFLOW_REDESIGN.md` Batch B leaves independent horizontal/vertical scrolling, destructive-operation reference safety, and broader end-to-end workflow coverage unchecked.
+**Evidence:** Existing timeline smoke coverage checks selected timeline interactions, but does not establish complete touch/mouse workflows for independent horizontal/vertical scrolling, destructive-operation reference safety, and selection auto-scroll.
 
 **Needed**
 - Verify frame scrolling and layer scrolling do not steal or move each other's input.
@@ -40,7 +40,7 @@ The test is UI-independent and uses the production state and persistence service
 ### KI-003 — Animation authoring is not yet complete
 
 **Status:** Open  
-**Evidence:** Existing frame/cel playback, onion skin, FPS, Loop/Once/Ping-Pong, and Follow/Hold/Reverse component mapping are implemented. The workflow specification still lists clip/exposure organization, directional states, mirrored/independent left/right animation, and component synchronization improvements as planned.
+**Evidence:** Existing frame/cel playback, onion skin, FPS, Loop/Once/Ping-Pong, and Follow/Hold/Reverse component mapping are implemented. Roadmap P1 retains clip/exposure organization, directional states, mirrored/independent left/right animation, and component synchronization improvements as remaining work.
 
 **Needed**
 - Define clip/exposure timing semantics without introducing a competing animation model.

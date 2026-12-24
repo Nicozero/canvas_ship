@@ -232,7 +232,6 @@ The three GitHub Actions check runs attached to main commit `85c4b240f84147afd55
 - `ROADMAP.md`: product priorities, milestone statuses, release gates.
 - `docs/ARCHITECTURE.md`: current system ownership, data boundaries, and architecture evolution constraints.
 - `docs/KNOWN_ISSUES.md`: verified gaps, validation debt, and unresolved decisions.
-- `docs/WORKFLOW_REDESIGN.md`: active editor workflow and detailed acceptance criteria.
 - `docs/CODEBASE.md`, `docs/DATA_MODEL.md`, and `docs/STATE_API.md`: code navigation, editor serialized structures, and public state APIs.
 - `runtime_prototype/TH07_CONVERSION_TASK.md` and `docs/th07/`: TH07 conversion plan, worker ownership, decisions and sourced research.
 

@@ -52,7 +52,7 @@ Milestone implementation status is described below. Active does not mean complet
 
 Stabilize the existing production editor rather than replacing it. The implementation already includes the layer-by-frame timeline, stable shared cel-content IDs, cel operations, mounted-component editing, sparse pixel undo, selection masks, scoped view invalidation, touch-oriented radial controls, and responsive layouts.
 
-Remaining work is primarily workflow validation and closing the interaction gaps recorded in [WORKFLOW_REDESIGN.md](docs/WORKFLOW_REDESIGN.md) and [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
+Remaining work is primarily workflow validation and closing the verified gaps recorded in [KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
 **Scope**
 - Validate drawing, selection, timeline, layers, shared cels, mounted components, and destructive operations as complete user workflows.
@@ -255,7 +255,6 @@ A release checkpoint is not complete merely because its code exists. Required te
 - [TH07 conversion plan](runtime_prototype/TH07_CONVERSION_TASK.md)
 - [TH07 worker tracker](docs/th07/WORK_TRACKER.md)
 - [Known issues and outstanding validation](docs/KNOWN_ISSUES.md)
-- [Active editor workflow and acceptance criteria](docs/WORKFLOW_REDESIGN.md)
 - [Codebase navigation and validation commands](docs/CODEBASE.md)
 - [Current serialized data model](docs/DATA_MODEL.md)
 - [StudioState API reference](docs/STATE_API.md)
