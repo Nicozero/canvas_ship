@@ -173,3 +173,14 @@ No gameplay code, runtime contract, or original game data was changed.
 - Exact-head PR workflow lookup for `df508ab600149f061f00f7779f116d5bc56cd748` returned no workflow runs. This is not a passing CI result. Keep the PR draft and do not merge.
 - Current research added §4R (laser phase/collision), §4S (enemy-body/history collision), and §4T (independent enemy-body cross-check and likely contact-damage omission).
 - W0 review remains pending. Native retail replay validation remains open; the exact authorized retail v1.00b executable/data has not been independently run by canvas_ship.
+
+
+## New completed audit — independent enemy-laser flag-1 cross-check
+
+Added §4U after inspecting the pinned Cirno-Labs `bullet.cpp::BulletManager::OnUpdate`, `SpawnLaser` and `player.cpp::Player::CheckLaserHit`:
+- Independently confirmed ordinary flag-0-clear GROW/HOLD/SHRINK phase geometry, transition timing and 12-frame graze cadence.
+- Found a concrete primary-port fidelity gap for laser flag bit 0: native uses an alpha ramp instead of a width ramp in GROW/SHRINK, retaining full-length collision geometry and authored width; the primary uses a thin/midpoint shape and does not implement the alpha ramp.
+- Clarified native direct-hit and graze ordering, player-state behavior, and the 48-pixel laser graze padding.
+- Marked the discrepancy as source-confirmed but still requiring a focused retail trace before implementation; Cirno-Labs' reported replay suite was not independently rerun by W1.
+
+No gameplay code, runtime contract, or original game data was changed.
