@@ -846,3 +846,32 @@ Inspected `src/game/stage-scene.ts` at the pinned primary revision `AgentMystia/
 - No Godot implementation or shared runtime contract is proposed.
 
 Evidence classification: **primary-port source audit with native function/address annotations**. Retail replay confirmation remains outstanding. Source: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+
+## 4T. Independent v1.00b enemy-body collision cross-check
+
+Cross-checked §4S against the pinned clean-room reconstruction `Cirno-Labs/th07@a67fa3569ed179490c3385fe02b05deedaf83d7a`, specifically `src/enemy.cpp::Enemy::CheckPlayerContact` and `EnemyManager::OnUpdate`, plus `src/player.cpp::Player::CheckHit`.
+
+### Geometry and trail agreement
+
+- Secondary `CheckPlayerContact` first expands the enemy size by dividing by 0.7, then calls `Player::CheckGraze`, which itself adds 20 pixels per side. This is algebraically equivalent to the primary's graze test `hitbox / 1.4 + player.grazeboxHalf + 20`.
+- Secondary direct contact divides enemy size by 1.5, then `Player::CheckHit` uses half-extents. This is algebraically equivalent to the primary's `hitbox / 3 + player.hitboxHalf`.
+- Secondary manager samples trail contact segments at indices 1, 7, 13, ... and, when trail flag bit 1 is set, scales the box by `1 - segment / trailContactSegments`. This independently matches the primary's op138 history sampling stride and taper rule.
+- Secondary contact eligibility is guarded by `!hidden && !hiddenByBomb` and `shootable && contactDamage`. Primary eligibility is represented by its ECL collision/interactable/invisible/dead predicates; exact field-name equivalence should not be assumed without mapping the flags, but the observed intent is consistent.
+- Secondary graze requires the enemy's `grazeable` flag and a ticked callback timer divisible by six. Primary op136 maps its low bit to the body-graze/sweep flag, and its body-graze check requires the per-enemy timer to advance to a multiple of six. The timer field mapping is consistent with the source annotations but should remain separately named in the fidelity matrix.
+
+### Material mismatch: ordinary enemy takes contact damage
+
+- Secondary `Enemy::CheckPlayerContact` stores the result of `Player::CheckHit` implicitly in its condition. If the result is exactly 1 and the enemy is shootable, is not a boss, and is not grazeable, it subtracts 10 from enemy life.
+- Secondary `Player::CheckHit` returns 1 for ordinary player-box contact whether it kills an ALIVE player or merely registers contact while the player is in another state; hit-area interception returns 2 and does not satisfy this enemy-damage condition.
+- The pinned primary port's `collideEnemyBodyAt` reports body contact and calls `onPlayerHit`, but its `onPlayerHit` returns early for player invulnerability/bomb invulnerability and does not apply this ordinary-enemy -10 HP side effect. No corresponding body-contact HP decrement was found in the inspected collision path.
+- This is a concrete likely primary-port omission: contact with a shootable, non-boss, non-grazeable enemy should also damage that enemy by 10 when native `CheckHit` returns 1. The interaction with hit-area result 2, multiple trail segments, enemy death settlement and replay-visible RNG must be traced before implementation.
+
+### Confidence and follow-up
+
+Evidence classification: **independent v1.00b source cross-check** for body-hit/graze geometry and trail sampling; **source-level discrepancy** for the 10-HP contact-damage side effect. Cirno-Labs reports byte-identical executable and replay-trace parity at this pin, but W1 has not independently rerun those checks or a native replay. Keep the discrepancy flagged, not implementation-ready, until a focused replay or executable trace confirms the edge cases.
+
+Sources:
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/enemy.cpp
+- https://github.com/Cirno-Labs/th07/blob/a67fa3569ed179490c3385fe02b05deedaf83d7a/src/player.cpp
+- https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
