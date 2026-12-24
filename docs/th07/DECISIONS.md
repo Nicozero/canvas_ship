@@ -51,7 +51,7 @@ This is the durable decision log. Do not erase superseded entries; append a repl
 
 - **Date:** 2026-12-24
 - **Status:** Active
-- **Decision:** W0–W4 in `docs/th07/WORKER_0.md` through `WORKER_4.md` are the permanent coordination identities. They do not renumber the older W0–W8 technical workstreams in `runtime_prototype/TH07_CONVERSION_TASK.md`. In particular, coordination W3 is DonPachi removal and coordination W4 is architecture research; neither is the old runtime-core/player W3/W4.
+- **Decision:** W0–W4 in `docs/th07/WORKER_0.md` through `WORKER_4.md` are the permanent coordination identities. The TH07 conversion's implementation streams use I1–I6 as recorded in D-008. Coordination W3 is DonPachi removal and coordination W4 is architecture research; neither is a runtime implementation stream.
 - **Rationale:** Avoid assigning two different responsibilities to the same worker number across chats.
 - **Next step:** The older implementation streams have been renamed I1–I6 by D-008; retain W0–W4 for coordination only.
 
