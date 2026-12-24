@@ -3,6 +3,7 @@ extends Control
 ## symmetry X/Y, onion skin, placed slots, pinch-zoom/pan, and slot drag mode.
 
 const ThemeFactory = preload("res://scripts/core/theme_factory.gd")
+const PixelSelectionScript = preload("res://scripts/core/pixel_selection.gd")
 
 signal pixels_modified
 signal color_picked(hex: String)
@@ -20,6 +21,14 @@ var pan_offset: Vector2 = Vector2.ZERO
 var _grid_rect: Rect2 = Rect2(0, 0, 100, 100)
 var _cell_size: float = 12.0
 var _drawing: bool = false
+var _selecting: bool = false
+var _selection: Variant = PixelSelectionScript.new()
+var _selection_target_signature: String = ""
+var _selection_start_px: Vector2i = Vector2i(-1, -1)
+var _selection_hover_px: Vector2i = Vector2i(-1, -1)
+var _selection_dragged: bool = false
+var _selection_start_inside: bool = false
+var _selection_mirror_copy: bool = false
 var _panning: bool = false
 var _dragging_slot: bool = false
 var _slot_drag_refresh_pending: bool = false
@@ -75,6 +84,7 @@ var _mirrored_onion_next_layers: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_ALL
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	clip_contents = true
 	resized.connect(_on_resized)
@@ -82,6 +92,7 @@ func _ready() -> void:
 
 func setup(studio_state: RefCounted, defer_initial_refresh: bool = false) -> void:
 	state = studio_state
+	_sync_selection_target()
 	if not defer_initial_refresh:
 		refresh_textures()
 	fit_view()
@@ -110,6 +121,46 @@ func _component_edit_context() -> Dictionary:
 
 func _is_component_edit_context() -> bool:
 	return not _component_edit_context().is_empty()
+
+func _sync_selection_target() -> void:
+	if state == null:
+		return
+	var context: Dictionary = _component_edit_context()
+	var target_asset: Dictionary = state.get_active_asset()
+	var slot_id: String = ""
+	if not context.is_empty():
+		target_asset = context["component"]
+		slot_id = str(context["slot"].get("id", ""))
+	var width: int = int(target_asset.get("width", 32))
+	var height: int = int(target_asset.get("height", 32))
+	var signature: String = "%s|%s|%s|%d|%d" % [
+		str(state.active_profile_id), str(target_asset.get("id", "")), slot_id, width, height
+	]
+	if signature == _selection_target_signature:
+		return
+	_selection.configure(width, height)
+	_selection_target_signature = signature
+	_cancel_selection_drag()
+
+func _cancel_selection_drag() -> void:
+	_selecting = false
+	_selection_start_px = Vector2i(-1, -1)
+	_selection_hover_px = Vector2i(-1, -1)
+	_selection_dragged = false
+	_selection_start_inside = false
+
+func _update_selection_drag(pos: Vector2) -> void:
+	var pixel: Vector2i = _screen_to_pixel(pos)
+	var context: Dictionary = _component_edit_context()
+	if not context.is_empty():
+		var mapped: Dictionary = _map_display_pixel_to_component(pixel, _selection_mirror_copy, true)
+		if mapped.is_empty():
+			return
+		pixel = mapped["pixel"]
+	elif pixel.x < 0:
+		return
+	_selection_hover_px = pixel
+	_selection_dragged = _selection_dragged or pixel != _selection_start_px
 
 func _component_bounds(context: Dictionary, mirrored: bool = false) -> Rect2i:
 	var ship: Dictionary = context["ship"]
@@ -330,6 +381,7 @@ func _get_texture_refresh_signature() -> String:
 func refresh_textures() -> void:
 	if state == null:
 		return
+	_sync_selection_target()
 	var signature: String = _get_texture_refresh_signature()
 	if signature == _texture_refresh_signature:
 		_update_grid_rect()
@@ -618,7 +670,7 @@ func _draw() -> void:
 				)
 				draw_rect(pr, col)
 		else:
-			var preview_bounds: Rect2i = _get_rect_shape_preview_bounds(_start_px, _hover_px, context)
+			var preview_bounds: Rect2i = _get_rect_shape_preview_bounds(_start_px, _hover_px, context, _editing_mirror_copy)
 			var preview_position: Vector2 = _grid_rect.position + Vector2(preview_bounds.position) * _cell_size
 			var preview_size: Vector2 = Vector2(preview_bounds.size) * _cell_size
 			if state.active_tool == "rect_fill":
@@ -686,7 +738,26 @@ func _draw() -> void:
 					draw_rect(_pixel_bounds_to_canvas_rect(mirrored_bounds), ThemeFactory.ACCENT, false, 1.5)
 					_draw_anchor_marker(w - 1 - ax, ay, ThemeFactory.ACCENT)
 
-func _get_rect_shape_preview_bounds(a: Vector2i, b: Vector2i, context: Dictionary) -> Rect2i:
+	if not _selection.is_empty():
+		_draw_selection_bounds(_selection.get_bounds(), _component_edit_context(), _selection_mirror_copy, false)
+	if _selecting and _selection_dragged:
+		var selection_preview: Rect2i = _get_rect_shape_preview_bounds(
+			_selection_start_px, _selection_hover_px, _component_edit_context(), _selection_mirror_copy
+		)
+		_draw_selection_bounds(selection_preview, {}, false, true)
+
+func _draw_selection_bounds(bounds: Rect2i, context: Dictionary, mirrored: bool, preview: bool) -> void:
+	var display_bounds: Rect2i = bounds
+	if not context.is_empty():
+		var last_pixel: Vector2i = bounds.position + bounds.size - Vector2i.ONE
+		display_bounds = _get_rect_shape_preview_bounds(bounds.position, last_pixel, context, mirrored)
+	var canvas_rect: Rect2 = _pixel_bounds_to_canvas_rect(display_bounds)
+	if preview:
+		draw_rect(canvas_rect, Color(0.18, 0.62, 1.0, 0.16), true)
+	draw_rect(canvas_rect, Color(0.02, 0.05, 0.10, 0.95), false, 3.0)
+	draw_rect(canvas_rect, Color(0.92, 0.97, 1.0, 0.98), false, 1.0)
+
+func _get_rect_shape_preview_bounds(a: Vector2i, b: Vector2i, context: Dictionary, mirrored: bool = false) -> Rect2i:
 	var min_x: int = mini(a.x, b.x)
 	var max_x: int = maxi(a.x, b.x)
 	var min_y: int = mini(a.y, b.y)
@@ -696,10 +767,10 @@ func _get_rect_shape_preview_bounds(a: Vector2i, b: Vector2i, context: Dictionar
 	var bottom_left: Vector2i = Vector2i(min_x, max_y)
 	var bottom_right: Vector2i = Vector2i(max_x, max_y)
 	if not context.is_empty():
-		top_left = _component_local_to_display(top_left, _editing_mirror_copy)
-		top_right = _component_local_to_display(top_right, _editing_mirror_copy)
-		bottom_left = _component_local_to_display(bottom_left, _editing_mirror_copy)
-		bottom_right = _component_local_to_display(bottom_right, _editing_mirror_copy)
+		top_left = _component_local_to_display(top_left, mirrored)
+		top_right = _component_local_to_display(top_right, mirrored)
+		bottom_left = _component_local_to_display(bottom_left, mirrored)
+		bottom_right = _component_local_to_display(bottom_right, mirrored)
 	var display_min_x: int = mini(mini(top_left.x, top_right.x), mini(bottom_left.x, bottom_right.x))
 	var display_max_x: int = maxi(maxi(top_left.x, top_right.x), maxi(bottom_left.x, bottom_right.x))
 	var display_min_y: int = mini(mini(top_left.y, top_right.y), mini(bottom_left.y, bottom_right.y))
@@ -723,6 +794,17 @@ func _gui_input(event: InputEvent) -> void:
 	if state == null:
 		return
 
+	if event is InputEventKey:
+		var key_event: InputEventKey = event
+		if key_event.pressed and not key_event.echo and (
+			key_event.keycode == KEY_ESCAPE or (key_event.ctrl_pressed and key_event.keycode == KEY_D)
+		):
+			_cancel_selection_drag()
+			if _selection.clear():
+				queue_redraw()
+			accept_event()
+			return
+
 	# Touch events (Android primary)
 	if event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event
@@ -743,6 +825,7 @@ func _gui_input(event: InputEvent) -> void:
 					_suppress_until_all_released = false
 					_pinch_active = false
 					_drawing = false
+					_cancel_selection_drag()
 					_clear_stroke_context()
 					_panning = false
 					_dragging_slot = false
@@ -820,6 +903,7 @@ func _begin_pinch() -> void:
 			refresh_textures()
 			pixels_modified.emit()
 	_drawing = false
+	_cancel_selection_drag()
 	_clear_stroke_context()
 	_undo_pushed_for_stroke = false
 	_dragging_slot = false
@@ -922,6 +1006,16 @@ func _pointer_down(pos: Vector2) -> void:
 	else:
 		_editing_mirror_copy = false
 
+	if tool == "select":
+		_sync_selection_target()
+		_selecting = true
+		_selection_start_px = px
+		_selection_hover_px = px
+		_selection_dragged = false
+		_selection_start_inside = _selection.contains(px.x, px.y)
+		_selection_mirror_copy = _editing_mirror_copy
+		return
+
 	if tool == "pick":
 		_sample_color(px)
 		return
@@ -969,6 +1063,10 @@ func _pointer_move(pos: Vector2) -> void:
 		return
 
 	var px: Vector2i = _screen_to_pixel(pos)
+	if _selecting:
+		_update_selection_drag(pos)
+		queue_redraw()
+		return
 	if _dragging_slot:
 		_update_slot_drag(px)
 		return
@@ -1042,6 +1140,21 @@ func _flush_slot_drag_preview_refresh() -> void:
 func _pointer_up(_pos: Vector2) -> void:
 	if _panning:
 		_panning = false
+		return
+	if _selecting:
+		_update_selection_drag(_pos)
+		if _selection_dragged:
+			var min_x: int = mini(_selection_start_px.x, _selection_hover_px.x)
+			var min_y: int = mini(_selection_start_px.y, _selection_hover_px.y)
+			var rect_size: Vector2i = Vector2i(
+				absi(_selection_hover_px.x - _selection_start_px.x) + 1,
+				absi(_selection_hover_px.y - _selection_start_px.y) + 1
+			)
+			_selection.select_rect(Rect2i(Vector2i(min_x, min_y), rect_size))
+		elif not _selection_start_inside:
+			_selection.clear()
+		_cancel_selection_drag()
+		queue_redraw()
 		return
 	if _dragging_slot:
 		_dragging_slot = false
