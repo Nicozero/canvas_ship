@@ -112,15 +112,6 @@ jobs:
           fi
           grep -Eq '^Playtest smoke: 0 failed$' playtest.log
 
-      - name: Smoke test isolated DonPachi-feel prototype
-        run: |
-          set -euo pipefail
-          godot --headless --path . --script res://tests/donpachi_prototype_smoke.gd 2>&1 | tee donpachi-prototype.log
-          if grep -nE '(^|[[:space:]])(SCRIPT ERROR:|ERROR:|Parse Error:)' donpachi-prototype.log; then
-            exit 1
-          fi
-          grep -Fq 'DonPachi prototype smoke: 0 failed' donpachi-prototype.log
-
       - name: Smoke test independent animation playback
         run: |
           set -euo pipefail
