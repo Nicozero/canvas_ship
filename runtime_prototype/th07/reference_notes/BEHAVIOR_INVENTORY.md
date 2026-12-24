@@ -454,3 +454,14 @@ This is a concrete fidelity gap, not merely an unverified edge case. Before impl
 - Native player collision and hit-area logic: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
 - Primary port collision path: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
 
+
+
+### Hit-area lifecycle and concrete use
+
+The secondary source also exposes the native hit-area lifecycle:
+- `Player::CheckHitAreas` scans 96 entries. Each entry can be an AABB (nonzero width) or a circle (nonzero radius); a matching entry supplies its own `itemType` and returns result 2.
+- `Player::AddHitArea` and `AddHitAreaCircle` allocate the first free slot. The circle form stores radius growth and a frame lifetime; `UpdateHitAreas` decrements the lifetime and expands the radius each player update.
+- One explicit native use is the bomb-state transition: it creates a circle at the player with radius 32, growth 16 per frame, lifetime 50 frames, and item type 8. This means the missing hit-area behavior is not just an unused struct or theoretical mod hook; the reconstructed native source shows it participating in ordinary gameplay.
+- Hit-area collision is evaluated before normal player graze/hit state checks. Therefore, this bomb-created area can intercept enemy bullets and convert them to items according to the manager's result-code path.
+
+Source: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
