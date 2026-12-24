@@ -5,21 +5,20 @@ Permanent identity: **W3 — DonPachi removal**. Remove all DonPachi-specific pr
 
 ## Exclusive ownership boundaries
 - Owns this worker document.
-- Owns only the DonPachi-specific paths confirmed by the repository audit, subject to a full reference audit before deletion:
+- Owns only the DonPachi-specific paths confirmed by the repository audit, approved for deletion by W0 on 2026-12-24:
   - `runtime_prototype/donpachi_placeholder/README.txt`
   - `runtime_prototype/donpachi_placeholder/shmup_prototype.gd`
   - `runtime_prototype/donpachi_placeholder/shmup_prototype.tscn`
   - `runtime_prototype/donpachi_placeholder/visual_slots.gd`
   - `tests/donpachi_prototype_smoke.gd`
-- `.github/workflows/godot-ci.yml` contains a dedicated DonPachi smoke-test step but is shared CI configuration. W3 must obtain explicit W0 approval before editing it.
+- W0 explicitly approved removal of the single dedicated DonPachi smoke-test step in `.github/workflows/godot-ci.yml` on 2026-12-24.
 - Any additional reference or asset path discovered must be reported to W0 and added to this ownership list before removal.
 
 ## Allowed work
 - Search all tracked files, scenes, project settings, tests, docs, CI and assets for DonPachi-specific names, resources and dependencies.
 - Trace references to the prototype to ensure deletion does not break the main menu, Play mode, PlaytestOverlay or editor.
 - Perform the complete reference audit and submit the proposed deletion/reference-cleanup list to W0.
-- After W0 approves the list, remove the isolated prototype and its dedicated test.
-- Remove the DonPachi CI step only after separate explicit W0 approval; retain all unrelated CI checks.
+- Remove only the five approved isolated prototype/test files and the dedicated CI step; retain all unrelated CI checks.
 - Update this worker document and request W0 review of the complete diff.
 
 ## Prohibited work
@@ -37,18 +36,17 @@ Permanent identity: **W3 — DonPachi removal**. Remove all DonPachi-specific pr
 - Relevant headless smoke/regression tests and exact-head CI.
 
 ## Current status
-**Released — audit may proceed.** Worker has been started by the project owner; branch/PR details are to be recorded by W3 when established.
+**Removal implemented; PR validation pending.** W0 approved the five-path deletion and dedicated CI-step removal on 2026-12-24.
 
 ## Completed work
-Repository tree audit on main `0e12e6be69d83a3200574ad3c939a48e32f0b474` confirmed the five paths listed above and the DonPachi smoke step in `.github/workflows/godot-ci.yml`. This is an initial inventory, not a complete reference audit; GitHub code search returned no indexed matches and must not be treated as proof of absence. W0 has now released the assignment; no deletions are authorized by this release alone.
+- Completed the corrected tracked-tree audit and recorded the five isolated paths and their internal references in PR #130, comment 8019575272.
+- Rechecked current main `238bc204b69972c7ccc2e65550e10234ba2af050`; the only intervening changes were README and Android device-QA documentation.
+- Received explicit W0 approval on 2026-12-24 for all five deletions and the single dedicated CI smoke-step removal.
+- Removed the five isolated prototype/test files and only the dedicated DonPachi CI step in this focused PR. No production/editor code or generic tests were changed.
 
 ## Outstanding work
-- Perform a repository-wide tracked-file audit, including scenes/resources, project config, docs, CI and tests.
-- Identify every dependency and confirm the prototype is isolated.
-- Submit the complete reference/deletion list to W0 for approval before deleting.
-- Obtain separate W0 approval for CI modification.
-- Remove all DonPachi-only files/references in one focused PR.
-- Run relevant tests and full CI; review the diff for accidental deletion of shared functionality.
+- Review the focused PR diff and confirm all required Godot 4.8 CI checks pass on its exact head before merge.
+- After merge, W0 should reconcile the shared TH07 planning documents and retire obsolete worker ownership exclusions as described in the audit report.
 
 ## Decisions and findings
 - D-002 in `DECISIONS.md`: DonPachi is removed, not retained.
@@ -56,11 +54,11 @@ Repository tree audit on main `0e12e6be69d83a3200574ad3c939a48e32f0b474` confirm
 - The original prototype was introduced by main commit `9541853ef6dfb3ee2ad25a77cdda599299912a92`.
 
 ## Branch and PR
-- Branch: pending worker report.
-- PR: none.
+- Branch: `w3/remove-donpachi-20261224`, based on main `238bc204b69972c7ccc2e65550e10234ba2af050`.
+- Removal PR: pending creation.
 
 ## Exact next action
-Create a dedicated branch, audit every tracked reference, and report the complete deletion list to W0. Do not delete any files or edit shared CI until the required approvals are explicit.
+Run and review exact-head CI for the focused removal PR; do not merge until all required checks pass.
 
 ## Handoff/update requirements
 Record search methods and exact audited paths, dependencies, removed files/references, tests, full diff review, exact PR head SHA and CI result. Do not claim complete removal until the tracked-tree search is clean and all required CI checks pass. Hand off unresolved references and exact next action before context exhaustion.
