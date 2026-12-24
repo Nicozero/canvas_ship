@@ -27,7 +27,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Shared coordinate/tick conventions are not to be invented; record observed conventions and leave project contract decisions to W0.
 
 ## Current status
-**Source audit v1 documented for W0 review; retail validation remains blocked on authorized local TH07 v1.00b executable/data and controlled replay inputs.**
+**Source audit v1 expanded with independent native hit-area collision and item-conversion call flow; W0 review pending. Retail-native replay execution remains unavailable without the exact authorized v1.00b executable/data.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
