@@ -498,7 +498,7 @@ These distinctions matter for item type, item launch state, whether a bullet is 
 
 ### Hit-area allocation correction
 
-The native hit-area array has 96 entries, but `AddHitArea` and `AddHitAreaCircle` scan indices 0 through 94 (`i < 0x5f`) when searching for a free entry, while collision checks and per-frame expiry update scan all 96 entries (`i < 0x60`). This is a source-level asymmetry: the last slot is checked/updated but is not selected by these allocation helpers. Do not simplify the implementation to assume all 96 slots are allocatable through these functions.
+The native hit-area array has 96 entries. `AddHitArea` and `AddHitAreaCircle` test indices 0 through 94 (`i < 0x5f`) for a free entry, while collision checks and per-frame expiry update scan all 96 entries (`i < 0x60`). If all first 95 entries are occupied, the allocation loop exits with its pointer at index 95 and writes there without checking whether that final slot is already occupied. Slot 95 is therefore an unchecked fallback/overwrite slot, not an unreachable slot. Preserve this boundary behavior rather than replacing it with a conventional 96-entry free-slot scan.
 
 The AABB helper marks an area active by nonzero width; the circle helper marks it by nonzero radius. Expiry clears radius and width when `framesLeft <= 0`; otherwise it decrements the lifetime and then grows the radius. The player bomb's initial radius-32, growth-8, 16-frame area and its later expanding/orb hit areas are concrete call sites, so the earlier radius-32 / 16-per-frame / 50-frame summary should not be treated as the only native hit-area use. For example, the inspected Sakuya B bomb path also creates a radius-32, growth-8, 16-frame area, and subsequent orb paths create additional circular areas.
 
