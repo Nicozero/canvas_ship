@@ -36,7 +36,7 @@ Permanent identity: **W3 — DonPachi removal**. Remove all DonPachi-specific pr
 - Relevant headless smoke/regression tests and exact-head CI.
 
 ## Current status
-**Removal implemented; PR validation pending.** W0 approved the five-path deletion and dedicated CI-step removal on 2026-12-24.
+**Complete.** The five approved prototype/test paths and the dedicated DonPachi CI step were removed on main commit `29b4db8`; exact-head Import, compile, smoke and regression CI passed.
 
 ## Completed work
 - Completed the corrected tracked-tree audit and recorded the five isolated paths and their internal references in PR #130, comment 8019575272.
@@ -45,20 +45,18 @@ Permanent identity: **W3 — DonPachi removal**. Remove all DonPachi-specific pr
 - Removed the five isolated prototype/test files and only the dedicated DonPachi CI step in this focused PR. No production/editor code or generic tests were changed.
 
 ## Outstanding work
-- Review the focused PR diff and confirm all required Godot 4.8 CI checks pass on its exact head before merge.
-- After merge, W0 should reconcile the shared TH07 planning documents and retire obsolete worker ownership exclusions as described in the audit report.
+- None for the approved removal scope. Report any newly discovered DonPachi-specific tracked reference to W0 before changing it.
 
 ## Decisions and findings
 - D-002 in `DECISIONS.md`: DonPachi is removed, not retained.
-- Current CI explicitly runs `tests/donpachi_prototype_smoke.gd`; this must be removed while preserving all unrelated test jobs.
+- The dedicated `tests/donpachi_prototype_smoke.gd` CI step was removed; unrelated CI checks were retained.
 - The original prototype was introduced by main commit `9541853ef6dfb3ee2ad25a77cdda599299912a92`.
 
 ## Branch and PR
-- Branch: `w3/remove-donpachi-20261224`, based on main `238bc204b69972c7ccc2e65550e10234ba2af050`.
-- Removal PR: pending creation.
+- Integration: landed directly on main in commit `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`; PR #130 was closed as superseded.
 
 ## Exact next action
-Run and review exact-head CI for the focused removal PR; do not merge until all required checks pass.
+No further action. The approved scope is complete; only report newly discovered references.
 
 ## Handoff/update requirements
 Record search methods and exact audited paths, dependencies, removed files/references, tests, full diff review, exact PR head SHA and CI result. Do not claim complete removal until the tracked-tree search is clean and all required CI checks pass. Hand off unresolved references and exact next action before context exhaustion.
