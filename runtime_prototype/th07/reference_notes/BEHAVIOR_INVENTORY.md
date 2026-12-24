@@ -391,3 +391,25 @@ Confidence is **high for the pinned primary implementation's current geometry, g
 
 **Primary source:** https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
 
+
+
+## 4G. Independent collision/graze cross-check against the clean-room decompilation
+
+Compared the primary port's bullet/player logic with `Cirno-Labs/th07` at its current main source, especially `src/bullet.cpp` and `src/player.cpp`.
+
+Independent points of agreement:
+- The native bullet manager gates first graze testing on `grazeDelayTimer.AsFrames() >= 0x10` (16 frames), and only attempts that graze path while the bullet has not already been grazed. This corroborates the primary source's `age > 15` eligibility threshold.
+- `Player::CheckGraze` expands the bullet sprite hitbox by 20 pixels on every side and rejects graze during player states 1 and 2. This corroborates the primary port's 20-pixel padding and its exclusion of respawn-materialize/death states.
+- `Player::CheckHit` performs an AABB overlap using the player's hitbox and bullet sprite hitbox. The bullet manager routes a successful graze into the hit test on the same pass, consistent with the primary port's graze-before-hit ordering.
+- `Player::CheckLaserHit` rotates the player hitbox into the beam's frame, then expands the laser box by 48 pixels for graze. This independently supports the primary port's 48-pixel laser graze margin.
+- `Player::Graze` independently shows +6 sub-rank, effect 8, graze SFX, a spell-card graze bonus, and a score addition of 2000 in the decompilation's score units. It suppresses the graze counters while a bomb is running, while still performing the other reward operations. This matches the primary port's reward categories and bomb-counter exception.
+
+Important precision note: the secondary source's bullet manager is stateful and branches on the integer result from `CheckGraze`/`CheckHit`; it does not simply run two unconditional geometry tests. A special hit-area result can turn the bullet into an item, and the player-state branch changes whether the hit test is reached. The primary port's flattened boolean checks should therefore be validated against those native result branches, especially for active player hit areas, death/materialize states, already-grazed bullets and item-producing clears.
+
+**Confidence update:** the age-16 gate, 20-pixel bullet graze padding, 48-pixel laser padding and reward categories now have independent primary/secondary source agreement. The exact coordinate extents, special hit-area precedence, player-state branch outcomes and frame-order parity still require original replay comparison.
+
+**Secondary sources:**
+- Bullet manager: https://github.com/Cirno-Labs/th07/blob/main/src/bullet.cpp
+- Player collision/graze/laser helpers: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
+- Replay trace methodology: https://github.com/Cirno-Labs/th07/blob/main/docs/replay.md
+
