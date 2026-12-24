@@ -13,7 +13,7 @@ Statuses: **Not started** = assigned but no work authorized/performed; **In prog
 - Default branch `main` remains at `0e12e6be69d83a3200574ad3c939a48e32f0b474` (`docs: record TH07 conversion parallel work plan (#124)`).
 - Open PRs: #125 coordination; #122 README rebuild; #120 repository guidance alignment; #118 rectangular marquee selection.
 - PR #125 is open and reported mergeable, but has no independent review.
-- GitHub Actions run #1898 (ID `51380084240`) passed on earlier PR #125 head `26bc69a89df613e34d15e798002db8c16f223561`. Later coordination-document commits advanced the branch; no workflow run or status is currently recorded for the latest head. Exact-head CI is therefore pending verification, not passed.
+- GitHub Actions run #1905 (ID `51386649423`) passed on the exact current PR #125 head `96b1f5c879ee526113a8f52fceade9a9732a36fc`. Recheck CI if the PR head changes.
 - PR #120 is open and currently reported not mergeable; head `6351f9ab5be57fef78542bf02529f4e019d53f95`; its GitHub Actions run #1839 (ID `51338840994`) passed. It changes `docs/ARCHITECTURE.md`, overlapping the planned roadmap reconciliation.
 - PR #118 and #122 are open and were reported mergeable at the last check. Recheck their heads/CI before integration.
 - Main-head Godot CI baseline for the audited main SHA completed successfully. This is not a substitute for PR-specific checks.
@@ -22,7 +22,7 @@ Statuses: **Not started** = assigned but no work authorized/performed; **In prog
 
 | Worker | Assignment | Status | Branch / PR | Dependencies / blockers | Next action |
 |---|---|---|---|---|---|
-| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | Review | `docs/th07-multi-worker-coordination` / #125 | Independent review and exact-latest-head CI required; PR #120 overlaps architecture docs and is not mergeable | Obtain independent review and verify CI on exact latest head; resolve #120 before architecture edits. |
+| W0 | Coordinate, reconcile roadmap direction, own shared contracts and integration | Review | `docs/th07-multi-worker-coordination` / #125 | Independent review required; exact-head CI passed; PR #120 overlaps architecture docs and is not mergeable | Obtain independent review; resolve #120 before architecture edits. |
 | W1 | TH07 gameplay behavior research and fidelity matrix | Not started | None | W0 release after #125 merges; use `th07_web` as evidence and distinguish original-game confirmation gaps | Await release; then record sourced findings under `runtime_prototype/th07/reference_notes/`. |
 | W2 | Local TH07 asset/data discovery and import research | Blocked | None | W0 release; local source installation path/access and safe import boundary not yet verified | Confirm local source access with owner; inventory formats without committing original or extracted copyrighted files. |
 | W3 | Complete DonPachi-specific removal | Not started | None | W0 release after #125 merges; full reference audit; explicit W0 approval for shared CI edits | Await release; audit all tracked references, report deletion list, then create a focused cleanup PR. |
@@ -48,7 +48,7 @@ Dependency order:
 ## 4. Open coordination blockers
 
 - Roadmap reconciliation direction was approved by the owner on 2026-12-24. The focused implementation PR is queued behind PR #120 because it overlaps `docs/ARCHITECTURE.md`; PR #120 is currently reported not mergeable. Preserve P0/P1 and replace P2–P4 runtime scope only in the separate approved reconciliation PR.
-- PR #125 has no independent review. Its earlier CI pass is for an outdated head; latest-head CI is not yet verified.
+- PR #125 has no independent review. Exact-head CI run #1905 (ID `51386649423`) passed on `96b1f5c879ee526113a8f52fceade9a9732a36fc`.
 - W2 local asset access: exact local import location and access method are not verified.
 - W3 complete-removal scope: current known files are listed in `WORKER_3.md`; a full repository-wide reference audit is required before deletion.
 - Recheck PRs #118, #120 and #122 before assigning overlapping files or integrating changes.
