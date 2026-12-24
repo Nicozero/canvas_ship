@@ -9,7 +9,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
 ## Current status
-**In progress — initial source inventory committed to the W1 branch.**
+**In progress — source inventory, SHT aggregate audit, and collision/graze source tracing committed to the W1 branch.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
@@ -47,6 +47,9 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 ## Branch and PR
 - Branch: `research/th07-gameplay-fidelity-w1`
 - PR: [#128](https://github.com/Nicozero/canvas_ship/pull/128) (draft; branch updates automatically).
+- Latest W1 head at this handoff: `e310053c39ca0e9daf33cabd23a00da369b55f33`.
+- Current base check: W1 branch is 14 commits ahead and 1 behind `main` after W0's latest coordination-doc update; the changed W1 worker file overlaps and needs reconciliation before PR readiness.
+- Exact-head CI: no workflow runs and no combined status checks were returned for the latest head. Documentation-only; do not mark PR ready or merge.
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
