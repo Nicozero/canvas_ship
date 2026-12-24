@@ -1,7 +1,7 @@
 # TH07 Worker Tracker
 
 **Coordinator:** W0  
-**Current main:** `e715ab78dbf5f1b65af91fbab002a9ceb431d132` (main-head CI pending at reconciliation)  
+**Current main:** `e715ab78dbf5f1b65af91fbab002a9ceb431d132` (main-head Import, compile, smoke and regression CI passed)  
 **Last CI-verified main:** `29b4db8bf4d937aa38f6c78d3645f6ce2e2a4ee0`  
 **Last reconciled:** 2026-12-24
 
