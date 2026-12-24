@@ -127,3 +127,16 @@ W0 review the source-audit v1 matrix. W1 next cross-checks primary-port TODOs an
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
+
+
+## New completed audit — enemy-laser phase and collision timing
+
+Added §4R to `runtime_prototype/th07/reference_notes/BEHAVIOR_INVENTORY.md` after tracing the pinned primary reference's laser updater, collision helper and renderer:
+- Recorded GROW/HOLD/SHRINK collision geometry and the separate telegraph-delay / shrink-cutoff gates.
+- Captured same-pass GROW→HOLD and HOLD→SHRINK fallthrough collision calls, including the retained GROW geometry on its transition call.
+- Recorded collision-before-phase-clock-advance ordering, 12-frame graze cadence, 48-pixel graze padding, and slow-motion fractional phase timing.
+- Distinguished collision retirement from rendering: shrink tails remain visible after their collision cutoff.
+- Marked the evidence as primary-port source audit with native function/address annotations and replay-boundary claims, not an independently rerun native validation.
+- Explicitly noted that this pass did not independently fetch the Cirno-Labs laser source; no unsupported claim of secondary-source confirmation is made.
+
+No gameplay code, runtime contract, or original game data was changed.
