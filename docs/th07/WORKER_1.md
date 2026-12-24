@@ -217,3 +217,15 @@ No gameplay code, runtime contract, or original game data was changed.
 - Exact-head pull-request workflow lookup returned no runs. This is not a passing CI result; do not merge.
 - New §4V records independent item pickup/update-order cross-check. §4U was corrected to describe the native flag-1 shrink alpha ramp accurately.
 - W0 review and native retail replay validation remain outstanding. No rebase was attempted.
+
+
+## New completed audit — enemy-bullet spawn-state/pool cross-check
+
+Added §4W after inspecting pinned Cirno-Labs `bullet.cpp::BulletManager::OnUpdate`:
+- Confirmed spawn states 2/3/4 use distinct half-speed divisors (2.0/2.5/3.0), decrement graze-delay time, and skip normal behavior/collision/cull until their sprite completes.
+- Confirmed the completion tick jumps into normal state 1 and performs normal movement/collision immediately while preserving age zero until the next normal-entry pass.
+- Confirmed clear-fade state 5 moves at half speed, skips collision/culling, and retains its fixed slot until the removal animation ends.
+- Confirmed live bullet count is an entry-time count and native scan order is slot 0 followed by 1023 down through 1.
+- Primary port matches the inspected native source on these points; no new mismatch found.
+
+No gameplay code, runtime contract, or original game data was changed.
