@@ -1,10 +1,10 @@
 # Android and Desktop Device QA Matrix
 
-**Build under test:** Godot 4.8, GL Compatibility, **Android Debug** preset  
-**APK:** **build/android/dankyanz-debug.apk** (debug-signed; not a store-release build)  
+**Build under test:** Godot 4.8, GL Compatibility, manually exported **Android Debug** preset  
+**APK:** `build/android/dankyanz-debug.apk` (debug-signed; not a store-release build)  
 **Required device classes:** narrow Android phone under 390 dp logical width, standard Android phone, desktop landscape viewport
 
-Headless CI verifies that the Android APK can be exported, signed with an ephemeral debug keystore, and contains the expected ARM64 payload. It cannot validate touch feel, sensor orientation, safe areas, or sustained frame pacing. Complete this matrix on physical hardware before publishing **v0.1.0-alpha**.
+Export the APK locally from Godot 4.8 using **Project → Export → Android Debug**. The preset is defined in `export_presets.cfg`. GitHub Actions is validation-only and does not generate or upload platform builds. CI cannot validate touch feel, sensor orientation, safe areas, install behavior or sustained frame pacing. Complete this matrix on physical hardware before publishing a release.
 
 ## Device inventory
 
@@ -26,7 +26,7 @@ Record this for every device:
 
 | Area | Narrow phone (<390 dp) | Standard Android phone | Desktop landscape |
 |---|---|---|---|
-| Install and first launch | Install APK, cold launch, no crash or missing resources | Same | Launch desktop build |
+| Install and first launch | Install manually exported APK, cold launch, no crash or missing resources | Same | Launch manually exported desktop build |
 | Layout and safe area | Toolbar, radial controls, dialogs, timeline stay inside cutouts and system bars | Same | Workspace reflows without clipped controls |
 | Orientation changes | Rotate both directions; controls reflow and canvas input stays aligned | Same | Resize between portrait-like and landscape aspect ratios |
 | Canvas input | Tap-to-dot, fast continuous strokes, long strokes, erase, undo/redo | Same | Mouse draw, drag, erase, undo/redo |
@@ -57,6 +57,6 @@ For each failure, attach a short screen recording and record:
 1. Device inventory fields above and APK commit SHA.
 2. Exact steps, expected result, and actual result.
 3. Whether the issue reproduces after a cold launch.
-4. A Godot logcat excerpt (adb logcat) if a crash or engine error occurs.
+4. A Godot logcat excerpt (`adb logcat`) if a crash or engine error occurs.
 
-Do not mark a device class passed based only on the headless APK export job. Release readiness requires all three columns to have recorded results.
+Do not mark a device class passed based only on GitHub Actions validation. Release readiness requires all three columns to have recorded results.
