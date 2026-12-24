@@ -1,8 +1,8 @@
 # DANKYANZ Roadmap
 
 **Status:** Living product roadmap  
-**Planning baseline:** Vertical-slice development with gradual modularization  
-**Last reconciled:** 2026-12-23
+**Planning baseline:** Independent editor + gated TH07 conversion  
+**Last reconciled:** 2026-12-24
 
 This roadmap records the current implementation baseline, the next active commitments, and longer-term product vision. A milestone's presence does not imply that it is implemented. Status and evidence are recorded separately.
 
