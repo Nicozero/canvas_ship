@@ -281,3 +281,77 @@ The primary implementation calculates the cast-time Cherry percentage, difficult
 - Secondary decompilation: https://github.com/Cirno-Labs/th07
 - Secondary replay methodology: https://github.com/Cirno-Labs/th07/blob/main/docs/replay.md
 - Project task: https://github.com/Nicozero/canvas_ship/blob/main/runtime_prototype/TH07_CONVERSION_TASK.md
+
+
+## 4D. SHT shooter-table extraction — all twelve character/focus files
+
+Inspected the primary generated data source at the pinned revision, specifically `src/data/th07-data.ts`'s `TH07_DATA.sht` object, and decoded the twelve embedded SHT byte strings in memory with the audited `src/formats/sht.ts` layout. No binary, base64 blob, sprite, ANM, or original game file was copied into this repository.
+
+The twelve data keys are the six shot types in unfocused/focused pairs:
+- Reimu A: `ply00a` / `ply00as`
+- Reimu B: `ply00b` / `ply00bs`
+- Marisa A: `ply01a` / `ply01as`
+- Marisa B: `ply01b` / `ply01bs`
+- Sakuya A: `ply02a` / `ply02as`
+- Sakuya B: `ply02b` / `ply02bs`
+
+All twelve decoded files contain the same nine strict-upper-bound power thresholds: **8, 16, 32, 48, 64, 80, 96, 128, 999**. Each row below is the number of shooter records in that table, in threshold order. This count matrix is a compact audit index, not a substitute for the individual record fields.
+
+| SHT | 8 | 16 | 32 | 48 | 64 | 80 | 96 | 128 | 999 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Reimu A unfocused | 3 | 4 | 4 | 5 | 7 | 7 | 9 | 9 | 12 |
+| Reimu A focused | 2 | 2 | 3 | 3 | 3 | 4 | 4 | 6 | 7 |
+| Reimu B unfocused | 3 | 3 | 4 | 4 | 5 | 7 | 9 | 13 | 15 |
+| Reimu B focused | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 4 | 4 |
+| Marisa A unfocused | 3 | 3 | 5 | 3 | 5 | 6 | 6 | 7 | 9 |
+| Marisa A focused | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 4 | 4 |
+| Marisa B unfocused | 3 | 3 | 3 | 4 | 4 | 4 | 5 | 5 | 7 |
+| Marisa B focused | 2 | 2 | 2 | 3 | 3 | 3 | 4 | 4 | 4 |
+| Sakuya A unfocused | 3 | 4 | 6 | 9 | 9 | 9 | 11 | 13 | 15 |
+| Sakuya A focused | 3 | 4 | 4 | 5 | 7 | 7 | 7 | 7 | 7 |
+| Sakuya B unfocused | 3 | 4 | 6 | 9 | 9 | 9 | 9 | 9 | 11 |
+| Sakuya B focused | 3 | 4 | 6 | 7 | 7 | 9 | 9 | 9 | 9 |
+
+### Record-field and behavior findings
+
+- Shooter entries are 52 bytes and terminate on the `0xffff/0xffff` interval/delay pair. Each decoded record contains interval, delay, X/Y offsets, full hitbox dimensions, angle, speed, damage, orb, shot type, global ANM sprite ID, SFX ID, and four behavior-function indices.
+- The embedded tables confirm the parser's field offsets and the strict threshold rule. At exact power 8, 16, 32, 48, 64, 80, 96 or 128, the following table is selected; 128 therefore selects the 999 table.
+- The `shotType` values observed in the data and interpreted by the primary runtime are: 0 ordinary shot, 1/2 Reimu homing families, 3 Marisa A missile, 4 Marisa B unfocused beam, 5 Marisa B focused/history beam. These labels describe the port's dispatch mapping; the table byte itself is directly decoded data.
+- `funcs[0]` observed selectors: 0 ordinary/default, 1 Marisa A focused missile initialization, 2 Marisa B unfocused beam, 3 Marisa B focused beam, 4 Sakuya A focused spawn-aim, 5 Sakuya B orbit-angle bank. The primary source explicitly calls selector 5's behavior unknown and leaves its shots straight; do not treat that approximation as confirmed original behavior.
+- Reimu A records use shot types 0/1 unfocused and 0/2 focused. Reimu B records remain type 0 and use larger option-origin records. Marisa A uses type 3 missile records with negative initial speed in its focused table; the source dispatch gives the missile its own acceleration/explosion behavior. Marisa B uses types 4/5 and slot-oriented delay fields rather than ordinary cadence delays. Sakuya A focused records use selector 4; Sakuya B records use selector 5.
+- Shot cadence is not simply a per-record interval timer. The player arms a 30-frame cycle; on each integer phase change the active SHT table is scanned, and ordinary records fire when `fireFrame % max(1, interval) == delay % max(1, interval)`. The cycle continues after shoot release and can finish its remaining phases. Focused Marisa B's beam records use `delay` as a beam-slot index, not cadence phase.
+- The primary port caps its player-shot pool at 96 fixed slots, scans existing shots in ascending slot order, and fires/allocates after the existing-shot update. Full-pool behavior and immediate reuse therefore depend on scan and free timing.
+
+### Scope and confidence
+
+The aggregate count matrix and decoded record semantics are **high-confidence facts about the pinned web-port embedded SHT data**. The byte strings are generated from the upstream repository's local `reference/th07-original/` files; that source folder is not part of the tracked repository, and this audit did not independently access the retail files or execute a replay. Original-game equivalence therefore remains **medium confidence**, despite upstream code comments citing executable inspection. Exact row-by-row shooter values were inspected from the decoded embedded tables but are not duplicated here as a second copy of the source data. To elevate confidence, run the same parser against the project's authorized local retail SHT files and compare six-character shot traces against retail replays.
+
+**Sources:**
+- Pinned generated embedded data: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/data/th07-data.ts
+- Pinned parser: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/formats/sht.ts
+- Pinned player firing/shot update: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/player.ts
+- Pinned stage player-shot/collision/laser managers: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
+## 4E. Player-shot, enemy-bullet and enemy-laser update/collision observations
+
+Inspected the relevant managers in the same pinned `stage-scene.ts`. These are detailed observations of the primary port's executable-derived implementation, not an independent retail replay validation.
+
+### Player shots and enemy damage
+
+- The player-shot pool is 96 slots. The existing-shot update scans slots ascending; it updates behavior, integrates position using global slow rate with float32 storage, advances the shot ANM, culls ordinary shots using the live ANM sprite bounds, and advances shot age at the tail. Shot types 4/5 are beam-like and bypass ordinary sprite-rect culling.
+- The firing pass runs after existing player shots have updated. It allocates new shots from the active SHT table and dispatches spawn behavior selectors 4/5. A failed pool allocation drops the shot and clears a corresponding Marisa B beam owner if necessary.
+- Player-shot collision is invoked from the enemy manager, per enemy, rather than as a single bullet-outer global pass. Each enemy scan visits player-shot slots ascending. The collision test uses inclusive AABB edge comparisons after float32 staging of enemy edges. Ordinary single-hit shots change to a collided state at first contact; their impact animation continues while velocity still integrates. Type 3 missiles expand their hitbox and change velocity on impact; type 4/5 beam hits repeat on even shot ages. Secondary enemy hitboxes are scanned separately and apply an additional damage aggregation rule.
+- The player-shot collision gate is separate from shot movement. Under slow motion, collision scans only on integer advances of a dedicated split clock; ordinary shot motion/ANM still follows its own rate-scaled update. During special player states, that collision clock retreats instead of incrementing. Do not collapse this into a single global “collision every simulation tick” rule.
+- Enemy bullet collision is processed in the bullet manager after the bullet's motion and cull checks. The manager snapshots the live bullet count at entry, then scans fixed slots in the unusual order **slot 0, then 1023 down to 1**. Spawn-animation states skip normal behavior, culling and collision until their spawn ANM completes. Grace frames bypass culling; ordinary off-screen bullets are retired before collision; selected direction-change/bounce flags permit up to 128 off-screen frames. Bomb clear and Border clear are applied before player hit/graze collision.
+
+### Enemy lasers
+
+- Enemy lasers update after items and enemy bullets in the priority-12 manager. Each laser grows its far endpoint by rate-scaled speed, clamps the near endpoint to max length, updates its visible width, performs player collision while still on the current phase counter, then advances the phase counter at the common tail.
+- Grow, hold and shrink are separate collision geometries. Grow collision is suppressed until the telegraph delay; only hold tests the full beam length; shrink has a cutoff after which it no longer collides. Grow-to-hold and hold-to-shrink transitions can execute collision in the same manager pass with transition-specific geometry.
+- The laser collision helper transforms player-relative coordinates into beam-local coordinates and tests an AABB. Graze is checked only when `phaseFrame % 12 == 0`, using a 48-pixel padding around the beam box. Testing after incrementing the phase counter would shift the 12-frame graze cadence.
+- Marisa B player beams are a distinct player-shot subsystem, not enemy lasers. Their three owner slots have their own countdown/fade rules and are coupled to focus state, shot-cycle completion, bomb/dialogue suppression and SHT table identity.
+
+### Confidence / open validation
+
+Confidence is **high for the pinned port's manager code and stated ordering**, but only **medium for original TH07 equivalence**. The port comments cite specific retail routines and replay boundary witnesses, but this pass did not execute the original game or independently compare a complete set of collision traces. The remaining work is to validate enemy bullet hit/graze edge geometry and cadence, bullet cancellation/border interactions, and all laser phase transitions against retail replay traces. No Godot update contract is proposed.
+
