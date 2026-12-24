@@ -413,3 +413,44 @@ Important precision note: the secondary source's bullet manager is stateful and 
 - Player collision/graze/laser helpers: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
 - Replay trace methodology: https://github.com/Cirno-Labs/th07/blob/main/docs/replay.md
 
+
+
+## 4H. Native bullet-manager result-code flow — important qualification to the port collision model
+
+A deeper read of the clean-room native-source reconstruction exposed an important behavior distinction that the earlier geometry-only cross-check did not capture. In `Cirno-Labs/th07/src/bullet.cpp::BulletManager::OnUpdate`, the bullet manager consumes integer results from `Player::CheckGraze` and `Player::CheckHit`; these are not equivalent to two unconditional overlap tests.
+
+### Native bullet collision decision tree
+
+For a live bullet in state 1, after movement and bounds handling:
+
+1. If the bullet is not already grazed and its graze-delay timer is at least 16 frames, call `Player::CheckGraze`.
+2. `CheckGraze` first checks all 96 player hit areas, before checking the ordinary player graze rectangle or player state. A hit-area overlap returns **2** and sets `areaItemType`; it does not award an ordinary graze.
+3. If `CheckGraze` returns **1**, mark the bullet grazed and immediately branch to `CheckHit` in the same manager pass. This is the normal path where a graze and a hit can occur on one frame.
+4. If `CheckGraze` returns **2`, the manager converts the bullet to its dying state and spawns the hit-area's configured item, except when bullet flag `0x1000` is set. This branch does not fall through to `CheckHit` during that pass.
+5. If the bullet was already grazed, or the graze-delay test is not eligible, call `CheckHit` directly. `CheckHit` again checks player hit areas first; result 2 becomes an item unless flag `0x1000` prevents conversion. A normal body hit returns 1.
+6. A normal graze check returns 0 for player states 1 and 2 (death and respawn materialize in this reconstruction). Because the manager only enters the direct `CheckHit` path in the `else` branch (already grazed or too young), an old, ungrazed bullet during those states is not sent to the killbox. This is the source-level reason for the unusual silent-despawn gate documented earlier.
+
+### What the primary port currently simplifies
+
+The pinned web-port `checkEnemyBulletCollision` models ordinary bullet/player AABB hit and graze rectangles, player alive/invulnerability gates, and the silent removal behavior. It does **not** model the native 96-entry player hit-area array, its per-area item type, or the native return-code branch ordering. Therefore:
+- Bullets touching an active player hit area can be converted into a configured item in the native code even where the ordinary graze rectangle is not reached.
+- Native hit-area handling takes precedence over ordinary graze and body-hit checks.
+- Bullet flag `0x1000` changes whether hit-area result 2 converts the bullet into an item, and the native control-flow path differs from ordinary graze/hit.
+- The earlier cross-check supports the ordinary graze geometry and age threshold, but does not establish complete collision equivalence.
+
+This is a concrete fidelity gap, not merely an unverified edge case. Before implementing any Godot collision contract, model hit areas and the native result codes explicitly or prove from the original executable/replay evidence that the target runtime scope does not exercise them.
+
+### Other independently corroborated manager details
+
+- Native `BulletManager::OnUpdate` updates items before bullets, scans 1024 bullet slots in order 0, then 1023 down to 1, and processes the 64 laser slots after the bullet pass. This agrees with the primary port's documented unusual bullet scan order and items-before-bullets / bullets-before-lasers ordering.
+- Native bullet movement and out-of-bounds handling happen before `CheckGraze`/`CheckHit`. Ordinary off-screen bullets are freed before collision; bullets with the relevant turn/bounce flags can remain off-screen for up to 128 frames.
+- The native laser manager's grow/hold/shrink switch uses collision checks before its common timer tick, and passes `timer.AsFrames() % 12 == 0` as the laser graze eligibility flag. This independently supports the primary port's pre-increment phase cadence.
+- Native laser collision rotates the player's hitbox into the beam's frame, checks actual collision first, then applies 48-pixel padding only when graze is allowed. Player states 1 and 2 cannot graze the laser. Actual contact in bomb state 4 stops the bomb; other non-alive states suppress the hit outcome.
+
+**Confidence:** high for the source-level native result-code/control-flow reconstruction; still not independently replay-validated in this work session. The primary port's simplified collision path must not be treated as a complete native implementation.
+
+**Sources:**
+- Native bullet manager: https://github.com/Cirno-Labs/th07/blob/main/src/bullet.cpp
+- Native player collision and hit-area logic: https://github.com/Cirno-Labs/th07/blob/main/src/player.cpp
+- Primary port collision path: https://github.com/AgentMystia/th07_web/blob/3d92f7c2c61630958a7d8732608106b666873d32/src/game/stage-scene.ts
+
