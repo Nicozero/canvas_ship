@@ -9,7 +9,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Does not own asset extraction/import implementation, DonPachi removal, runtime GDScript, shared interfaces or project-level roadmap/architecture docs.
 
 ## Current status
-**In progress — source inventory, SHT aggregate audit, collision/graze and native hit-area audit, bullet-clear/pool/item-conversion audit, ECL op142 correction, Cherry/Border economy, MSG scheduling, boss/spell lifecycle, stage carry, RPY structure, SFX slot model and stage-result counter audits committed to the W1 branch.**
+**Source audit v1 documented for W0 review; retail validation remains blocked on authorized local TH07 v1.00b executable/data and controlled replay inputs.**
 
 ## Completed work
 - Decoded all twelve embedded character/focus SHT tables in memory; documented the nine shared power thresholds, per-tier shooter counts, shot-type/behavior-selector families, firing cadence, and the limitation that the retail files/replays still need independent validation.
@@ -44,7 +44,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Important open gap: exact simulation update order, collision timing, coordinate-space conversion and RNG call order are not yet established. No shared runtime contracts have been proposed.
 
 - Added `runtime_prototype/th07/reference_notes/ECL_OP142_FOLLOWUP.md`: corrected the initial op142 uncertainty using the pinned primary reference's implementation, manager-tail split-clock countdown, damage settlement path and focused slow-motion regression test. Retail v1.00b replay confirmation remains open.
-- Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle), §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata), §4M (boss/spell endings, score sweep, stage carry and T7RP replay evidence), and §4N (SFX slots and per-stage result counters). These are source-level audits, not blanket retail-parity claims.
+- Expanded `BEHAVIOR_INVENTORY.md` with §4K (op142 plus Cherry/Border economy and lifecycle), §4L (MSG instruction scheduling, resume tickets, stage-result handoff and BGM loop metadata), §4M (boss/spell endings, score sweep, stage carry and T7RP replay evidence), §4N (SFX slots and per-stage result counters), and §4O (consolidated source-audit handoff matrix and external validation dependencies). The matrix distinguishes inspected source behavior from retail-confirmed behavior and leaves Godot implementation explicitly not started.
 
 ## Outstanding work
 - Continue original-game validation of frame/update ordering and exact collision timing; current sequence is primarily a port-source observation with medium confidence for original scheduler equivalence.
@@ -69,7 +69,7 @@ Permanent identity: **W1 — TH07 gameplay research**. Research original TH07 be
 - Base at branch creation: current `main` (2026-12-24).
 
 ## Exact next action
-Continue the remaining Stage 6 clear-bonus gate and carry exceptions, BGM transition and replay parity audits; then reconcile the entire inventory and fidelity matrix for internal consistency. Keep retail SHT/replay validation outstanding until authorized inputs are available; do not infer retail parity from source agreement. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
+W0 review the source-audit v1 matrix and decide which evidence-backed contracts may be proposed. Before claiming original-game fidelity completion, obtain authorized local retail v1.00b executable/data and controlled replay inputs, then validate the listed SHT, collision, bomb, ECL, boss, stage, score, audio and RNG gaps. Do not infer retail parity from agreement between two source implementations. Keep changes within this worker document and `runtime_prototype/th07/reference_notes/`.
 
 ## Handoff/update requirements
 Record exact source URLs/revisions, findings, confidence, open questions, branch, commit, PR, CI and next action. Hand off a concise list of completed subsystems and unresolved fidelity questions before context exhaustion.
