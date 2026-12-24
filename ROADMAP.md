@@ -252,6 +252,8 @@ A release checkpoint is not complete merely because its code exists. Required te
 ## Supporting documents
 
 - [Architecture and system boundaries](docs/ARCHITECTURE.md)
+- [TH07 conversion plan](runtime_prototype/TH07_CONVERSION_TASK.md)
+- [TH07 worker tracker](docs/th07/WORK_TRACKER.md)
 - [Known issues and outstanding validation](docs/KNOWN_ISSUES.md)
 - [Active editor workflow and acceptance criteria](docs/WORKFLOW_REDESIGN.md)
 - [Codebase navigation and validation commands](docs/CODEBASE.md)
